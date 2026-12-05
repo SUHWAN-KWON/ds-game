@@ -66,7 +66,7 @@
   /* icons drawn in CSS */
   .tet{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(2,14px);gap:2px}
   .tet i{border-radius:3px}
-  .tet i:nth-child(2),.tet i:nth-child(4),.tet i:nth-child(5),.tet i:nth-child(6){background:#b06bff;box-shadow:0 0 6px #b06bff}
+  .tet i:nth-child(2),.tet i:nth-child(4),.tet i:nth-child(5),.tet i:nth-child(6){background:#ffd23f;box-shadow:0 0 6px #ffd23f}
   .wheel{width:52px;height:52px;border-radius:50%;position:relative;
     background:conic-gradient(#ff5d73 0 60deg,#ffd23f 0 120deg,#3ef0dd 0 180deg,#b06bff 0 240deg,#4d8bff 0 300deg,#5df08a 0 360deg);
     box-shadow:0 0 12px rgba(62,240,221,.35)}
@@ -131,9 +131,9 @@
   <p class="sub">하고 싶은 게임을 골라 주세요</p>
 
   <nav class="games">
-    <a class="card" data-href="tetris.html" href="tetris.html">
+    <a class="card" data-href="blocks.html" href="blocks.html">
       <div class="icon"><div class="tet"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-      <div class="txt"><b>DS 테트리스</b><span>끌어서 옮기고, 톡 누르면 낙하.<br>블록 모양은 자동으로 돌아가요</span></div>
+      <div class="txt"><b>DS 블록 퍼즐</b><span>끌어서 옮기고 톡 누르면 낙하<br>한 줄 꽉 채우면 펑!</span></div>
       <div class="go">›</div>
     </a>
     <a class="card" data-href="roulette.html" href="roulette.html">
@@ -146,7 +146,7 @@
       <div class="txt"><b>10초 멈추기</b><span>시계를 보면서<br>정확히 10.00초에 멈춰 보세요</span></div>
       <div class="go">›</div>
     </a>
-    <a class="card" data-href="davinci.html" href="davinci.html">
+    <a class="card" data-href="numcode.html" href="numcode.html">
       <div class="icon"><div class="nc"><i class="b">2</i><i class="q">?</i><i class="w">7</i></div></div>
       <div class="txt"><b>DS 넘버 코드</b><span>AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)</span></div>
       <div class="go">›</div>
@@ -186,7 +186,7 @@
       <div class="txt"><b>DS 블록 쌓기</b><span>움직이는 블록을 딱 맞춰 톡!<br>얼마나 높이 쌓을 수 있을까요</span></div>
       <div class="go">›</div>
     </a>
-    <a class="card" data-href="simon.html" href="simon.html">
+    <a class="card" data-href="memory.html" href="memory.html">
       <div class="icon"><div class="smn"><i></i><i></i><i></i><i></i></div></div>
       <div class="txt"><b>DS 순서 기억하기</b><span>켜지는 색 순서를 기억해서<br>그대로 따라 눌러요</span></div>
       <div class="go">›</div>
@@ -215,7 +215,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '37';
+    var B = '38';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
