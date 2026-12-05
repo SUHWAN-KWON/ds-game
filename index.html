@@ -215,12 +215,12 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '35';
+    var B = '36';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
       });
-      document.getElementById('ver').textContent = 'DS GAMES · v' + v;
+
     }
     setLinks(B);
     try{
