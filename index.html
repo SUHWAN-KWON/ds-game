@@ -72,6 +72,11 @@
     border-left:6px solid transparent;border-right:6px solid transparent;border-top:11px solid #fff}
   .sw{font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:19px;color:#ffd23f;
       text-shadow:0 0 10px rgba(255,210,63,.7)}
+  .nc{display:flex;gap:3px}
+  .nc i{width:13px;height:22px;border-radius:3px;display:grid;place-items:center;font:800 11px ui-monospace,Consolas,monospace;font-style:normal}
+  .nc i.b{background:#1c1c24;color:#fff;border:1px solid #6a6a7a}
+  .nc i.w{background:#f2f2f8;color:#14141c}
+  .nc i.q{background:repeating-linear-gradient(45deg,#2c2654 0 3px,#221e44 3px 6px);border:1px solid #b06bff;color:#cbb8ff;box-shadow:0 0 6px rgba(176,107,255,.7)}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -97,6 +102,11 @@
       <div class="txt"><b>10초 멈추기</b><span>시계를 보면서<br>정확히 10.00초에 멈춰 보세요</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="davinci.html" href="davinci.html">
+      <div class="icon"><div class="nc"><i class="b">2</i><i class="q">?</i><i class="w">7</i></div></div>
+      <div class="txt"><b>DS 넘버 코드</b><span>AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -106,7 +116,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '11';
+    var B = '12';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);

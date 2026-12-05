@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 넘버 코드</title>
+<style>
+  :root{
+    --bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);
+    --ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--violet:#b06bff;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;
+    --mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg)}
+  body{
+    font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;
+    background:
+      radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),
+      radial-gradient(90% 60% at 105% 108%, #2a1040 0%, rgba(8,8,15,0) 60%),
+      #08080f;
+    background-attachment:fixed;
+  }
+  #app{
+    max-width:520px;margin:0 auto;
+    padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:10px;
+  }
+  .top{display:flex;align-items:center;gap:10px;height:40px}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;
+     text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .rulesBtn{margin-left:auto;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:#dcd8ff;font-family:var(--kor);font-size:13px;cursor:pointer;white-space:nowrap}
+
+  /* seats */
+  .seat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px 10px;transition:border-color .2s,box-shadow .2s}
+  .seat.turn{border-color:rgba(62,240,221,.75);box-shadow:0 0 18px rgba(62,240,221,.22)}
+  .seat.out{opacity:.45}
+  .seatHead{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-bottom:7px}
+  .seatHead b{color:#fff;font-size:14px}
+  .seatHead .badge{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
+  .seatHead .badge.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .seatHead .badge.dead{color:#ff8b9b;border-color:rgba(255,93,115,.5)}
+  .tiles{display:flex;flex-wrap:wrap;gap:4px;min-height:42px}
+
+  .tile{width:28px;height:42px;border-radius:6px;display:grid;place-items:center;position:relative;
+    font-family:var(--mono);font-weight:800;font-size:17px;line-height:1;transition:transform .15s}
+  .tile.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
+  .tile.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
+  .tile.back{background:repeating-linear-gradient(45deg,#2c2654 0 5px,#221e44 5px 10px);border:1px solid rgba(176,107,255,.55);color:rgba(220,216,255,.5);font-size:15px}
+  .tile.target{cursor:pointer;box-shadow:0 0 0 2px rgba(62,240,221,.55)}
+  .tile.target:active{transform:translateY(2px)}
+  .tile.sel{box-shadow:0 0 0 3px var(--gold),0 0 14px rgba(255,210,63,.7);transform:translateY(-3px)}
+  .tile.shown::after{content:"";position:absolute;left:3px;right:3px;bottom:-5px;height:3px;border-radius:2px;background:var(--gold);box-shadow:0 0 6px rgba(255,210,63,.8)}
+  .tile.ok{animation:ok .6s ease-out}
+  .tile.bad{animation:bad .5s ease-out}
+  @keyframes ok{0%{transform:scale(1)}40%{transform:scale(1.25);box-shadow:0 0 18px var(--neon)}100%{transform:scale(1)}}
+  @keyframes bad{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+  .me .tile{width:34px;height:50px;font-size:21px}
+  .me .tile.hid{outline:2px dashed rgba(176,107,255,.7);outline-offset:-4px}
+  .legend{font-size:11px;color:var(--dim);margin-top:9px;display:flex;gap:12px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--gold);vertical-align:middle;margin-right:4px}
+  .legend s{display:inline-block;width:10px;height:10px;border:2px dashed rgba(176,107,255,.8);border-radius:3px;vertical-align:middle;margin-right:4px;text-decoration:none}
+
+  /* centre */
+  .mid{display:flex;align-items:center;gap:10px;background:rgba(10,10,24,.55);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
+  .deck{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+  .deck .stack{width:26px;height:38px;border-radius:5px;background:repeating-linear-gradient(45deg,#2c2654 0 5px,#221e44 5px 10px);border:1px solid rgba(176,107,255,.55);box-shadow:3px 3px 0 #17142e,6px 6px 0 #110f22}
+  .deck b{display:block;color:#fff;font-size:18px;font-family:var(--mono)}
+  .drawn{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
+  .drawn .tile{width:30px;height:44px}
+  .log{min-height:44px;text-align:center;font-size:14px;line-height:1.45;color:#dcd8ff;padding:0 4px}
+  .log b{color:#fff}
+  .log .ok{color:#5df08a}.log .bad{color:#ff8b9b}
+
+  .actions{display:flex;gap:8px;min-height:48px}
+  .btn{flex:1;height:48px;border-radius:13px;border:0;cursor:pointer;font-family:var(--kor);font-size:16px;font-weight:800;letter-spacing:.03em}
+  .btn.go{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 4px 0 #117f74}
+  .btn.stop{color:#1a1000;background:linear-gradient(180deg,#ffe071,#f5b81c);box-shadow:0 4px 0 #a87a0c}
+  .btn.ghost{color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.22);font-weight:600}
+  .btn:active{transform:translateY(2px)}
+  .btn:disabled{filter:grayscale(.8) brightness(.6);cursor:default;transform:none}
+  .hint{font-size:12px;color:#7d7ba8;text-align:center;align-self:center;flex:1}
+
+  /* guess sheet */
+  .sheetBg{position:fixed;inset:0;z-index:80;background:rgba(4,4,10,.55);display:none}
+  .sheetBg.show{display:block}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:81;max-width:520px;margin:0 auto;
+    background:linear-gradient(180deg,rgba(36,34,70,.98),rgba(14,13,28,.99));border:1px solid rgba(150,160,255,.3);border-bottom:0;
+    border-radius:20px 20px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease}
+  .sheet.show{transform:translateY(0)}
+  .sheet h3{margin:0 0 4px;font-size:16px}
+  .sheet p{margin:0 0 10px;font-size:12px;color:var(--dim)}
+  .pickRow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .pickRow span{width:30px;font-size:12px;color:var(--dim);flex:0 0 auto}
+  .pickGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;flex:1}
+  .pick{height:40px;border-radius:8px;cursor:pointer;font-family:var(--mono);font-weight:800;font-size:17px}
+  .pick.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
+  .pick.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
+  .pick.on{box-shadow:0 0 0 3px var(--gold),0 0 12px rgba(255,210,63,.7)}
+  .pick.no{opacity:.25;text-decoration:line-through}
+  .sheetBtns{display:flex;gap:8px;margin-top:6px}
+
+  /* overlays */
+  .ov{position:fixed;inset:0;z-index:90;display:none;place-items:center;padding:20px;
+    background:radial-gradient(80% 60% at 50% 45%,rgba(24,20,58,.85),rgba(4,4,10,.94));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .ov.show{display:grid}
+  .card{width:min(380px,100%);max-height:88vh;overflow:auto;text-align:center;padding:22px 18px 18px;border-radius:18px;
+    border:1px solid rgba(150,160,255,.28);background:linear-gradient(180deg,rgba(32,30,64,.95),rgba(12,11,26,.97));
+    box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 40px rgba(62,240,221,.1)}
+  .card h2{margin:6px 0 4px;font-size:28px;letter-spacing:.04em;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .card .kick{font-size:11px;letter-spacing:.2em;color:var(--neon)}
+  .card .msg{font-size:13px;color:#bdbbdf;line-height:1.55;margin:8px 0 0}
+  .seg{display:flex;gap:6px;margin:16px 0 4px}
+  .seg button{flex:1;height:46px;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:700;
+    color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
+  .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
+  .card .btn{width:100%;margin-top:12px;flex:none}
+  .rules{text-align:left;font-size:13px;line-height:1.6;color:#d6d4f2}
+  .rules h4{margin:12px 0 4px;color:var(--neon);font-size:13px}
+  .rules ol,.rules ul{margin:0;padding-left:18px}
+  .rank{list-style:none;padding:0;margin:14px 0 0;text-align:left}
+  .rank li{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;margin-bottom:6px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:15px}
+  .rank li b{width:34px;color:var(--gold)}
+  .rank li.me{border-color:rgba(62,240,221,.6)}
+
+  /* shared DS GAMES back button: same spot & look in every game */
+  .dsBack{
+    position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+    width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;
+    color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c;
+  }
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+  .top{padding-left:98px}
+  @media (max-width:420px){ .top .logo{display:none} }
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+
+<div id="app">
+  <header class="top">
+    <h1>DS 넘버 코드</h1>
+    <button class="rulesBtn" id="rulesBtn" type="button">규칙 보기</button>
+  </header>
+
+  <div id="opps" style="display:flex;flex-direction:column;gap:8px"></div>
+
+  <div class="mid">
+    <div class="deck"><div class="stack" aria-hidden="true"></div><div>더미<b id="deckEl">0</b></div></div>
+    <div class="drawn" id="drawnBox"></div>
+  </div>
+
+  <div class="log" id="log">시작 화면에서 인원을 고르세요</div>
+
+  <section class="seat me" id="meSeat"></section>
+
+  <div class="actions" id="actions"></div>
+</div>
+
+<!-- guess sheet -->
+<div class="sheetBg" id="sheetBg"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="숫자와 색 고르기">
+  <h3 id="sheetTitle">추리하기</h3>
+  <p>숫자 타일 하나를 고르면 숫자와 색이 함께 정해져요. 확인 전에는 얼마든지 바꿀 수 있어요.</p>
+  <div class="pickRow"><span>검정</span><div class="pickGrid" id="pickB"></div></div>
+  <div class="pickRow"><span>흰색</span><div class="pickGrid" id="pickW"></div></div>
+  <div class="sheetBtns">
+    <button class="btn ghost" id="cancelBtn" type="button">취소</button>
+    <button class="btn go" id="confirmBtn" type="button" disabled>확인</button>
+  </div>
+</div>
+
+<!-- start -->
+<div class="ov show" id="startOv">
+  <div class="card">
+    <div class="kick">DS GAMES · 숫자 타일 추리</div>
+    <h2>DS 넘버 코드</h2>
+    <p class="msg">숨겨진 숫자 타일을 추리해서 상대의 타일을 모두 공개시키면 이겨요.<br>인원을 고르세요 (나 + AI).</p>
+    <div class="seg" id="seg">
+      <button type="button" data-n="2" class="on">2인<small>AI 1명</small></button>
+      <button type="button" data-n="3">3인<small>AI 2명</small></button>
+      <button type="button" data-n="4">4인<small>AI 3명</small></button>
+    </div>
+    <button class="btn go" id="startBtn" type="button">시작하기</button>
+    <button class="btn ghost" id="startRules" type="button">규칙 보기</button>
+  </div>
+</div>
+
+<!-- rules -->
+<div class="ov" id="rulesOv">
+  <div class="card">
+    <h2 style="font-size:22px">규칙</h2>
+    <div class="rules">
+      <h4>타일</h4>
+      <ul>
+        <li>검정 0~11, 흰색 0~11 — 모두 24개 (조커 없음)</li>
+        <li>내 타일은 왼쪽→오른쪽 <b>작은 수부터</b>. 같은 숫자면 <b>검정이 왼쪽</b>.</li>
+        <li>처음에 각자 4개씩(4인이면 3개씩) 받아요. 남은 타일은 가운데 더미.</li>
+        <li>내 타일은 나만 보이고, 상대 타일은 뒷면만 보여요. 하지만 <b>자리 순서</b>는 보이니 힌트가 돼요.</li>
+      </ul>
+      <h4>내 차례</h4>
+      <ol>
+        <li>더미에서 1개를 뽑아요(아직 내 줄에 넣지 않음).</li>
+        <li>상대의 숨겨진 타일 하나를 눌러 <b>숫자 + 색</b>을 추리해요.</li>
+        <li><b>맞히면</b> 그 타일이 공개돼요. 계속 추리하거나 턴을 끝낼 수 있어요. 끝내면 뽑은 타일을 <b>숨긴 채</b> 내 줄의 제자리에 넣어요.</li>
+        <li><b>틀리면</b> 뽑은 타일을 <b>공개한 채</b> 제자리에 넣고 턴이 끝나요.</li>
+        <li>더미가 비면 뽑지 않고 추리만 해요. 틀리면 내 숨긴 타일 하나를 <b>직접 골라</b> 공개해요.</li>
+      </ol>
+      <h4>승패</h4>
+      <ul>
+        <li>숨긴 타일이 하나도 안 남으면 탈락.</li>
+        <li>마지막까지 숨긴 타일이 남은 사람이 승리. 3~4인은 탈락 순서로 순위를 매겨요.</li>
+      </ul>
+      <h4>표시</h4>
+      <ul>
+        <li>금색 밑줄 = 공개된 타일 · 보라 점선 = 아직 숨겨진 내 타일</li>
+      </ul>
+    </div>
+    <button class="btn go" id="rulesClose" type="button">닫기</button>
+  </div>
+</div>
+
+<!-- result -->
+<div class="ov" id="resultOv">
+  <div class="card">
+    <div class="kick" id="resKick">GAME OVER</div>
+    <h2 id="resTitle">결과</h2>
+    <ol class="rank" id="rankList"></ol>
+    <button class="btn go" id="againBtn" type="button">같은 인원으로 다시</button>
+    <button class="btn ghost" id="changeBtn" type="button">인원 바꾸기</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  /* ---------- model ---------- */
+  function KEY(t){ return t.n * 2 + (t.c === 'b' ? 0 : 1); }   // black before white for the same number
+  function cName(c){ return c === 'b' ? '검정' : '흰색'; }
+  var NAMES = ['나', 'AI 1', 'AI 2', 'AI 3'];
+  var players = [], deck = [], cur = 0, drawn = null, phase = 'idle', over = true;
+  var wrong = {};            // tile id -> ['5b', '7w', …] public wrong guesses
+  var outOrder = [];         // eliminated players, first out first
+  var count = 2, sel = null, choice = null, aiSel = null;
+  var SPEED = 1, autoHuman = false, timers = [];
+
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function makeDeck(){
+    var d = [], id = 0;
+    ['b', 'w'].forEach(function(c){ for(var n = 0; n <= 11; n++) d.push({ id: id++, n: n, c: c, open: false }); });
+    return shuffle(d);
+  }
+  function sortHand(h){ h.sort(function(a, b){ return KEY(a) - KEY(b); }); }
+  function hidden(p){ return p.hand.filter(function(t){ return !t.open; }); }
+  function alive(){ return players.filter(function(p){ return !p.out; }); }
+  function human(){ return players[0]; }
+  function isHumanTurn(){ return !over && players[cur] && players[cur].human && !autoHuman; }
+  function later(fn, ms){ var id = setTimeout(fn, Math.round(ms * SPEED)); timers.push(id); }
+  function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+
+  /* ---------- game flow ---------- */
+  function newGame(n){
+    clearTimers();
+    count = n; deck = makeDeck(); players = []; wrong = {}; outOrder = []; drawn = null; sel = null; choice = null; aiSel = null;
+    var per = n === 4 ? 3 : 4;
+    for(var i = 0; i < n; i++){
+      var hand = deck.splice(0, per); sortHand(hand);
+      players.push({ name: NAMES[i], human: i === 0, hand: hand, out: false });
+    }
+    over = false; cur = 0;
+    hide('startOv'); hide('resultOv'); closeSheet();
+    say('게임 시작! <b>내 차례</b>예요.');
+    startTurn();
+  }
+
+  function startTurn(){
+    if(over) return;
+    var p = players[cur];
+    if(p.out){ nextPlayer(); return; }
+    drawn = deck.length ? deck.pop() : null;
+    phase = 'guess';
+    render();
+    if(isHumanTurn()){
+      say(drawn ? '타일을 1개 뽑았어요. <b>상대의 숨긴 타일</b>을 눌러 추리하세요.'
+                : '더미가 비었어요. 뽑기 없이 <b>추리만</b> 해요. 틀리면 내 타일 하나를 공개해야 해요.');
+    } else {
+      say('<b>' + p.name + '</b> 차례' + (drawn ? ' — 타일을 1개 뽑았어요.' : ' — 더미가 비어 추리만 해요.'));
+      later(aiGuess, 900);
+    }
+  }
+
+  function nextPlayer(){
+    if(checkOver()) return;
+    for(var k = 1; k <= players.length; k++){
+      var i = (cur + k) % players.length;
+      if(!players[i].out){ cur = i; break; }
+    }
+    startTurn();
+  }
+
+  function insertDrawn(open){
+    if(!drawn) return;
+    drawn.open = open;
+    players[cur].hand.push(drawn); sortHand(players[cur].hand);
+    drawn = null;
+  }
+
+  function checkOut(p){
+    if(!p.out && hidden(p).length === 0){
+      p.out = true; outOrder.push(p);
+      say('<b>' + p.name + '</b> 탈락! 숨긴 타일이 모두 공개됐어요.', true);
+    }
+  }
+
+  function checkOver(){
+    if(over) return true;
+    if(alive().length <= 1){
+      over = true; phase = 'over'; render();
+      later(showResult, 900);
+      return true;
+    }
+    return false;
+  }
+
+  function resolveGuess(owner, tile, n, c){
+    var p = players[cur];
+    var label = cName(c) + ' ' + n;
+    var who = p.human ? '나' : p.name;
+    if(tile.n === n && tile.c === c){
+      tile.open = true;
+      flashTile(tile, 'ok'); beep(880, 120); beep(1320, 160, 110);
+      say(who + ' → ' + owner.name + '의 타일을 <b>' + label + '</b>(으)로 추리 — <span class="ok">정답!</span>');
+      checkOut(owner);
+      if(checkOver()){ insertDrawn(false); render(); return; }
+      phase = 'after'; render();
+      if(isHumanTurn()) say(sayText() + '<br>계속 추리하거나 턴을 끝내세요.', true);
+      else later(aiAfterCorrect, 800);
+    } else {
+      (wrong[tile.id] = wrong[tile.id] || []).push(n + c);
+      flashTile(tile, 'bad'); beep(220, 220);
+      say(who + ' → ' + owner.name + '의 타일을 <b>' + label + '</b>(으)로 추리 — <span class="bad">틀렸어요</span>');
+      if(drawn){
+        var d = drawn;
+        insertDrawn(true);
+        say(sayText() + '<br>뽑은 타일(' + cName(d.c) + ' ' + d.n + ')을 공개한 채 넣어요.', true);
+        checkOut(p); render();
+        later(endTurn, isHumanTurn() ? 1300 : 1000);
+      } else if(isHumanTurn()){
+        phase = 'selfReveal'; render();
+        say(sayText() + '<br>더미가 비었어요. <b>내 숨긴 타일 하나</b>를 눌러 공개하세요.', true);
+      } else {
+        var t = aiPickSelfReveal(p); t.open = true;
+        say(sayText() + '<br>' + p.name + '가 자기 타일(' + cName(t.c) + ' ' + t.n + ')을 공개해요.', true);
+        checkOut(p); render();
+        later(endTurn, 1000);
+      }
+    }
+  }
+
+  function endTurn(){
+    if(over) return;
+    phase = 'idle';
+    if(checkOver()) return;
+    nextPlayer();
+  }
+
+  /* ---------- AI ---------- */
+  // possible keys (0–23) for hidden tile idx of owner, as seen by viewer
+  function candidates(viewer, owner, idx){
+    var h = owner.hand, L = h.length, t = h[idx];
+    var lo = idx, hi = 23 - (L - 1 - idx);
+    for(var j = idx - 1; j >= 0; j--){ if(h[j].open){ lo = Math.max(lo, KEY(h[j]) + (idx - j)); break; } }
+    for(var k = idx + 1; k < L; k++){ if(h[k].open){ hi = Math.min(hi, KEY(h[k]) - (k - idx)); break; } }
+    var known = {};
+    players.forEach(function(q){ q.hand.forEach(function(x){ if(x.open || q === viewer) known[KEY(x)] = 1; }); });
+    if(viewer === players[cur] && drawn) known[KEY(drawn)] = 1;
+    var bad = wrong[t.id] || [], out = [];
+    for(var key = lo; key <= hi; key++){
+      if(known[key]) continue;
+      var n = key >> 1, c = (key & 1) ? 'w' : 'b';
+      if(bad.indexOf(n + c) >= 0) continue;
+      out.push(key);
+    }
+    return out;
+  }
+
+  function aiBest(p){
+    var best = null;
+    players.forEach(function(o){
+      if(o === p || o.out) return;
+      o.hand.forEach(function(t, i){
+        if(t.open) return;
+        var cs = candidates(p, o, i);
+        if(!cs.length) return;
+        if(!best || cs.length < best.cs.length || (cs.length === best.cs.length && Math.random() < 0.5)) best = { o: o, i: i, t: t, cs: cs };
+      });
+    });
+    return best;
+  }
+
+  function aiGuess(){
+    if(over) return;
+    var p = players[cur], b = aiBest(p);
+    if(!b){ insertDrawn(false); render(); later(endTurn, 600); return; }
+    var key = b.cs[Math.floor(Math.random() * b.cs.length)];
+    aiSel = b.t; render();
+    say('<b>' + p.name + '</b> → ' + b.o.name + '의 ' + (b.i + 1) + '번째 타일을 노려요… (후보 ' + b.cs.length + '개)');
+    later(function(){ aiSel = null; resolveGuess(b.o, b.t, key >> 1, (key & 1) ? 'w' : 'b'); }, 1000);
+  }
+
+  function aiAfterCorrect(){
+    if(over) return;
+    var p = players[cur], b = aiBest(p);
+    var safe = hidden(p).length + (drawn ? 1 : 0);
+    // keep going when the next guess is sure, or a coin-flip while it still has tiles to spare
+    if(b && (b.cs.length === 1 || (b.cs.length === 2 && safe >= 3))){
+      say(sayText() + '<br><b>' + p.name + '</b>가 계속 추리해요.', true);
+      later(aiGuess, 800);
+    } else {
+      insertDrawn(false); render();
+      say(sayText() + '<br><b>' + p.name + '</b>가 턴을 마쳐요.', true);
+      later(endTurn, 900);
+    }
+  }
+
+  // reveal the hidden tile that opponents could already guess most easily (gives away the least)
+  function aiPickSelfReveal(p){
+    var other = players.filter(function(q){ return q !== p && !q.out; })[0] || p;
+    var hs = [];
+    p.hand.forEach(function(t, i){ if(!t.open) hs.push({ t: t, k: candidates(other, p, i).length }); });
+    hs.sort(function(a, b){ return a.k - b.k; });
+    return hs[0].t;
+  }
+
+  /* ---------- human input ---------- */
+  function onOppTile(owner, tile){
+    if(!isHumanTurn() || phase !== 'guess' || owner.out || tile.open) return;
+    sel = { owner: owner, tile: tile }; choice = null;
+    var idx = owner.hand.indexOf(tile) + 1;
+    document.getElementById('sheetTitle').textContent = owner.name + '의 ' + idx + '번째 타일 추리';
+    buildPicks(); render(); openSheet();
+  }
+  function onMyTile(tile){
+    if(!isHumanTurn() || phase !== 'selfReveal' || tile.open) return;
+    tile.open = true; flashTile(tile, 'bad');
+    say('내 타일(' + cName(tile.c) + ' ' + tile.n + ')을 공개했어요.', true);
+    checkOut(human()); phase = 'idle'; render();
+    later(endTurn, 1000);
+  }
+  function buildPicks(){
+    var known = {};
+    players.forEach(function(q){ q.hand.forEach(function(x){ if(x.open || q.human) known[KEY(x)] = 1; }); });
+    if(drawn) known[KEY(drawn)] = 1;
+    var bad = sel ? (wrong[sel.tile.id] || []) : [];
+    ['b', 'w'].forEach(function(c){
+      var g = document.getElementById(c === 'b' ? 'pickB' : 'pickW'); g.innerHTML = '';
+      for(var n = 0; n <= 11; n++){
+        var b = document.createElement('button'); b.type = 'button';
+        b.className = 'pick ' + c; b.textContent = n;
+        b.setAttribute('aria-label', cName(c) + ' ' + n);
+        // numbers I can already see (my tiles, the one I drew, open tiles) or already guessed wrong on this tile are dimmed
+        if(known[n * 2 + (c === 'b' ? 0 : 1)] || bad.indexOf(n + c) >= 0) b.classList.add('no');
+        (function(n, c, b){
+          b.addEventListener('click', function(){
+            choice = { n: n, c: c };
+            Array.prototype.forEach.call(document.querySelectorAll('.pick'), function(x){ x.classList.remove('on'); });
+            b.classList.add('on');
+            document.getElementById('confirmBtn').disabled = false;
+            document.getElementById('confirmBtn').textContent = cName(c) + ' ' + n + '(으)로 확인';
+          });
+        })(n, c, b);
+        g.appendChild(b);
+      }
+    });
+    document.getElementById('confirmBtn').disabled = true;
+    document.getElementById('confirmBtn').textContent = '확인';
+  }
+  function openSheet(){ show('sheetBg'); document.getElementById('sheet').classList.add('show'); }
+  function closeSheet(){ hide('sheetBg'); document.getElementById('sheet').classList.remove('show'); }
+  document.getElementById('cancelBtn').addEventListener('click', function(){ sel = null; choice = null; closeSheet(); render(); });
+  document.getElementById('sheetBg').addEventListener('click', function(){ sel = null; choice = null; closeSheet(); render(); });
+  document.getElementById('confirmBtn').addEventListener('click', function(){
+    if(!sel || !choice || !isHumanTurn() || phase !== 'guess') return;
+    var s = sel, ch = choice; sel = null; choice = null; closeSheet();
+    resolveGuess(s.owner, s.tile, ch.n, ch.c);
+  });
+
+  /* ---------- rendering ---------- */
+  var lastSay = '';
+  function sayText(){ return lastSay; }
+  function say(html, keep){ lastSay = keep ? html : html; document.getElementById('log').innerHTML = html; }
+
+  function tileEl(t, faceUp, cls){
+    var d = document.createElement('div');
+    d.className = 'tile ' + (faceUp ? t.c : 'back') + (cls ? ' ' + cls : '');
+    d.textContent = faceUp ? t.n : '?';
+    d.dataset.id = t.id;
+    return d;
+  }
+  function flashTile(t, kind){
+    setTimeout(function(){
+      var el = document.querySelector('.tile[data-id="' + t.id + '"]');
+      if(el){ el.classList.remove('ok', 'bad'); void el.offsetWidth; el.classList.add(kind); }
+    }, 0);
+  }
+
+  function seatHead(p, idx){
+    var h = document.createElement('div'); h.className = 'seatHead';
+    var hid = hidden(p).length;
+    h.innerHTML = '<b></b><span></span><span class="badge"></span>';
+    h.children[0].textContent = p.name;
+    h.children[1].textContent = '숨긴 타일 ' + hid + '개';
+    var badge = h.children[2];
+    if(p.out){ badge.textContent = '탈락'; badge.classList.add('dead'); }
+    else if(!over && idx === cur){ badge.textContent = '차례'; badge.classList.add('on'); }
+    else badge.style.display = 'none';
+    return h;
+  }
+
+  function render(){
+    var opps = document.getElementById('opps'); opps.innerHTML = '';
+    players.forEach(function(p, idx){
+      if(p.human) return;
+      var s = document.createElement('section');
+      s.className = 'seat' + (!over && idx === cur ? ' turn' : '') + (p.out ? ' out' : '');
+      s.appendChild(seatHead(p, idx));
+      var row = document.createElement('div'); row.className = 'tiles';
+      p.hand.forEach(function(t){
+        var faceUp = t.open || over;              // everything is shown when the game ends
+        var cls = (t.open ? 'shown' : '');
+        var canPick = isHumanTurn() && phase === 'guess' && !t.open && !p.out;
+        if(canPick) cls += ' target';
+        if((sel && sel.tile === t) || aiSel === t) cls += ' sel';
+        var el = tileEl(t, faceUp, cls);
+        if(canPick) el.addEventListener('click', function(){ onOppTile(p, t); });
+        row.appendChild(el);
+      });
+      s.appendChild(row);
+      opps.appendChild(s);
+    });
+
+    var me = human(), ms = document.getElementById('meSeat'); ms.innerHTML = '';
+    if(me){
+      ms.className = 'seat me' + (!over && cur === 0 ? ' turn' : '') + (me.out ? ' out' : '');
+      ms.appendChild(seatHead(me, 0));
+      var row = document.createElement('div'); row.className = 'tiles';
+      me.hand.forEach(function(t){
+        var cls = t.open ? 'shown' : 'hid';
+        var canPick = isHumanTurn() && phase === 'selfReveal' && !t.open;
+        if(canPick) cls += ' target';
+        if(aiSel === t) cls += ' sel';
+        var el = tileEl(t, true, cls);
+        if(canPick) el.addEventListener('click', function(){ onMyTile(t); });
+        row.appendChild(el);
+      });
+      ms.appendChild(row);
+      var lg = document.createElement('div'); lg.className = 'legend';
+      lg.innerHTML = '<span><i></i>공개됨</span><span><s></s>아직 숨김</span>';
+      ms.appendChild(lg);
+    }
+
+    document.getElementById('deckEl').textContent = deck.length;
+    var db = document.getElementById('drawnBox'); db.innerHTML = '';
+    if(drawn && !over){
+      var lab = document.createElement('span');
+      var mine = players[cur].human;
+      lab.textContent = (mine ? '내가' : players[cur].name + '가') + ' 뽑은 타일';
+      db.appendChild(lab);
+      db.appendChild(tileEl(drawn, mine, ''));
+    }
+
+    var act = document.getElementById('actions'); act.innerHTML = '';
+    if(isHumanTurn() && phase === 'after'){
+      var go = document.createElement('button'); go.className = 'btn go'; go.type = 'button'; go.textContent = '계속 추리';
+      go.addEventListener('click', function(){ phase = 'guess'; render(); say('좋아요! 다른 숨긴 타일을 눌러 계속 추리하세요.'); });
+      var st = document.createElement('button'); st.className = 'btn stop'; st.type = 'button'; st.textContent = '턴 끝내기';
+      st.addEventListener('click', function(){ insertDrawn(false); phase = 'idle'; render(); say('턴을 마쳤어요. 뽑은 타일은 숨긴 채 넣었어요.'); later(endTurn, 700); });
+      act.appendChild(go); act.appendChild(st);
+    } else {
+      var hint = document.createElement('div'); hint.className = 'hint';
+      if(over) hint.textContent = '게임이 끝났어요';
+      else if(isHumanTurn() && phase === 'guess') hint.textContent = '빛나는 상대 타일을 눌러 추리하세요';
+      else if(isHumanTurn() && phase === 'selfReveal') hint.textContent = '공개할 내 타일을 누르세요';
+      else if(players.length) hint.textContent = players[cur].name + ' 생각 중…';
+      act.appendChild(hint);
+    }
+  }
+
+  function showResult(){
+    var ranking = alive().concat(outOrder.slice().reverse());
+    var list = document.getElementById('rankList'); list.innerHTML = '';
+    ranking.forEach(function(p, i){
+      var li = document.createElement('li'); if(p.human) li.className = 'me';
+      li.innerHTML = '<b>' + (i + 1) + '위</b><span></span>';
+      li.children[1].textContent = p.name + (i === 0 ? ' 🏆' : '');
+      list.appendChild(li);
+    });
+    var meWon = ranking[0] && ranking[0].human;
+    document.getElementById('resTitle').textContent = meWon ? '승리! 🎉' : '아쉬워요!';
+    document.getElementById('resKick').textContent = count + '인 대전 결과';
+    show('resultOv');
+  }
+
+  /* ---------- overlays & misc ---------- */
+  function show(id){ document.getElementById(id).classList.add('show'); }
+  function hide(id){ document.getElementById(id).classList.remove('show'); }
+  Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function(b){
+    b.addEventListener('click', function(){
+      Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function(x){ x.classList.remove('on'); });
+      b.classList.add('on'); count = parseInt(b.getAttribute('data-n'), 10);
+    });
+  });
+  document.getElementById('startBtn').addEventListener('click', function(){ newGame(count); });
+  document.getElementById('startRules').addEventListener('click', function(){ show('rulesOv'); });
+  document.getElementById('rulesBtn').addEventListener('click', function(){ show('rulesOv'); });
+  document.getElementById('rulesClose').addEventListener('click', function(){ hide('rulesOv'); });
+  document.getElementById('againBtn').addEventListener('click', function(){ newGame(count); });
+  document.getElementById('changeBtn').addEventListener('click', function(){ hide('resultOv'); show('startOv'); });
+
+  var ac = null;
+  function beep(freq, ms, delay){
+    if(SPEED === 0) return;
+    setTimeout(function(){
+      try{
+        ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+        if(ac.state === 'suspended') ac.resume();
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'triangle'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.05, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + ms / 1000);
+        o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000);
+      }catch(e){}
+    }, delay || 0);
+  }
+
+  render();
+
+  // test hook (used for automated checks only)
+  window.__dv = {
+    start: newGame,
+    setSpeed: function(s){ SPEED = s; },
+    setAutoHuman: function(v){ autoHuman = !!v; },
+    get over(){ return over; },
+    get phase(){ return phase; },
+    get cur(){ return cur; },
+    get deck(){ return deck.length; },
+    summary: function(){
+      return players.map(function(p){ return p.name + ':' + p.hand.map(function(t){ return (t.open ? '' : '*') + t.n + t.c; }).join(' ') + (p.out ? '(out)' : ''); }).join(' | ');
+    },
+    ranking: function(){ return alive().concat(outOrder.slice().reverse()).map(function(p){ return p.name; }); },
+    sorted: function(){ return players.every(function(p){ for(var i = 1; i < p.hand.length; i++) if(KEY(p.hand[i-1]) >= KEY(p.hand[i])) return false; return true; }); },
+    total: function(){ return deck.length + (drawn ? 1 : 0) + players.reduce(function(s, p){ return s + p.hand.length; }, 0); }
+  };
+})();
+</script>
+<script>
+/* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
+(function(){var B='12';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>
