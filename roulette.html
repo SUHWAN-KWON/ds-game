@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 회전판</title>
+<style>
+  :root{
+    --bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);
+    --ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg)}
+  body{
+    font-family:var(--kor);color:var(--ink);
+    background:
+      radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),
+      radial-gradient(90% 60% at 105% 108%, #2a1040 0%, rgba(8,8,15,0) 60%),
+      #08080f;
+    background-attachment:fixed;
+  }
+  #app{
+    max-width:520px;margin:0 auto;
+    padding:calc(8px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:12px;
+  }
+  .top{display:flex;align-items:center;gap:10px;height:40px}
+  .back{
+    width:40px;height:36px;display:grid;place-items:center;border-radius:10px;
+    background:var(--panel);border:1px solid var(--line);color:#dcd8ff;text-decoration:none;font-size:18px;
+  }
+  h1{margin:0;font-size:23px;font-weight:700;letter-spacing:.04em;
+     text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .wheelWrap{position:relative;width:100%;max-width:420px;margin:4px auto 0;aspect-ratio:1/1}
+  canvas#wheel{width:100%;height:100%;display:block;border-radius:50%;
+    box-shadow:0 0 0 4px rgba(255,255,255,.08),0 0 40px rgba(62,240,221,.18),0 20px 40px rgba(0,0,0,.55)}
+  .pointer{
+    position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;
+    border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid var(--gold);
+    filter:drop-shadow(0 0 8px rgba(255,210,63,.7)) drop-shadow(0 3px 2px rgba(0,0,0,.6));z-index:2;
+  }
+  .hub{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22%;aspect-ratio:1/1;border-radius:50%;
+    border:0;cursor:pointer;font-family:var(--kor);font-size:clamp(13px,4vw,18px);font-weight:800;color:#04120f;
+    background:radial-gradient(circle at 35% 30%,#8ffff1,#22c9b6 70%);
+    box-shadow:0 0 0 5px rgba(8,8,15,.85),0 0 22px rgba(62,240,221,.55);
+  }
+  .hub:disabled{filter:grayscale(.6) brightness(.8);cursor:default}
+  .result{
+    min-height:58px;text-align:center;font-size:15px;color:var(--dim);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  }
+  .result b{font-size:28px;color:#fff;text-shadow:0 0 14px rgba(255,210,63,.7);letter-spacing:.02em}
+  .result.pop b{animation:pop .5s ease-out}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+  .spin{
+    width:100%;height:54px;border-radius:14px;border:0;cursor:pointer;
+    font-family:var(--kor);font-size:18px;font-weight:700;letter-spacing:.06em;color:#04120f;
+    background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 5px 0 #117f74,0 10px 24px rgba(34,201,182,.3);
+  }
+  .spin:active{transform:translateY(2px);box-shadow:0 3px 0 #117f74}
+  .spin:disabled{filter:grayscale(.7) brightness(.7);cursor:default}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .panel h2{margin:0 0 8px;font-size:14px;color:var(--dim);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .panel h2 small{font-weight:400;font-size:12px}
+  .items{display:flex;flex-direction:column;gap:6px}
+  .item{display:flex;gap:6px;align-items:center}
+  .swatch{width:14px;height:14px;border-radius:4px;flex:0 0 auto}
+  .item input{
+    flex:1;min-width:0;height:38px;border-radius:9px;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:#fff;padding:0 10px;font-family:var(--kor);font-size:15px;
+  }
+  .item input:focus{outline:none;border-color:rgba(62,240,221,.6)}
+  .del{width:38px;height:38px;border-radius:9px;border:1px solid var(--line);background:rgba(255,93,115,.12);
+       color:#ff8b9b;font-size:18px;cursor:pointer}
+  .row{display:flex;gap:8px;margin-top:10px}
+  .ghost{
+    flex:1;height:42px;border-radius:11px;cursor:pointer;font-family:var(--kor);font-size:14px;color:#cfcdf0;
+    background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.22);
+  }
+  .ghost:active{filter:brightness(1.3)}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);
+        color:#cfcdf0;font-family:var(--kor);font-size:13px;cursor:pointer}
+  .chip:active{filter:brightness(1.3)}
+  .mute{margin-left:auto;width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
+        color:#dcd8ff;font-size:16px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <a class="back" id="backLink" href="index.html" aria-label="게임 목록">←</a>
+    <h1>DS 회전판</h1>
+    <button class="mute" id="muteBtn" type="button" aria-label="소리 켜기/끄기">🔈</button>
+  </header>
+
+  <div class="wheelWrap">
+    <div class="pointer" aria-hidden="true"></div>
+    <canvas id="wheel" width="840" height="840" aria-label="회전판"></canvas>
+    <button class="hub" id="hubBtn" type="button">돌려!</button>
+  </div>
+
+  <div class="result" id="result">가운데 버튼이나 아래 버튼을 눌러 돌려 보세요</div>
+  <button class="spin" id="spinBtn" type="button">회전판 돌리기</button>
+
+  <section class="panel">
+    <h2>항목 <small id="countLab"></small></h2>
+    <div class="items" id="items"></div>
+    <div class="row">
+      <button class="ghost" id="addBtn" type="button">＋ 항목 추가</button>
+      <button class="ghost" id="shuffleBtn" type="button">순서 섞기</button>
+    </div>
+    <div class="presets" id="presets"></div>
+  </section>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var COLORS = ['#ff5d73','#ffd23f','#3ef0dd','#b06bff','#4d8bff','#ff9a3c','#5df08a','#ff6bd0','#22c9b6','#c9a7ff','#ffb3c0','#9be15d'];
+  var PRESETS = {
+    '기본': ['1','2','3','4','5','6'],
+    '점심 메뉴': ['김치찌개','짜장면','돈가스','국밥','초밥','햄버거','쌀국수','떡볶이'],
+    '벌칙': ['통과!','커피 쏘기','노래 한 곡','애교 3초','팔굽혀펴기 10회','한 번 더'],
+    '예/아니오': ['예','아니오']
+  };
+  var KEY = 'dsRoulette.items', MKEY = 'dsRoulette.muted';
+  var items = load();
+  var muted = false;
+  try{ muted = localStorage.getItem(MKEY) === '1'; }catch(e){}
+
+  var canvas = document.getElementById('wheel');
+  var ctx = canvas.getContext('2d');
+  var resultEl = document.getElementById('result');
+  var spinBtn = document.getElementById('spinBtn');
+  var hubBtn = document.getElementById('hubBtn');
+  var itemsEl = document.getElementById('items');
+  var muteBtn = document.getElementById('muteBtn');
+
+  // keep the cache-busting ?v= on the way back to the menu
+  document.getElementById('backLink').href = 'index.html' + location.search;
+
+  var angle = 0;            // wheel rotation in radians
+  var spinning = false;
+
+  function load(){
+    try{
+      var a = JSON.parse(localStorage.getItem(KEY));
+      if(Array.isArray(a) && a.length >= 2) return a.map(String);
+    }catch(e){}
+    return PRESETS['점심 메뉴'].slice();
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(items)); }catch(e){} }
+  function valid(){ return items.map(function(s){ return s.trim(); }).filter(function(s){ return s; }); }
+
+  /* ---------- drawing ---------- */
+  function draw(){
+    var list = valid();
+    var n = Math.max(list.length, 1);
+    var W = canvas.width, R = W/2, cx = R, cy = R;
+    ctx.clearRect(0,0,W,W);
+    var seg = Math.PI*2/n;
+    for(var i=0;i<n;i++){
+      // segment i is centred at the top (-90deg) when angle = 0 and i = 0
+      var a0 = angle - Math.PI/2 - seg/2 + i*seg, a1 = a0 + seg;
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,R-6,a0,a1); ctx.closePath();
+      ctx.fillStyle = list.length ? COLORS[i % COLORS.length] : '#333';
+      ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,8,15,.55)'; ctx.stroke();
+      if(!list.length) continue;
+      ctx.save();
+      ctx.translate(cx,cy); ctx.rotate(a0 + seg/2);
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      var fs = Math.max(22, Math.min(54, 300/Math.max(4, n) + 14));
+      ctx.font = '800 ' + fs + 'px Pretendard, system-ui, "Malgun Gothic", sans-serif';
+      ctx.fillStyle = '#10101c';
+      var label = list[i];
+      var maxW = R*0.62;
+      while(ctx.measureText(label).width > maxW && label.length > 1) label = label.slice(0,-1);
+      if(label !== list[i]) label = label.slice(0,-1) + '…';
+      ctx.fillText(label, R-34, 0);
+      ctx.restore();
+    }
+    // rim pegs
+    for(var k=0;k<n;k++){
+      var pa = angle - Math.PI/2 - seg/2 + k*seg;
+      ctx.beginPath(); ctx.arc(cx + Math.cos(pa)*(R-16), cy + Math.sin(pa)*(R-16), 7, 0, Math.PI*2);
+      ctx.fillStyle = '#fff'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(cx,cy,R-4,0,Math.PI*2); ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.stroke();
+  }
+
+  // index of the segment under the top pointer
+  function indexAtPointer(n){
+    var seg = Math.PI*2/n;
+    var a = ((-angle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+    return Math.floor((a + seg/2) / seg) % n;
+  }
+
+  /* ---------- sound ---------- */
+  var ac = null;
+  function beep(freq, ms, type, vol){
+    if(muted) return;
+    try{
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if(ac.state === 'suspended') ac.resume();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'square'; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol || 0.04, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + ms/1000);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + ms/1000);
+    }catch(e){}
+  }
+  function syncMute(){ muteBtn.textContent = muted ? '🔇' : '🔈'; }
+  muteBtn.addEventListener('click', function(){
+    muted = !muted; syncMute();
+    try{ localStorage.setItem(MKEY, muted ? '1' : '0'); }catch(e){}
+  });
+
+  /* ---------- spin ---------- */
+  function spin(){
+    var list = valid();
+    if(spinning) return;
+    if(list.length < 2){ resultEl.className = 'result'; resultEl.innerHTML = '항목을 2개 이상 적어 주세요'; return; }
+    spinning = true; spinBtn.disabled = true; hubBtn.disabled = true;
+    resultEl.className = 'result'; resultEl.innerHTML = '두근두근…';
+    var n = list.length, seg = Math.PI*2/n;
+    var target = Math.floor(Math.random()*n);
+    // land somewhere inside the target segment (not on the edge)
+    var within = (Math.random()-0.5) * seg * 0.7;
+    var finalMod = -(target*seg + within);
+    var start = angle;
+    var turns = 6 + Math.floor(Math.random()*3);
+    var base = start - (start % (Math.PI*2));
+    var end = base + turns*Math.PI*2 + (((finalMod % (Math.PI*2)) + Math.PI*2) % (Math.PI*2));
+    if(end - start < turns*Math.PI*2) end += Math.PI*2;
+    var dur = 4800 + Math.random()*900, t0 = performance.now();
+    var lastIdx = indexAtPointer(n);
+    function frame(now){
+      var p = Math.min(1, (now - t0)/dur);
+      var e = 1 - Math.pow(1-p, 4);            // ease-out
+      angle = start + (end - start)*e;
+      var idx = indexAtPointer(n);
+      if(idx !== lastIdx){ lastIdx = idx; beep(1200, 18, 'square', 0.025); }
+      draw();
+      if(p < 1){ requestAnimationFrame(frame); return; }
+      spinning = false; spinBtn.disabled = false; hubBtn.disabled = false;
+      var win = list[indexAtPointer(n)];
+      resultEl.className = 'result pop';
+      resultEl.innerHTML = '결과<b></b>';
+      resultEl.querySelector('b').textContent = win;
+      beep(660, 120, 'triangle', 0.08); setTimeout(function(){ beep(990, 200, 'triangle', 0.08); }, 120);
+      try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
+    }
+    requestAnimationFrame(frame);
+  }
+  spinBtn.addEventListener('click', spin);
+  hubBtn.addEventListener('click', spin);
+
+  /* ---------- item editor ---------- */
+  function renderItems(){
+    itemsEl.innerHTML = '';
+    items.forEach(function(text, i){
+      var row = document.createElement('div'); row.className = 'item';
+      var sw = document.createElement('span'); sw.className = 'swatch';
+      var inp = document.createElement('input'); inp.type = 'text'; inp.value = text; inp.maxLength = 20;
+      inp.placeholder = '항목 ' + (i+1);
+      inp.addEventListener('input', function(){ items[i] = inp.value; save(); paintSwatches(); draw(); });
+      var del = document.createElement('button'); del.className = 'del'; del.type = 'button'; del.textContent = '×';
+      del.setAttribute('aria-label', '항목 삭제');
+      del.addEventListener('click', function(){
+        if(spinning) return;
+        if(items.length <= 2){ resultEl.className = 'result'; resultEl.innerHTML = '항목은 최소 2개가 필요해요'; return; }
+        items.splice(i,1); save(); renderItems(); draw();
+      });
+      row.appendChild(sw); row.appendChild(inp); row.appendChild(del);
+      itemsEl.appendChild(row);
+    });
+    paintSwatches();
+  }
+  function paintSwatches(){
+    var k = 0;
+    Array.prototype.forEach.call(itemsEl.children, function(row, i){
+      var sw = row.querySelector('.swatch');
+      if(items[i].trim()){ sw.style.background = COLORS[k % COLORS.length]; k++; }
+      else sw.style.background = 'transparent';
+    });
+    document.getElementById('countLab').textContent = valid().length + '개';
+  }
+  document.getElementById('addBtn').addEventListener('click', function(){
+    if(spinning || items.length >= 12) return;
+    items.push(''); save(); renderItems();
+    var ins = itemsEl.querySelectorAll('input'); ins[ins.length-1].focus();
+  });
+  document.getElementById('shuffleBtn').addEventListener('click', function(){
+    if(spinning) return;
+    for(var i=items.length-1;i>0;i--){ var j = Math.floor(Math.random()*(i+1)); var t = items[i]; items[i] = items[j]; items[j] = t; }
+    save(); renderItems(); draw();
+  });
+  var presetsEl = document.getElementById('presets');
+  Object.keys(PRESETS).forEach(function(name){
+    var b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = name;
+    b.addEventListener('click', function(){
+      if(spinning) return;
+      items = PRESETS[name].slice(); save(); renderItems(); draw();
+      resultEl.className = 'result'; resultEl.innerHTML = '‘' + name + '’ 항목으로 바꿨어요';
+    });
+    presetsEl.appendChild(b);
+  });
+
+  syncMute();
+  renderItems();
+  draw();
+  window.__roulette = { spin: spin, get spinning(){ return spinning; } };
+})();
+</script>
+</body>
+</html>
