@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 순서 기억하기</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg)}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;
+    background:radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),#08080f;background-attachment:fixed}
+  #app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+  .top{display:flex;align-items:center;gap:10px;height:40px;padding-left:98px}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .stats{display:flex;gap:8px;font-size:12px;color:var(--dim)}
+  .stats div{flex:1;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-align:center}
+  .stats b{display:block;font:800 22px var(--mono);color:#fff}
+  .stats b.g{color:var(--gold)}
+  .status{text-align:center;font-size:16px;min-height:24px;color:#dcd8ff}
+  .status.bad{color:var(--red)}
+  .pads{display:grid;gap:12px;width:min(100%,420px);aspect-ratio:1;align-self:center;padding:12px;border-radius:50%;background:radial-gradient(circle,#1a1838 55%,#0c0b1a);border:1px solid var(--line)}
+  .pads.n4{grid-template-columns:1fr 1fr}
+  .pads.n6{grid-template-columns:1fr 1fr 1fr;border-radius:28px;aspect-ratio:auto;height:auto}
+  .pads.n6 .pad{aspect-ratio:1}
+  .pad{border:none;cursor:pointer;opacity:.38;transition:opacity .08s,transform .08s,box-shadow .08s;font:800 20px var(--kor);color:rgba(0,0,0,.35)}
+  .pads.n4 .pad:nth-child(1){border-radius:100% 14px 14px 14px}
+  .pads.n4 .pad:nth-child(2){border-radius:14px 100% 14px 14px}
+  .pads.n4 .pad:nth-child(3){border-radius:14px 14px 14px 100%}
+  .pads.n4 .pad:nth-child(4){border-radius:14px 14px 100% 14px}
+  .pads.n6 .pad{border-radius:22px}
+  .pad.lit{opacity:1;transform:scale(.97)}
+  .pad[data-c="0"]{background:#3ef0dd}.pad[data-c="0"].lit{box-shadow:0 0 34px #3ef0dd}
+  .pad[data-c="1"]{background:#ff5d73}.pad[data-c="1"].lit{box-shadow:0 0 34px #ff5d73}
+  .pad[data-c="2"]{background:#ffd23f}.pad[data-c="2"].lit{box-shadow:0 0 34px #ffd23f}
+  .pad[data-c="3"]{background:#6b8bff}.pad[data-c="3"].lit{box-shadow:0 0 34px #6b8bff}
+  .pad[data-c="4"]{background:#b06bff}.pad[data-c="4"].lit{box-shadow:0 0 34px #b06bff}
+  .pad[data-c="5"]{background:#5df08a}.pad[data-c="5"].lit{box-shadow:0 0 34px #5df08a}
+  .pads.lock .pad{cursor:default}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;height:44px;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:14px;font-weight:700;color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
+  .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
+  .btn{height:50px;border-radius:12px;border:none;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer;color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 3px 0 #11806f}
+  .btn:disabled{opacity:.4}
+  .recent{font:600 12px var(--mono);color:var(--dim);text-align:center}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 순서 기억하기</h1></header>
+  <div class="stats"><div>단계<b id="lvEl">0</b></div><div>최고<b class="g" id="bestEl">0</b></div></div>
+  <div class="status" id="status">버튼이 켜지는 순서를 기억했다가 그대로 눌러요</div>
+  <div class="pads n4 lock" id="pads"></div>
+  <div class="seg" id="modeSeg">
+    <button type="button" data-n="4" class="on">4색<small>기본</small></button>
+    <button type="button" data-n="6">6색<small>어려움</small></button>
+  </div>
+  <button class="btn" id="startBtn" type="button">시작하기</button>
+  <div class="recent" id="recent"></div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var N = 4, seq = [], pos = 0, state = 'idle', timers = [];
+  var TONES = [329.6, 261.6, 392.0, 220.0, 493.9, 293.7];
+  function $(id){ return document.getElementById(id); }
+  try { N = localStorage.getItem('dsSimonN') === '6' ? 6 : 4; } catch(e){}
+  function rec(){ try { return JSON.parse(localStorage.getItem('dsSimon') || '{}'); } catch(e){ return {}; } }
+  function key(){ return 'n' + N; }
+  function showRec(){
+    var r = rec(), k = r[key()] || { best: 0, hist: [] };
+    $('bestEl').textContent = k.best || 0;
+    $('recent').textContent = k.hist && k.hist.length ? N + '색 최근 기록: ' + k.hist.join(' · ') : '';
+  }
+  var ac = null;
+  function tone(i, ms, bad){
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = bad ? 'sawtooth' : 'sine'; o.frequency.value = bad ? 110 : TONES[i];
+      g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(.2, ac.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + ms / 1000);
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000 + .02);
+    } catch(e){}
+  }
+  function build(){
+    var p = $('pads'); p.innerHTML = ''; p.className = 'pads n' + N + ' lock';
+    for(var i = 0; i < N; i++){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'pad'; b.dataset.c = i; b.setAttribute('aria-label', (i + 1) + '번 버튼');
+      b.addEventListener('pointerdown', onPad);
+      p.appendChild(b);
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#modeSeg button'), function(b){ b.classList.toggle('on', +b.dataset.n === N); });
+    showRec();
+  }
+  function light(i, ms){
+    var el = $('pads').children[i]; if(!el) return;
+    el.classList.add('lit'); tone(i, ms);
+    timers.push(setTimeout(function(){ el.classList.remove('lit'); }, ms));
+  }
+  function clear(){ timers.forEach(clearTimeout); timers = []; Array.prototype.forEach.call($('pads').children, function(e){ e.classList.remove('lit'); }); }
+  function say(t, bad){ var s = $('status'); s.textContent = t; s.className = 'status' + (bad ? ' bad' : ''); }
+  function start(){
+    clear(); seq = []; $('startBtn').disabled = true; $('modeSeg').style.pointerEvents = 'none'; $('modeSeg').style.opacity = '.5';
+    next();
+  }
+  function next(){
+    seq.push(Math.floor(Math.random() * N)); pos = 0; state = 'show';
+    $('lvEl').textContent = seq.length; $('pads').classList.add('lock');
+    say('잘 보세요… (' + seq.length + '개)');
+    var on = Math.max(220, 520 - seq.length * 18), gap = Math.max(110, 220 - seq.length * 6), t = 700;
+    seq.forEach(function(c){ timers.push(setTimeout(function(){ light(c, on); }, t)); t += on + gap; });
+    timers.push(setTimeout(function(){ state = 'input'; $('pads').classList.remove('lock'); say('이제 같은 순서로 누르세요'); }, t));
+  }
+  function onPad(e){
+    var i = +e.currentTarget.dataset.c;
+    if(state !== 'input') return;
+    e.preventDefault();
+    if(i !== seq[pos]){ fail(i); return; }
+    light(i, 200); pos++;
+    if(pos === seq.length){ state = 'show'; $('pads').classList.add('lock'); say('좋아요! 다음 단계'); timers.push(setTimeout(next, 650)); }
+  }
+  function fail(i){
+    state = 'over'; $('pads').classList.add('lock'); tone(0, 450, true);
+    var el = $('pads').children[i]; el.classList.add('lit');
+    var right = seq[pos];
+    timers.push(setTimeout(function(){ el.classList.remove('lit'); light(right, 600); }, 350));
+    var score = seq.length - 1, r = rec(), k = r[key()] || { best: 0, hist: [] }, nb = score > (k.best || 0);
+    if(nb) k.best = score; k.hist = [score].concat(k.hist || []).slice(0, 8); r[key()] = k;
+    try { localStorage.setItem('dsSimon', JSON.stringify(r)); } catch(e){}
+    say('틀렸어요! ' + score + '단계까지 성공' + (nb ? ' · 새 최고 기록!' : ''), true);
+    showRec();
+    $('startBtn').disabled = false; $('startBtn').textContent = '다시 하기'; $('modeSeg').style.pointerEvents = ''; $('modeSeg').style.opacity = '';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#modeSeg button'), function(b){
+    b.addEventListener('click', function(){ if(state === 'show' || state === 'input') return; N = +b.dataset.n; try { localStorage.setItem('dsSimonN', N); } catch(e){} build(); $('lvEl').textContent = 0; });
+  });
+  $('startBtn').addEventListener('click', start);
+  build();
+  window.__sm = { state: function(){ return { state: state, level: seq.length, pos: pos, N: N }; }, seq: function(){ return seq.slice(); } };
+})();
+</script>
+<script>
+(function(){var B='34';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>

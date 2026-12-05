@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 블록 쌓기</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none}
+  #app{max-width:520px;height:100%;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+  .top{display:flex;align-items:center;gap:10px;height:40px;padding-left:98px;flex:0 0 auto}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .stats{display:flex;gap:8px;flex:0 0 auto;font-size:12px;color:var(--dim)}
+  .stats div{flex:1;padding:6px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .stats b{font:800 16px var(--mono);color:#fff}
+  .stats b.g{color:var(--gold)}
+  .stage{flex:1;position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);touch-action:manipulation;cursor:pointer}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .hud{position:absolute;left:0;right:0;top:14px;text-align:center;pointer-events:none}
+  .hud .sc{font:800 56px var(--mono);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 18px rgba(62,240,221,.5)}
+  .hud .note{font:800 16px var(--kor);color:var(--gold);height:22px;text-shadow:0 0 10px rgba(255,210,63,.6)}
+  .panel{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(6,6,14,.55);padding:20px}
+  .panel.hide{display:none}
+  .panel h2{margin:0 0 6px;font-size:30px;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .panel p{margin:4px 0;font-size:14px;color:#cfcdf0;line-height:1.55}
+  .panel .big{font:800 54px var(--mono);color:var(--gold)}
+  .btn{height:50px;padding:0 30px;margin-top:16px;border-radius:12px;border:none;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer;color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 3px 0 #11806f}
+  .recent{font:600 12px var(--mono);color:var(--dim);margin-top:10px}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 블록 쌓기</h1></header>
+  <div class="stats"><div>최고 <b class="g" id="bestEl">0</b></div><div>퍼펙트 <b id="perfEl">0</b></div></div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="hud"><div class="sc" id="scEl">0</div><div class="note" id="noteEl"></div></div>
+    <div class="panel" id="startP">
+      <h2>DS 블록 쌓기</h2>
+      <p>좌우로 움직이는 블록을 <b>화면을 눌러</b> 멈춰요.<br>아래 블록과 어긋난 부분은 잘려 나가요.<br>딱 맞추면 <b style="color:#ffd23f">퍼펙트</b>! 연속 퍼펙트면 블록이 다시 넓어져요.</p>
+      <button class="btn" id="startBtn" type="button">시작하기</button>
+      <div class="recent" id="recentS"></div>
+    </div>
+    <div class="panel hide" id="overP">
+      <p>쌓은 높이</p>
+      <div class="big" id="finalEl">0</div>
+      <p id="overMsg"></p>
+      <button class="btn" id="againBtn" type="button">다시 하기</button>
+      <div class="recent" id="recentO"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var cv = document.getElementById('cv'), cx = cv.getContext('2d'), stage = document.getElementById('stage');
+  var Wd = 0, Ht = 0, BH = 26, BASE_W = 0;
+  var blocks = [], cur = null, falling = [], state = 'idle', score = 0, perfect = 0, combo = 0, camY = 0, camT = 0, speed = 0, dir = 1, last = 0, noteT = 0;
+  function $(id){ return document.getElementById(id); }
+  function rec(){ try { return JSON.parse(localStorage.getItem('dsStack') || '{"best":0,"hist":[]}'); } catch(e){ return { best: 0, hist: [] }; } }
+  function showRec(){ var r = rec(); $('bestEl').textContent = r.best || 0; var t = r.hist && r.hist.length ? '최근 기록: ' + r.hist.join(' · ') : ''; $('recentS').textContent = t; $('recentO').textContent = t; }
+  function resize(){
+    var r = stage.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    Wd = r.width; Ht = r.height; cv.width = Math.round(Wd * d); cv.height = Math.round(Ht * d); cx.setTransform(d, 0, 0, d, 0, 0);
+    BASE_W = Math.round(Wd * .55); BH = Math.max(20, Math.round(Ht / 26));
+    draw();
+  }
+  function hue(i){ return (200 + i * 9) % 360; }
+  function reset(){
+    blocks = [{ x: (Wd - BASE_W) / 2, w: BASE_W, i: 0 }]; falling = []; score = 0; perfect = 0; combo = 0; camY = 0; camT = 0;
+    $('scEl').textContent = '0'; $('perfEl').textContent = '0'; $('noteEl').textContent = '';
+    spawn();
+  }
+  function spawn(){
+    var top = blocks[blocks.length - 1];
+    speed = Math.min(5.2, 1.9 + score * 0.09) * (Wd / 360);
+    dir = score % 2 ? -1 : 1;
+    cur = { x: dir > 0 ? -top.w : Wd, w: top.w, i: blocks.length };
+  }
+  function drop(){
+    if(state !== 'play' || !cur) return;
+    var top = blocks[blocks.length - 1], dx = cur.x - top.x, ad = Math.abs(dx), tol = Math.max(3, Wd * .012);
+    if(ad <= tol){
+      cur.x = top.x; perfect++; combo++; score++;
+      var grow = combo >= 3 && cur.w < BASE_W ? Math.min(BASE_W - cur.w, Wd * .04) : 0;
+      if(grow){ cur.x -= grow / 2; cur.w += grow; }
+      blocks.push(cur); note(combo >= 3 ? '퍼펙트 x' + combo + (grow ? ' · 넓어짐!' : '') : '퍼펙트!'); beep(520 + combo * 60, 90);
+    } else if(ad >= cur.w){
+      falling.push({ x: cur.x, w: cur.w, y: blocks.length, vy: 0, i: cur.i }); cur = null; over(); return;
+    } else {
+      combo = 0;
+      var nw = cur.w - ad, nx = dx > 0 ? cur.x : top.x;
+      var cutX = dx > 0 ? top.x + top.w : cur.x, cutW = ad;
+      falling.push({ x: cutX, w: cutW, y: blocks.length, vy: 0, i: cur.i });
+      cur.x = nx; cur.w = nw; blocks.push(cur); score++; beep(330, 60);
+    }
+    $('scEl').textContent = score; $('perfEl').textContent = perfect;
+    camT = Math.max(0, (blocks.length - 9) * BH);
+    spawn();
+  }
+  function note(t){ $('noteEl').textContent = t; noteT = 900; }
+  function over(){
+    state = 'over';
+    var r = rec(), nb = score > (r.best || 0);
+    if(nb) r.best = score;
+    r.hist = [score].concat(r.hist || []).slice(0, 8);
+    try { localStorage.setItem('dsStack', JSON.stringify(r)); } catch(e){}
+    $('finalEl').textContent = score;
+    $('overMsg').innerHTML = (nb ? '<b style="color:#ffd23f">새 최고 기록!</b> · ' : '최고 ' + r.best + ' · ') + '퍼펙트 ' + perfect + '번';
+    showRec(); beep(160, 260);
+    setTimeout(function(){ $('overP').classList.remove('hide'); }, 650);
+  }
+  function start(){ $('startP').classList.add('hide'); $('overP').classList.add('hide'); reset(); state = 'play'; }
+
+  var ac = null;
+  function beep(f, ms){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.type = 'triangle'; g.gain.setValueAtTime(.12, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + ms / 1000); o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000); } catch(e){} }
+
+  function yOf(level){ return Ht - 40 - (level + 1) * BH + camY; }
+  function block(x, y, w, h, i, alpha){
+    var hh = hue(i), side = Math.min(10, BH * .4);
+    cx.globalAlpha = alpha == null ? 1 : alpha;
+    cx.fillStyle = 'hsl(' + hh + ',70%,62%)'; cx.fillRect(x, y, w, h);
+    cx.fillStyle = 'hsl(' + hh + ',75%,78%)'; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + side, y - side * .6); cx.lineTo(x + w + side, y - side * .6); cx.lineTo(x + w, y); cx.closePath(); cx.fill();
+    cx.fillStyle = 'hsl(' + hh + ',60%,42%)'; cx.beginPath(); cx.moveTo(x + w, y); cx.lineTo(x + w + side, y - side * .6); cx.lineTo(x + w + side, y + h - side * .6); cx.lineTo(x + w, y + h); cx.closePath(); cx.fill();
+    cx.globalAlpha = 1;
+  }
+  function draw(){
+    if(!Wd) return;
+    var g = cx.createLinearGradient(0, 0, 0, Ht), t = Math.min(1, camY / 2000);
+    g.addColorStop(0, 'hsl(' + (250 - t * 60) + ',55%,' + (16 + t * 6) + '%)'); g.addColorStop(1, '#0b0a18');
+    cx.fillStyle = g; cx.fillRect(0, 0, Wd, Ht);
+    cx.fillStyle = 'rgba(255,255,255,.06)'; cx.fillRect(0, Ht - 40 + camY, Wd, 40);
+    for(var k = 0; k < blocks.length; k++){ var b = blocks[k], y = yOf(k); if(y > Ht + BH || y < -BH * 2) continue; block(b.x, y, b.w, BH, b.i); }
+    falling.forEach(function(f){ block(f.x, yOf(f.y) + f.vy, f.w, BH, f.i, Math.max(0, 1 - f.vy / 400)); });
+    if(cur && state === 'play') block(cur.x, yOf(blocks.length), cur.w, BH, cur.i);
+  }
+  function loop(ts){
+    var dt = last ? Math.min(40, ts - last) : 16; last = ts;
+    if(state === 'play' && cur){
+      cur.x += dir * speed * dt / 16;
+      if(cur.x + cur.w > Wd + cur.w * .15 && dir > 0) dir = -1;
+      if(cur.x < -cur.w * .15 && dir < 0) dir = 1;
+    }
+    camY += (camT - camY) * Math.min(1, dt / 120);
+    falling.forEach(function(f){ f.vy += dt * .9; });
+    falling = falling.filter(function(f){ return f.vy < 600; });
+    if(noteT > 0){ noteT -= dt; if(noteT <= 0) $('noteEl').textContent = ''; }
+    draw(); requestAnimationFrame(loop);
+  }
+  stage.addEventListener('pointerdown', function(e){ if(e.target.closest('button')) return; if(state === 'play') drop(); });
+  $('startBtn').addEventListener('click', start);
+  $('againBtn').addEventListener('click', start);
+  window.addEventListener('resize', resize);
+  resize(); showRec(); reset(); state = 'idle'; requestAnimationFrame(loop);
+  window.__st = { state: function(){ return { state: state, score: score, perfect: perfect, w: cur ? Math.round(cur.w) : 0 }; },
+    align: function(){ if(cur){ cur.x = blocks[blocks.length - 1].x; } }, offset: function(px){ if(cur){ cur.x = blocks[blocks.length - 1].x + px; } } };
+})();
+</script>
+<script>
+(function(){var B='34';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>

@@ -43,6 +43,8 @@
     margin:0;text-align:center;font-size:clamp(40px,12vw,58px);font-weight:900;letter-spacing:.08em;
     color:#f4f2ff;text-shadow:0 0 14px rgba(62,240,221,.6),0 0 34px rgba(176,107,255,.45);
   }
+  .tag{text-align:center;margin:10px 0 0;font-size:16px;font-weight:800;letter-spacing:.02em;color:#ffd23f;text-shadow:0 0 12px rgba(255,210,63,.45)}
+  .tag small{display:block;margin-top:3px;font-size:12px;font-weight:600;color:#b9b6e8;text-shadow:none}
   .sub{text-align:center;color:var(--dim);font-size:14px;margin:8px 0 28px}
   .games{display:flex;flex-direction:column;gap:14px}
   .card{
@@ -97,6 +99,22 @@
   .mn i{height:16px;border-radius:3px;display:grid;place-items:center;font:800 10px ui-monospace,Consolas,monospace;font-style:normal;background:linear-gradient(180deg,#3c3880,#2a2760)}
   .mn i.o{background:rgba(255,255,255,.06);color:#5ab0ff}
   .mn i.t{background:rgba(255,255,255,.06);color:#5df08a}
+  .stk{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .stk i{height:8px;border-radius:2px;display:block}
+  .stk i:nth-child(1){width:26px;background:#ff8ad8;margin-left:8px}
+  .stk i:nth-child(2){width:34px;background:#a98bff}
+  .stk i:nth-child(3){width:36px;background:#6bb6ff}
+  .stk i:nth-child(4){width:40px;background:#3ef0dd}
+  .smn{display:grid;grid-template-columns:repeat(2,20px);gap:3px}
+  .smn i{height:20px;opacity:.5}
+  .smn i:nth-child(1){background:#3ef0dd;border-radius:100% 4px 4px 4px;opacity:1;box-shadow:0 0 8px #3ef0dd}
+  .smn i:nth-child(2){background:#ff5d73;border-radius:4px 100% 4px 4px}
+  .smn i:nth-child(3){background:#ffd23f;border-radius:4px 4px 4px 100%}
+  .smn i:nth-child(4){background:#6b8bff;border-radius:4px 4px 100% 4px}
+  .rv{display:grid;grid-template-columns:repeat(3,16px);gap:2px;padding:3px;border-radius:6px;background:#1c7a5a}
+  .rv i{height:16px;border-radius:50%}
+  .rv i.k{background:radial-gradient(circle at 35% 30%,#666,#000 70%)}
+  .rv i.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb 90%)}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -104,6 +122,7 @@
 <main>
   <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <h1>DS GAMES</h1>
+  <p class="tag">🕹️ 대성이네 오락실 · 입장료 0원!<small>숙제는 잠깐 미뤄 두고… 딱 한 판만 하는 거예요 😉</small></p>
   <p class="sub">하고 싶은 게임을 골라 주세요</p>
 
   <nav class="games">
@@ -157,6 +176,21 @@
       <div class="txt"><b>DS 폭탄 찾기</b><span>숫자 힌트로 폭탄을 피해<br>칸을 모두 열어요 (3가지 크기)</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="stack.html" href="stack.html">
+      <div class="icon"><div class="stk"><i></i><i></i><i></i><i></i></div></div>
+      <div class="txt"><b>DS 블록 쌓기</b><span>움직이는 블록을 딱 맞춰 톡!<br>얼마나 높이 쌓을 수 있을까요</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="simon.html" href="simon.html">
+      <div class="icon"><div class="smn"><i></i><i></i><i></i><i></i></div></div>
+      <div class="txt"><b>DS 순서 기억하기</b><span>켜지는 색 순서를 기억해서<br>그대로 따라 눌러요</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="reversi.html" href="reversi.html">
+      <div class="icon"><div class="rv"><i class="w"></i><i class="k"></i><i class="w"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="w"></i><i class="k"></i><i class="w"></i></div></div>
+      <div class="txt"><b>DS 돌 뒤집기</b><span>AI 또는 친구와 한 폰으로!<br>상대 돌을 끼워서 뒤집어요</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -166,7 +200,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '33';
+    var B = '34';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
