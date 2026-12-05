@@ -46,25 +46,25 @@
   .seatHead .badge{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
   .seatHead .badge.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
   .seatHead .badge.dead{color:#ff8b9b;border-color:rgba(255,93,115,.5)}
-  .tiles{display:flex;flex-wrap:wrap;gap:10px 5px;min-height:56px;max-width:100%;padding-bottom:2px}
+  .tiles{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 5px;min-height:56px;max-width:100%;padding-bottom:2px}
 
-  .tile{width:40px;height:56px;flex:0 0 auto;border-radius:7px;display:grid;place-items:center;position:relative;
+  .tile{--tw:40px;--th:56px;width:var(--tw);height:var(--th);flex:0 0 auto;border-radius:7px;display:grid;place-items:center;position:relative;
     font-family:var(--mono);font-weight:800;font-size:23px;line-height:1;transition:transform .15s}
   .tile.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .tile.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
   /* hidden opponent tiles: the colour shows, the number stays hidden */
   /* tile sizes by number of players (2–3 players: big, 4 players: still fits one screen) */
-  body.n2 #opps .tile, body.n2 .drawn .tile, body.n3 #opps .tile, body.n3 .drawn .tile{width:52px;height:72px;font-size:30px;border-radius:8px}
-  body.n4 #opps .tile, body.n4 .drawn .tile{width:46px;height:64px;font-size:26px}
-  body.n2 .me .tile, body.n3 .me .tile{width:56px;height:78px;font-size:32px;border-radius:9px}
-  body.n4 .me .tile{width:52px;height:72px;font-size:29px}
+  body.n2 #opps .tile, body.n2 .drawn .tile, body.n3 #opps .tile, body.n3 .drawn .tile{--tw:52px;--th:72px;font-size:30px;border-radius:8px}
+  body.n4 #opps .tile, body.n4 .drawn .tile{--tw:46px;--th:64px;font-size:26px}
+  body.n2 .me .tile, body.n3 .me .tile{--tw:56px;--th:78px;font-size:32px;border-radius:9px}
+  body.n4 .me .tile{--tw:52px;--th:72px;font-size:29px}
   /* when the hands grow and the page would need scrolling, step the tiles down (fit1, then fit2) */
-  body.fit1 #opps .tile, body.fit1 .drawn .tile{width:46px;height:64px;font-size:26px}
-  body.fit1 .me .tile{width:50px;height:70px;font-size:28px}
-  body.fit2 #opps .tile, body.fit2 .drawn .tile{width:40px;height:56px;font-size:23px;border-radius:7px}
-  body.fit2 .me .tile{width:46px;height:64px;font-size:26px;border-radius:7px}
-  body.fit3 #opps .tile, body.fit3 .drawn .tile{width:38px;height:52px;font-size:21px;border-radius:6px}
-  body.fit3 .me .tile{width:42px;height:58px;font-size:24px;border-radius:6px}
+  body.fit1 #opps .tile, body.fit1 .drawn .tile{--tw:46px;--th:64px;font-size:26px}
+  body.fit1 .me .tile{--tw:50px;--th:70px;font-size:28px}
+  body.fit2 #opps .tile, body.fit2 .drawn .tile{--tw:40px;--th:56px;font-size:23px;border-radius:7px}
+  body.fit2 .me .tile{--tw:46px;--th:64px;font-size:26px;border-radius:7px}
+  body.fit3 #opps .tile, body.fit3 .drawn .tile{--tw:38px;--th:52px;font-size:21px;border-radius:6px}
+  body.fit3 .me .tile{--tw:42px;--th:58px;font-size:24px;border-radius:6px}
   body.fit3 .tiles{gap:9px 4px}
   .slot{flex:0 0 auto;width:24px;align-self:stretch;min-height:56px;border-radius:7px;border:2px dashed var(--gold);background:rgba(255,210,63,.14);
     color:var(--gold);font:800 20px/1 var(--kor);cursor:pointer;padding:0;animation:slotPulse 1.1s ease-in-out infinite}
@@ -85,13 +85,17 @@
   .tile.target{cursor:pointer;box-shadow:0 0 0 2px #08080f,0 0 0 4px rgba(62,240,221,.9)}
   .tile.target:active{transform:translateY(2px)}
   .tile.sel{box-shadow:0 0 0 2px #08080f,0 0 0 5px var(--gold),0 0 16px rgba(255,210,63,.85);transform:translateY(-3px)}
-  .tile.shown::after{content:"";position:absolute;left:3px;right:3px;bottom:-7px;height:4px;border-radius:2px;background:var(--gold);box-shadow:0 0 6px rgba(255,210,63,.8)}
+  /* revealed tiles lie down (wide and low, like a tile tipped over on the table); hidden tiles stay standing */
+  .tile.shown{width:calc(var(--th) * .96);height:calc(var(--tw) * .84);border-radius:6px}
+  .tile.shown.b{box-shadow:0 5px 0 #000,0 6px 8px rgba(0,0,0,.5)}
+  .tile.shown.w{box-shadow:0 5px 0 #8e8ea4,0 6px 8px rgba(0,0,0,.5)}
+  .tile.shown::after{content:"";position:absolute;left:3px;right:3px;bottom:-11px;height:4px;border-radius:2px;background:var(--gold);box-shadow:0 0 6px rgba(255,210,63,.8)}
   .tile.ok{animation:ok .6s ease-out}
   .tile.bad{animation:bad .5s ease-out}
   @keyframes ok{0%{transform:scale(1)}40%{transform:scale(1.25);box-shadow:0 0 18px var(--neon)}100%{transform:scale(1)}}
   @keyframes bad{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 
-  .me .tile{width:46px;height:64px;font-size:27px}
+  .me .tile{--tw:46px;--th:64px;font-size:27px}
   .me .tile.hid{outline:2px dashed rgba(176,107,255,.7);outline-offset:-4px}
   .legend{font-size:11px;color:var(--dim);margin-top:9px;display:flex;gap:12px;flex-wrap:wrap}
   .legend i{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--gold);vertical-align:middle;margin-right:4px}
@@ -103,7 +107,7 @@
   .deck .stack{width:30px;height:44px;border-radius:5px;background:repeating-linear-gradient(45deg,#2c2654 0 5px,#221e44 5px 10px);border:1px solid rgba(176,107,255,.55);box-shadow:3px 3px 0 #17142e,6px 6px 0 #110f22}
   .deck b{display:block;color:#fff;font-size:18px;font-family:var(--mono)}
   .drawn{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
-  .drawn .tile{width:40px;height:56px}
+  .drawn .tile{--tw:40px;--th:56px}
   .log{min-height:44px;text-align:center;font-size:14px;line-height:1.45;color:#dcd8ff;padding:0 4px}
   .log b{color:#fff}
   .log .ok{color:#5df08a}.log .bad{color:#ff8b9b}
@@ -259,7 +263,7 @@
       </ul>
       <h4>표시</h4>
       <ul>
-        <li>금색 밑줄 = 공개된 타일 · 보라 점선 = 아직 숨겨진 내 타일</li>
+        <li><b>눕힌 타일</b>(가로로 넓고 낮음, 금색 밑줄) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일(내 것은 보라 점선)</li>
         <li>검정 「?」 / 흰색 「?」 = 숫자가 가려진 상대 타일(색은 처음부터 보여요)</li>
       </ul>
     </div>
@@ -685,7 +689,7 @@
       if(placing) slot(me.hand.length);
       ms.appendChild(row);
       var lg = document.createElement('div'); lg.className = 'legend';
-      lg.innerHTML = '<span><i></i>공개됨</span><span><s></s>아직 숨김</span>';
+      lg.innerHTML = '<span><i></i>눕힌 타일 = 공개됨</span><span><s></s>세운 타일(점선) = 아직 숨김</span>';
       ms.appendChild(lg);
     }
 
@@ -808,7 +812,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='21';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='22';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
