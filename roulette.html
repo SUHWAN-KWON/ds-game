@@ -155,9 +155,17 @@
 (function(){
   'use strict';
   var COLORS = ['#ff5d73','#ffd23f','#3ef0dd','#b06bff','#4d8bff','#ff9a3c','#5df08a','#ff6bd0','#22c9b6','#c9a7ff','#ffb3c0','#9be15d'];
-  // fixed score wheel: 0, 5, 10 … 100 points (21칸)
-  var items = [];
-  for(var sc = 0; sc <= 100; sc += 5) items.push(String(sc));
+  // random score wheel (21칸), drawn fresh every time the page opens:
+  // always one 0 and exactly one 100, plus 19 different whole numbers from 1–99 (no repeats)
+  var SLOTS = 21;
+  var pool = [];
+  for(var pv = 1; pv <= 99; pv++) pool.push(pv);
+  for(var pi = pool.length - 1; pi > 0; pi--){
+    var pj = Math.floor(Math.random() * (pi + 1));
+    var pt = pool[pi]; pool[pi] = pool[pj]; pool[pj] = pt;
+  }
+  var picked = [0, 100].concat(pool.slice(0, SLOTS - 2));
+  var items = picked.map(String);
   // scatter the scores around the wheel in a new random order every time the page opens
   for(var si = items.length - 1; si > 0; si--){
     var sj = Math.floor(Math.random() * (si + 1));
@@ -342,12 +350,12 @@
   syncMute();
   renderBoard();
   draw();
-  window.__roulette = { spin: spin, get spinning(){ return spinning; } };
+  window.__roulette = { spin: spin, get spinning(){ return spinning; }, get items(){ return items.slice(); } };
 })();
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='10';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='11';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
