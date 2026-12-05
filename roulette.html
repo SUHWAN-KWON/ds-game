@@ -37,7 +37,10 @@
   }
   h1{margin:0;font-size:23px;font-weight:700;letter-spacing:.04em;
      text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
-  .wheelWrap{position:relative;width:100%;max-width:420px;margin:4px auto 0;aspect-ratio:1/1}
+  .wheelWrap{position:relative;width:100%;max-width:420px;margin:4px auto 0;aspect-ratio:1/1;cursor:pointer;touch-action:manipulation}
+  .wheelWrap.busy{cursor:default}
+  .wheelWrap:not(.busy):active canvas#wheel{transform:scale(.985)}
+  canvas#wheel{transition:transform .08s ease}
   canvas#wheel{width:100%;height:100%;display:block;border-radius:50%;
     box-shadow:0 0 0 4px rgba(255,255,255,.08),0 0 40px rgba(62,240,221,.18),0 20px 40px rgba(0,0,0,.55)}
   .pointer{
@@ -47,7 +50,8 @@
   }
   .hub{
     position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:22%;aspect-ratio:1/1;border-radius:50%;
-    border:0;cursor:pointer;font-family:var(--kor);font-size:clamp(13px,4vw,18px);font-weight:800;color:#04120f;
+    display:grid;place-items:center;pointer-events:none;
+    border:0;font-family:var(--kor);font-size:clamp(13px,4vw,18px);font-weight:800;color:#04120f;
     background:radial-gradient(circle at 35% 30%,#8ffff1,#22c9b6 70%);
     box-shadow:0 0 0 5px rgba(8,8,15,.85),0 0 22px rgba(62,240,221,.55);
   }
@@ -89,6 +93,17 @@
   .chip{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);
         color:#cfcdf0;font-family:var(--kor);font-size:13px;cursor:pointer}
   .chip:active{filter:brightness(1.3)}
+  .board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cell{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:11px;padding:8px 10px}
+  .cell span{display:block;font-size:11px;color:var(--dim)}
+  .cell b{display:block;font-size:22px;margin-top:3px;font-variant-numeric:tabular-nums;color:#fff}
+  .cell.main{grid-column:1/4;display:flex;align-items:baseline;justify-content:space-between}
+  .cell.main b{font-size:34px;color:var(--gold);text-shadow:0 0 12px rgba(255,210,63,.6)}
+  .hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:28px}
+  .hist i{font-style:normal;min-width:40px;text-align:center;padding:4px 8px;border-radius:999px;font-size:13px;
+          background:rgba(255,255,255,.06);border:1px solid var(--line);color:#cfcdf0;font-variant-numeric:tabular-nums}
+  .hist i.hi{border-color:rgba(255,210,63,.6);color:var(--gold)}
+  .hist i.zero{border-color:rgba(255,93,115,.5);color:#ff8b9b}
   .mute{margin-left:auto;width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
         color:#dcd8ff;font-size:16px;cursor:pointer}
 </style>
@@ -104,20 +119,23 @@
   <div class="wheelWrap">
     <div class="pointer" aria-hidden="true"></div>
     <canvas id="wheel" width="840" height="840" aria-label="회전판"></canvas>
-    <button class="hub" id="hubBtn" type="button">돌려!</button>
+    <div class="hub" id="hubBtn" aria-hidden="true">TAP</div>
   </div>
 
-  <div class="result" id="result">가운데 버튼이나 아래 버튼을 눌러 돌려 보세요</div>
-  <button class="spin" id="spinBtn" type="button">회전판 돌리기</button>
+  <div class="result" id="result">회전판을 눌러서 돌려 보세요!</div>
 
   <section class="panel">
-    <h2>항목 <small id="countLab"></small></h2>
-    <div class="items" id="items"></div>
-    <div class="row">
-      <button class="ghost" id="addBtn" type="button">＋ 항목 추가</button>
-      <button class="ghost" id="shuffleBtn" type="button">순서 섞기</button>
+    <h2>점수판 <small id="roundLab">0회</small></h2>
+    <div class="board">
+      <div class="cell main"><span>이번 점수</span><b id="lastEl">-</b></div>
+      <div class="cell"><span>총점</span><b id="totalEl">0</b></div>
+      <div class="cell"><span>최고 점수</span><b id="bestEl">-</b></div>
+      <div class="cell"><span>평균</span><b id="avgEl">-</b></div>
     </div>
-    <div class="presets" id="presets"></div>
+    <div class="hist" id="hist"></div>
+    <div class="row">
+      <button class="ghost" id="resetBtn" type="button">점수판 초기화</button>
+    </div>
   </section>
 </div>
 
@@ -125,23 +143,22 @@
 (function(){
   'use strict';
   var COLORS = ['#ff5d73','#ffd23f','#3ef0dd','#b06bff','#4d8bff','#ff9a3c','#5df08a','#ff6bd0','#22c9b6','#c9a7ff','#ffb3c0','#9be15d'];
-  var PRESETS = {
-    '기본': ['1','2','3','4','5','6'],
-    '점심 메뉴': ['김치찌개','짜장면','돈가스','국밥','초밥','햄버거','쌀국수','떡볶이'],
-    '벌칙': ['통과!','커피 쏘기','노래 한 곡','애교 3초','팔굽혀펴기 10회','한 번 더'],
-    '예/아니오': ['예','아니오']
-  };
-  var KEY = 'dsRoulette.items', MKEY = 'dsRoulette.muted';
-  var items = load();
+  // fixed score wheel: 0, 10, 20 … 100 points
+  var items = [];
+  for(var sc = 0; sc <= 100; sc += 10) items.push(String(sc));
+  var SKEY = 'dsRoulette.scores', MKEY = 'dsRoulette.muted';
+  var scores = [];
+  try{ var ss = JSON.parse(localStorage.getItem(SKEY)); if(Array.isArray(ss)) scores = ss.filter(function(x){ return typeof x === 'number'; }); }catch(e){}
   var muted = false;
   try{ muted = localStorage.getItem(MKEY) === '1'; }catch(e){}
 
   var canvas = document.getElementById('wheel');
   var ctx = canvas.getContext('2d');
   var resultEl = document.getElementById('result');
-  var spinBtn = document.getElementById('spinBtn');
+  var wheelWrap = document.querySelector('.wheelWrap');
   var hubBtn = document.getElementById('hubBtn');
-  var itemsEl = document.getElementById('items');
+  // the bottom spin button was removed: keep a tiny stand-in so the busy/idle toggles still work
+  var spinBtn = { set disabled(v){ wheelWrap.classList.toggle('busy', v); hubBtn.textContent = v ? '…' : 'TAP'; } };
   var muteBtn = document.getElementById('muteBtn');
 
   // keep the cache-busting ?v= on the way back to the menu
@@ -150,15 +167,31 @@
   var angle = 0;            // wheel rotation in radians
   var spinning = false;
 
-  function load(){
-    try{
-      var a = JSON.parse(localStorage.getItem(KEY));
-      if(Array.isArray(a) && a.length >= 2) return a.map(String);
-    }catch(e){}
-    return PRESETS['점심 메뉴'].slice();
+  function valid(){ return items; }
+
+  /* ---------- scoreboard ---------- */
+  function saveScores(){ try{ localStorage.setItem(SKEY, JSON.stringify(scores.slice(-200))); }catch(e){} }
+  function renderBoard(){
+    var n = scores.length, total = 0, best = null;
+    scores.forEach(function(s){ total += s; if(best === null || s > best) best = s; });
+    document.getElementById('roundLab').textContent = n + '회';
+    document.getElementById('lastEl').textContent = n ? scores[n-1] + '점' : '-';
+    document.getElementById('totalEl').textContent = total;
+    document.getElementById('bestEl').textContent = best === null ? '-' : best;
+    document.getElementById('avgEl').textContent = n ? (Math.round(total / n * 10) / 10) : '-';
+    var hist = document.getElementById('hist'); hist.innerHTML = '';
+    scores.slice(-12).reverse().forEach(function(s){
+      var i = document.createElement('i'); i.textContent = s;
+      if(s >= 80) i.className = 'hi'; else if(s === 0) i.className = 'zero';
+      hist.appendChild(i);
+    });
   }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(items)); }catch(e){} }
-  function valid(){ return items.map(function(s){ return s.trim(); }).filter(function(s){ return s; }); }
+  document.getElementById('resetBtn').addEventListener('click', function(){
+    if(spinning) return;
+    if(scores.length && !confirm('점수판을 초기화할까요?')) return;
+    scores = []; saveScores(); renderBoard();
+    resultEl.className = 'result'; resultEl.innerHTML = '점수판을 비웠어요. 다시 돌려 보세요!';
+  });
 
   /* ---------- drawing ---------- */
   function draw(){
@@ -253,70 +286,25 @@
       if(p < 1){ requestAnimationFrame(frame); return; }
       spinning = false; spinBtn.disabled = false; hubBtn.disabled = false;
       var win = list[indexAtPointer(n)];
+      var pts = parseInt(win, 10) || 0;
+      scores.push(pts); saveScores(); renderBoard();
       resultEl.className = 'result pop';
-      resultEl.innerHTML = '결과<b></b>';
-      resultEl.querySelector('b').textContent = win;
+      resultEl.innerHTML = '이번 점수<b></b>';
+      resultEl.querySelector('b').textContent = pts + '점' + (pts === 100 ? ' 🎉' : pts === 0 ? ' 😱' : '');
       beep(660, 120, 'triangle', 0.08); setTimeout(function(){ beep(990, 200, 'triangle', 0.08); }, 120);
       try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
     }
     requestAnimationFrame(frame);
   }
-  spinBtn.addEventListener('click', spin);
-  hubBtn.addEventListener('click', spin);
-
-  /* ---------- item editor ---------- */
-  function renderItems(){
-    itemsEl.innerHTML = '';
-    items.forEach(function(text, i){
-      var row = document.createElement('div'); row.className = 'item';
-      var sw = document.createElement('span'); sw.className = 'swatch';
-      var inp = document.createElement('input'); inp.type = 'text'; inp.value = text; inp.maxLength = 20;
-      inp.placeholder = '항목 ' + (i+1);
-      inp.addEventListener('input', function(){ items[i] = inp.value; save(); paintSwatches(); draw(); });
-      var del = document.createElement('button'); del.className = 'del'; del.type = 'button'; del.textContent = '×';
-      del.setAttribute('aria-label', '항목 삭제');
-      del.addEventListener('click', function(){
-        if(spinning) return;
-        if(items.length <= 2){ resultEl.className = 'result'; resultEl.innerHTML = '항목은 최소 2개가 필요해요'; return; }
-        items.splice(i,1); save(); renderItems(); draw();
-      });
-      row.appendChild(sw); row.appendChild(inp); row.appendChild(del);
-      itemsEl.appendChild(row);
-    });
-    paintSwatches();
-  }
-  function paintSwatches(){
-    var k = 0;
-    Array.prototype.forEach.call(itemsEl.children, function(row, i){
-      var sw = row.querySelector('.swatch');
-      if(items[i].trim()){ sw.style.background = COLORS[k % COLORS.length]; k++; }
-      else sw.style.background = 'transparent';
-    });
-    document.getElementById('countLab').textContent = valid().length + '개';
-  }
-  document.getElementById('addBtn').addEventListener('click', function(){
-    if(spinning || items.length >= 12) return;
-    items.push(''); save(); renderItems();
-    var ins = itemsEl.querySelectorAll('input'); ins[ins.length-1].focus();
-  });
-  document.getElementById('shuffleBtn').addEventListener('click', function(){
-    if(spinning) return;
-    for(var i=items.length-1;i>0;i--){ var j = Math.floor(Math.random()*(i+1)); var t = items[i]; items[i] = items[j]; items[j] = t; }
-    save(); renderItems(); draw();
-  });
-  var presetsEl = document.getElementById('presets');
-  Object.keys(PRESETS).forEach(function(name){
-    var b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.textContent = name;
-    b.addEventListener('click', function(){
-      if(spinning) return;
-      items = PRESETS[name].slice(); save(); renderItems(); draw();
-      resultEl.className = 'result'; resultEl.innerHTML = '‘' + name + '’ 항목으로 바꿨어요';
-    });
-    presetsEl.appendChild(b);
-  });
+  // tapping anywhere on the wheel spins it
+  wheelWrap.addEventListener('click', spin);
+  wheelWrap.setAttribute('role', 'button');
+  wheelWrap.setAttribute('aria-label', '회전판 돌리기');
+  wheelWrap.tabIndex = 0;
+  wheelWrap.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); spin(); } });
 
   syncMute();
-  renderItems();
+  renderBoard();
   draw();
   window.__roulette = { spin: spin, get spinning(){ return spinning; } };
 })();
