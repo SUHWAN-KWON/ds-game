@@ -115,6 +115,11 @@
   .rv i{height:16px;border-radius:50%}
   .rv i.k{background:radial-gradient(circle at 35% 30%,#666,#000 70%)}
   .rv i.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb 90%)}
+  .ldr{width:46px;height:46px;position:relative}
+  .ldr i{position:absolute;top:2px;bottom:2px;width:3px;background:#b9b6ff;border-radius:2px}
+  .ldr i:nth-child(1){left:6px}.ldr i:nth-child(2){left:21px}.ldr i:nth-child(3){left:36px}
+  .ldr b{position:absolute;height:3px;width:15px;background:#3ef0dd;border-radius:2px;box-shadow:0 0 6px #3ef0dd}
+  .bmb{font-size:38px;line-height:1;filter:drop-shadow(0 0 8px rgba(255,93,115,.6))}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -191,6 +196,16 @@
       <div class="txt"><b>DS 돌 뒤집기</b><span>AI 또는 친구와 한 폰으로!<br>상대 돌을 끼워서 뒤집어요</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="ladder.html" href="ladder.html">
+      <div class="icon"><div class="ldr"><i></i><i></i><i></i><b style="left:7px;top:12px"></b><b style="left:22px;top:24px"></b><b style="left:7px;top:34px"></b></div></div>
+      <div class="txt"><b>DS 사다리 타기</b><span>당첨·꽝, 계산할 사람, 순서 정하기<br>친구들과 내기할 때 딱!</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="bomb.html" href="bomb.html">
+      <div class="icon"><div class="bmb">💣</div></div>
+      <div class="txt"><b>DS 폭탄 돌리기</b><span>째깍째깍… 폭탄을 옆 사람에게!<br>터질 때 들고 있으면 벌칙</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -200,7 +215,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '34';
+    var B = '35';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
