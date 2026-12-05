@@ -336,6 +336,7 @@
       <div class="keys" id="keys">
         <b>보드</b> 살짝 터치=즉시 낙하<br>
         <b>보드</b> 끌어서 옮기기<br>
+        <b>보드</b> 아래로 끌기=가변 속도<br>
         <b>←</b><b>→</b> 이동 · <b>↑</b> 회전<br>
         <b>↓</b> 내리기 · <b>SPC</b> 낙하<br>
         <b>P</b> 일시정지
@@ -344,7 +345,7 @@
   </main>
 
   <div class="pad" id="pad">
-    <div class="hint" id="touchHint">살짝 <b>터치</b>하면 그 자리에 바로 낙하 · 끌어서 옮기고 손을 떼도 낙하</div>
+    <div class="hint" id="touchHint"><b>톡</b> 바로 낙하 · <b>좌우로 끌기</b> 이동 · <b>아래로 끌기</b> 끈 만큼 빠르게</div>
     <button class="padBtn" id="btnRotate" type="button" aria-label="수동 회전">
       <span class="glyph">↻</span><span class="txt">수동 회전</span>
     </button>
@@ -442,6 +443,11 @@
   /* a press that never travels stays a tap: it drops the piece where it already stands */
   var TAP_SLOP = 10;             // px the finger may wander before the press counts as a drag
   var pressX = 0, pressY = 0, moved = false;
+  /* swipe-down soft drop: the farther the finger is pulled below where it pressed,
+     the faster the piece falls; lifting the finger after a swipe-down does NOT hard-drop */
+  var swipedDown = false, dragDY = 0, dragCellPx = 30, softAcc = 0;
+  var SWIPE_ROWS_PER_CELL = 4;   // rows/sec added per cell of finger pull
+  var SWIPE_MAX_RATE = 60;       // rows/sec cap
 
   function emptyBoard(){
     var b = [];
@@ -958,7 +964,7 @@
 
   function hintText(){
     if(isWide()) return '마우스를 보드 위에 올리면 블록이 따라오고, 클릭하면 그 자리로 떨어져요 · 방향키·SPC도 돼요';
-    return '보드를 살짝 터치하면 그 자리에 바로 떨어지고, 끌어서 옮기고 손을 떼도 그 자리로 떨어져요';
+    return '보드를 살짝 터치하면 바로 떨어지고, 좌우로 끌면 옮겨져요. 아래로 끌면 끈 길이만큼 빨리 내려와요';
   }
 
   function showStart(){
@@ -1223,6 +1229,16 @@
         clearAnim.t += dt;
         if(clearAnim.t >= clearAnim.dur) finishClear();
       }else if(cur){
+        // swipe-down: extra fall speed proportional to how far the finger is pulled down
+        if(dragging && swipedDown && dragDY > 0){
+          var rate = Math.min(SWIPE_MAX_RATE, (dragDY / dragCellPx) * SWIPE_ROWS_PER_CELL);
+          softAcc += rate * dt / 1000;
+          while(softAcc >= 1 && cur){
+            softAcc -= 1;
+            if(collides(cur.m, cur.x, cur.y+1)){ softAcc = 0; break; }   // landed: normal gravity locks it
+            softDrop();
+          }
+        }
         // gravity keeps running at the normal speed, even while the board is held
         dropTimer += dt;
         if(dropTimer >= dropInterval()){
@@ -1282,6 +1298,8 @@
     moved = false;
     pressX = e.clientX;
     pressY = (typeof e.clientY === 'number') ? e.clientY : 0;
+    swipedDown = false; dragDY = 0; softAcc = 0;
+    try{ dragCellPx = Math.max(8, canvas.getBoundingClientRect().height / ROWS); }catch(err){}
     dropTimer = 0;
     try{ canvas.classList.add('grabbing'); }catch(err){}
     try{ if(e.pointerId !== undefined && canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); }catch(err){}
@@ -1298,13 +1316,17 @@
     dragPiece = null;
     dragAnchor = -1;
     moved = false;
+    swipedDown = false; dragDY = 0; softAcc = 0;
     try{ canvas.classList.remove('grabbing'); }catch(err){}
   }
 
   function endDrag(drop){
     if(!dragging) return;
     var piece = dragPiece;
+    var wasSwipeDown = swipedDown;
     releaseDrag();
+    // a swipe-down already controlled the fall speed: lifting the finger just stops it
+    if(wasSwipeDown) return;
     // only the piece this hold started on still falling gets the release hard drop;
     // after a natural landing the new piece must not be slammed down by the finger lift.
     // A tap left the piece untouched, so the same hard drop simply sends it straight
@@ -1336,10 +1358,17 @@
     if(!dragging){ hoverFollow(); return; }
     if(dragId !== null && e.pointerId !== undefined && e.pointerId !== dragId) return;
     if(e.preventDefault) e.preventDefault();
+    var dx = e.clientX - pressX;
+    var dy = (typeof e.clientY === 'number') ? e.clientY - pressY : 0;
+    dragDY = Math.max(0, dy);
+    // a mostly-downward pull becomes a variable-speed soft drop
+    if(!swipedDown && dy > TAP_SLOP && dy > Math.abs(dx)) swipedDown = true;
     if(!moved){
       // still only a tap: leave the piece exactly where it stands until the finger
-      // really travels sideways, then start steering from there
-      if(Math.abs(e.clientX - pressX) < TAP_SLOP) return;
+      // really travels sideways, then start steering from there. While swiping down,
+      // ask for a full cell of sideways travel so a wobbly swipe doesn't shift the piece.
+      var slop = swipedDown ? dragCellPx : TAP_SLOP;
+      if(Math.abs(dx) < slop) return;
       moved = true;
     }
     dragTo(e.clientX);
