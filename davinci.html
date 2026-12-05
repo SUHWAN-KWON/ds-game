@@ -53,16 +53,16 @@
   .tile.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .tile.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
   /* hidden opponent tiles: the colour shows, the number stays hidden */
-  .tile.back{font-size:20px;padding-top:6px}
+  .tile.back{font-size:20px;padding-top:14px}
   .tile.back.b{background:repeating-linear-gradient(45deg,#2a2a34 0 6px,#1d1d25 6px 12px);border:2px solid #8a8aa0;color:rgba(255,255,255,.6)}
   .tile.back.w{background:repeating-linear-gradient(45deg,#f6f6fb 0 6px,#e3e3ee 6px 12px);border:2px solid #8f8fa6;color:rgba(20,20,28,.5)}
-  .tile .bd{position:absolute;top:3px;left:50%;transform:translateX(-50%);font:800 11px/1 var(--kor);padding:2px 4px;border-radius:4px;letter-spacing:0}
+  .tile .bd{position:absolute;top:4px;left:50%;transform:translateX(-50%);font:800 13px/1 var(--kor);padding:2px 4px 3px;border-radius:5px;letter-spacing:0;white-space:nowrap}
   .tile.back.b .bd{background:#000;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
   .tile.back.w .bd{background:#fff;color:#000;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
   .seatHead .comp{font-size:12px;color:#cfcdf0;white-space:nowrap}
-  .seatHead .comp i{display:inline-block;width:9px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:3px}
-  .seatHead .comp i.b{background:#1d1d25;box-shadow:0 0 0 1px #9a9ab0}
-  .seatHead .comp i.w{background:#f2f2f8}
+  .seatHead .comp i{display:inline-block;width:11px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;box-sizing:border-box}
+  .seatHead .comp i.b{background:linear-gradient(180deg,#34343f,#1d1d25);border:1px solid rgba(190,190,210,.45)}
+  .seatHead .comp i.w{background:linear-gradient(180deg,#ffffff,#f2f2f8 60%,#d9d9e4);border:1px solid rgba(255,255,255,.7)}
   .tile.target{cursor:pointer;box-shadow:0 0 0 2px #08080f,0 0 0 4px rgba(62,240,221,.9)}
   .tile.target:active{transform:translateY(2px)}
   .tile.sel{box-shadow:0 0 0 2px #08080f,0 0 0 5px var(--gold),0 0 16px rgba(255,210,63,.85);transform:translateY(-3px)}
@@ -133,8 +133,13 @@
   .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
   .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
   .card .btn{width:100%;margin-top:12px;flex:none}
-  .rules{text-align:left;font-size:13px;line-height:1.6;color:#d6d4f2}
-  .rules h4{margin:12px 0 4px;color:var(--neon);font-size:13px}
+  .rules{text-align:left;font-size:12.5px;line-height:1.5;color:#d6d4f2}
+  .rules h4{margin:9px 0 3px;color:var(--neon);font-size:13px}
+  /* rules: keep the close button pinned to the bottom of the card */
+  #rulesOv .card{padding-bottom:0;padding-top:16px}
+  #rulesOv .card h2{margin-top:0}
+  .rulesFoot{position:sticky;bottom:0;margin:0 -18px;padding:8px 18px 14px;background:linear-gradient(180deg,rgba(12,11,26,0),#0d0c1c 35%)}
+  .rulesFoot .btn{margin-top:0}
   .rules ol,.rules ul{margin:0;padding-left:18px}
   .rank{list-style:none;padding:0;margin:14px 0 0;text-align:left}
   .rank li{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:10px;margin-bottom:6px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:15px}
@@ -238,7 +243,7 @@
         <li>「검」 검정 뒷면 / 「흰」 흰색 뒷면 = 숫자가 가려진 상대 타일</li>
       </ul>
     </div>
-    <button class="btn go" id="rulesClose" type="button">닫기</button>
+    <div class="rulesFoot"><button class="btn go" id="rulesClose" type="button">닫기</button></div>
   </div>
 </div>
 
@@ -680,7 +685,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='15';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='16';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
