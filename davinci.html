@@ -66,6 +66,9 @@
   body.fit3 #opps .tile, body.fit3 .drawn .tile{--tw:38px;--th:52px;font-size:21px;border-radius:6px}
   body.fit3 .me .tile{--tw:42px;--th:58px;font-size:24px;border-radius:6px}
   body.fit3 .tiles{gap:9px 4px}
+  body.fit4 #opps .tile, body.fit4 .drawn .tile{--tw:34px;--th:46px;font-size:19px;border-radius:5px}
+  body.fit4 .me .tile{--tw:38px;--th:52px;font-size:21px;border-radius:5px}
+  body.fit4 .tiles{gap:8px 3px}
   .slot{flex:0 0 auto;width:24px;align-self:stretch;min-height:56px;border-radius:7px;border:2px dashed var(--gold);background:rgba(255,210,63,.14);
     color:var(--gold);font:800 20px/1 var(--kor);cursor:pointer;padding:0;animation:slotPulse 1.1s ease-in-out infinite}
   .slot:active{background:rgba(255,210,63,.4)}
@@ -92,9 +95,18 @@
   .tile{transform-style:preserve-3d}
   .tile.b{--edge:#3a3a46;--side:#09090d}
   .tile.w{--edge:#f4f4fa;--side:#b9b9c9}
-  .tile:not(.shown)::before{content:"";position:absolute;left:-2px;right:-2px;bottom:100%;height:7px;border-radius:5px 5px 0 0;
-    background:var(--edge);transform-origin:50% 100%;transform:perspective(60px) rotateX(58deg);pointer-events:none}
-  .tile.w:not(.shown)::before{box-shadow:inset 0 -1px 0 rgba(0,0,0,.12)}
+  /* standing (hidden) block: front face + top face + right side face (oblique 3D), with a shadow on the table */
+  .tile{--dz:calc(var(--tw) * .16)}
+  .tile.b{--top:#4d4d5c;--rside:#060609}
+  .tile.w{--top:#ffffff;--rside:#a3a3b6}
+  .tile:not(.shown){margin-right:var(--dz);filter:drop-shadow(3px 5px 4px rgba(0,0,0,.55))}
+  .tile:not(.shown)::before{content:"";position:absolute;left:-2px;bottom:calc(100% + 2px);width:calc(100% + 4px);height:var(--dz);
+    background:linear-gradient(180deg,var(--top),var(--edge));border-radius:3px 3px 0 0;transform-origin:0 100%;transform:skewX(-45deg);pointer-events:none}
+  .tile:not(.shown)::after{content:"";position:absolute;left:calc(100% + 2px);top:-2px;height:calc(100% + 4px);width:var(--dz);
+    background:linear-gradient(90deg,var(--side),var(--rside));border-radius:0 3px 3px 0;transform-origin:0 0;transform:skewY(-45deg);pointer-events:none}
+  .tiles{padding-top:8px}
+  .tile.b:not(.shown)::after{background:linear-gradient(90deg,#3a3a48,#191920)}
+  .tile.b:not(.shown)::before{background:linear-gradient(180deg,#5a5a6c,#34343f)}
   .tile.shown{transform-origin:50% 100%;transform:perspective(340px) rotateX(50deg);border-radius:6px;margin-top:calc(var(--th) * -.34)}
   .tile.shown::before{content:"";position:absolute;left:-2px;right:-2px;top:calc(100% + 1px);height:11px;border-radius:0 0 6px 6px;
     background:var(--side);transform-origin:50% 0;transform:rotateX(-50deg);pointer-events:none}
@@ -741,10 +753,10 @@
 
   // big tiles first; shrink one step at a time only while the page is taller than the screen
   function fitScreen(){
-    var b = document.body, steps = ['', 'fit1', 'fit2', 'fit3'];
-    b.classList.remove('fit1', 'fit2', 'fit3');
+    var b = document.body, steps = ['', 'fit1', 'fit2', 'fit3', 'fit4'];
+    b.classList.remove('fit1', 'fit2', 'fit3', 'fit4');
     for(var i = 1; i < steps.length && document.documentElement.scrollHeight > window.innerHeight + 1; i++){
-      b.classList.remove('fit1', 'fit2', 'fit3'); b.classList.add(steps[i]);
+      b.classList.remove('fit1', 'fit2', 'fit3', 'fit4'); b.classList.add(steps[i]);
     }
   }
   window.addEventListener('resize', function(){ if(players.length) fitScreen(); });
@@ -826,7 +838,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='23';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='24';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
