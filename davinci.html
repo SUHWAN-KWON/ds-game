@@ -41,28 +41,38 @@
   .seat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px 10px;transition:border-color .2s,box-shadow .2s}
   .seat.turn{border-color:rgba(62,240,221,.75);box-shadow:0 0 18px rgba(62,240,221,.22)}
   .seat.out{opacity:.45}
-  .seatHead{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);margin-bottom:7px}
+  .seatHead{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13px;color:var(--dim);margin-bottom:7px}
   .seatHead b{color:#fff;font-size:14px}
   .seatHead .badge{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line)}
   .seatHead .badge.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
   .seatHead .badge.dead{color:#ff8b9b;border-color:rgba(255,93,115,.5)}
-  .tiles{display:flex;flex-wrap:wrap;gap:4px;min-height:42px}
+  .tiles{display:flex;flex-wrap:wrap;gap:10px 5px;min-height:56px;max-width:100%;padding-bottom:2px}
 
-  .tile{width:28px;height:42px;border-radius:6px;display:grid;place-items:center;position:relative;
-    font-family:var(--mono);font-weight:800;font-size:17px;line-height:1;transition:transform .15s}
+  .tile{width:40px;height:56px;flex:0 0 auto;border-radius:7px;display:grid;place-items:center;position:relative;
+    font-family:var(--mono);font-weight:800;font-size:23px;line-height:1;transition:transform .15s}
   .tile.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .tile.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
-  .tile.back{background:repeating-linear-gradient(45deg,#2c2654 0 5px,#221e44 5px 10px);border:1px solid rgba(176,107,255,.55);color:rgba(220,216,255,.5);font-size:15px}
-  .tile.target{cursor:pointer;box-shadow:0 0 0 2px rgba(62,240,221,.55)}
+  /* hidden opponent tiles: the colour shows, the number stays hidden */
+  .tile.back{font-size:20px;padding-top:6px}
+  .tile.back.b{background:repeating-linear-gradient(45deg,#2a2a34 0 6px,#1d1d25 6px 12px);border:2px solid #8a8aa0;color:rgba(255,255,255,.6)}
+  .tile.back.w{background:repeating-linear-gradient(45deg,#f6f6fb 0 6px,#e3e3ee 6px 12px);border:2px solid #8f8fa6;color:rgba(20,20,28,.5)}
+  .tile .bd{position:absolute;top:3px;left:50%;transform:translateX(-50%);font:800 11px/1 var(--kor);padding:2px 4px;border-radius:4px;letter-spacing:0}
+  .tile.back.b .bd{background:#000;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
+  .tile.back.w .bd{background:#fff;color:#000;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+  .seatHead .comp{font-size:12px;color:#cfcdf0;white-space:nowrap}
+  .seatHead .comp i{display:inline-block;width:9px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:3px}
+  .seatHead .comp i.b{background:#1d1d25;box-shadow:0 0 0 1px #9a9ab0}
+  .seatHead .comp i.w{background:#f2f2f8}
+  .tile.target{cursor:pointer;box-shadow:0 0 0 2px #08080f,0 0 0 4px rgba(62,240,221,.9)}
   .tile.target:active{transform:translateY(2px)}
-  .tile.sel{box-shadow:0 0 0 3px var(--gold),0 0 14px rgba(255,210,63,.7);transform:translateY(-3px)}
-  .tile.shown::after{content:"";position:absolute;left:3px;right:3px;bottom:-5px;height:3px;border-radius:2px;background:var(--gold);box-shadow:0 0 6px rgba(255,210,63,.8)}
+  .tile.sel{box-shadow:0 0 0 2px #08080f,0 0 0 5px var(--gold),0 0 16px rgba(255,210,63,.85);transform:translateY(-3px)}
+  .tile.shown::after{content:"";position:absolute;left:3px;right:3px;bottom:-7px;height:4px;border-radius:2px;background:var(--gold);box-shadow:0 0 6px rgba(255,210,63,.8)}
   .tile.ok{animation:ok .6s ease-out}
   .tile.bad{animation:bad .5s ease-out}
   @keyframes ok{0%{transform:scale(1)}40%{transform:scale(1.25);box-shadow:0 0 18px var(--neon)}100%{transform:scale(1)}}
   @keyframes bad{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 
-  .me .tile{width:34px;height:50px;font-size:21px}
+  .me .tile{width:46px;height:64px;font-size:27px}
   .me .tile.hid{outline:2px dashed rgba(176,107,255,.7);outline-offset:-4px}
   .legend{font-size:11px;color:var(--dim);margin-top:9px;display:flex;gap:12px;flex-wrap:wrap}
   .legend i{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--gold);vertical-align:middle;margin-right:4px}
@@ -71,10 +81,10 @@
   /* centre */
   .mid{display:flex;align-items:center;gap:10px;background:rgba(10,10,24,.55);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
   .deck{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
-  .deck .stack{width:26px;height:38px;border-radius:5px;background:repeating-linear-gradient(45deg,#2c2654 0 5px,#221e44 5px 10px);border:1px solid rgba(176,107,255,.55);box-shadow:3px 3px 0 #17142e,6px 6px 0 #110f22}
+  .deck .stack{width:30px;height:44px;border-radius:5px;background:repeating-linear-gradient(45deg,#2c2654 0 5px,#221e44 5px 10px);border:1px solid rgba(176,107,255,.55);box-shadow:3px 3px 0 #17142e,6px 6px 0 #110f22}
   .deck b{display:block;color:#fff;font-size:18px;font-family:var(--mono)}
   .drawn{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}
-  .drawn .tile{width:30px;height:44px}
+  .drawn .tile{width:40px;height:56px}
   .log{min-height:44px;text-align:center;font-size:14px;line-height:1.45;color:#dcd8ff;padding:0 4px}
   .log b{color:#fff}
   .log .ok{color:#5df08a}.log .bad{color:#ff8b9b}
@@ -100,7 +110,7 @@
   .pickRow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   .pickRow span{width:30px;font-size:12px;color:var(--dim);flex:0 0 auto}
   .pickGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;flex:1}
-  .pick{height:40px;border-radius:8px;cursor:pointer;font-family:var(--mono);font-weight:800;font-size:17px}
+  .pick{height:52px;border-radius:9px;cursor:pointer;font-family:var(--mono);font-weight:800;font-size:21px}
   .pick.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .pick.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
   .pick.on{box-shadow:0 0 0 3px var(--gold),0 0 12px rgba(255,210,63,.7)}
@@ -207,7 +217,7 @@
         <li>검정 0~11, 흰색 0~11 — 모두 24개 (조커 없음)</li>
         <li>내 타일은 왼쪽→오른쪽 <b>작은 수부터</b>. 같은 숫자면 <b>검정이 왼쪽</b>.</li>
         <li>처음에 각자 4개씩(4인이면 3개씩) 받아요. 남은 타일은 가운데 더미.</li>
-        <li>내 타일은 나만 보이고, 상대 타일은 뒷면만 보여요. 하지만 <b>자리 순서</b>는 보이니 힌트가 돼요.</li>
+        <li>내 타일은 나만 보여요. 상대 타일은 <b>색만 보이고 숫자는 가려져요</b>(모서리에 「검」/「흰」 표시). <b>자리 순서</b>도 보이니 힌트가 돼요.</li>
       </ul>
       <h4>내 차례</h4>
       <ol>
@@ -225,6 +235,7 @@
       <h4>표시</h4>
       <ul>
         <li>금색 밑줄 = 공개된 타일 · 보라 점선 = 아직 숨겨진 내 타일</li>
+        <li>「검」 검정 뒷면 / 「흰」 흰색 뒷면 = 숫자가 가려진 상대 타일</li>
       </ul>
     </div>
     <button class="btn go" id="rulesClose" type="button">닫기</button>
@@ -503,8 +514,10 @@
 
   function tileEl(t, faceUp, cls){
     var d = document.createElement('div');
-    d.className = 'tile ' + (faceUp ? t.c : 'back') + (cls ? ' ' + cls : '');
+    d.className = 'tile ' + (faceUp ? t.c : 'back ' + t.c) + (cls ? ' ' + cls : '');
     d.textContent = faceUp ? t.n : '?';
+    if(!faceUp){ var bd = document.createElement('span'); bd.className = 'bd'; bd.textContent = t.c === 'b' ? '검' : '흰'; d.appendChild(bd); }
+    d.setAttribute('aria-label', faceUp ? cName(t.c) + ' ' + t.n : cName(t.c) + ' 숨긴 타일');
     d.dataset.id = t.id;
     return d;
   }
@@ -518,10 +531,11 @@
   function seatHead(p, idx){
     var h = document.createElement('div'); h.className = 'seatHead';
     var hid = hidden(p).length;
-    h.innerHTML = '<b></b><span></span><span class="badge"></span>';
+    var nb = p.hand.filter(function(t){ return t.c === 'b'; }).length, nw = p.hand.length - nb;
+    h.innerHTML = '<b></b><span></span><span class="comp"><i class="b"></i>검정 ' + nb + ' · <i class="w"></i>흰색 ' + nw + '</span><span class="badge"></span>';
     h.children[0].textContent = p.name;
-    h.children[1].textContent = '숨긴 타일 ' + hid + '개';
-    var badge = h.children[2];
+    h.children[1].textContent = '숨김 ' + hid;
+    var badge = h.children[3];
     if(p.out){ badge.textContent = '탈락'; badge.classList.add('dead'); }
     else if(!over && idx === cur){ badge.textContent = '차례'; badge.classList.add('on'); }
     else badge.style.display = 'none';
@@ -666,7 +680,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='14';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='15';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
