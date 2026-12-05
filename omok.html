@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 오목</title>
+<style>
+  :root{
+    --bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);
+    --ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--violet:#b06bff;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg)}
+  body{
+    font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;
+    background:
+      radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),
+      radial-gradient(90% 60% at 105% 108%, #2a1040 0%, rgba(8,8,15,0) 60%),
+      #08080f;
+    background-attachment:fixed;
+  }
+  #app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:10px}
+  .top{display:flex;align-items:center;gap:10px;height:40px;padding-left:98px}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;
+     text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .topBtn{margin-left:auto;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:#dcd8ff;font-family:var(--kor);font-size:13px;cursor:pointer;white-space:nowrap}
+
+  .bar{display:flex;gap:8px}
+  .who{flex:1;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);
+    font-size:14px;transition:border-color .2s,box-shadow .2s;min-width:0}
+  .who.turn{border-color:rgba(62,240,221,.75);box-shadow:0 0 14px rgba(62,240,221,.22)}
+  .who b{white-space:nowrap}
+  .who small{display:block;font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stone{width:20px;height:20px;border-radius:50%;flex:0 0 auto}
+  .stone.k{background:radial-gradient(circle at 35% 30%,#666 0,#111 55%,#000 100%);box-shadow:0 0 0 1px #888}
+  .stone.w{background:radial-gradient(circle at 35% 30%,#fff 0,#e8e8ee 55%,#b9b9c6 100%)}
+
+  .boardWrap{position:relative;border-radius:14px;padding:0;align-self:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 1px rgba(255,210,63,.25),0 0 24px rgba(255,190,80,.12)}
+  canvas{display:block;border-radius:14px;touch-action:manipulation}
+
+  .log{min-height:40px;text-align:center;font-size:14px;line-height:1.45;color:#dcd8ff;padding:0 4px}
+  .log .ok{color:#7dfc9b}.log .bad{color:var(--red)}
+  .actions{display:flex;gap:8px}
+  .btn{flex:1;height:46px;border-radius:12px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.06);
+    color:#e8e6ff;font-family:var(--kor);font-size:15px;font-weight:700;cursor:pointer}
+  .btn.go{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 3px 0 #11806f}
+  .btn.lv{color:#1a1200;background:linear-gradient(180deg,#ffe27a,#ffd23f);border-color:transparent;box-shadow:0 3px 0 #a87a0c}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn:active:not(:disabled){transform:translateY(2px)}
+
+  /* overlays */
+  .ov{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:16px;background:rgba(4,4,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .ov.show{display:grid}
+  .card{width:min(380px,100%);max-height:88vh;overflow:auto;text-align:center;padding:22px 18px 18px;border-radius:18px;
+    border:1px solid rgba(150,160,255,.28);background:linear-gradient(180deg,rgba(32,30,64,.95),rgba(12,11,26,.97));
+    box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 40px rgba(62,240,221,.1)}
+  .card h2{margin:6px 0 4px;font-size:28px;letter-spacing:.04em;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .card .kick{font-size:11px;letter-spacing:.2em;color:var(--neon)}
+  .card .msg{font-size:13px;color:#bdbbdf;line-height:1.55;margin:8px 0 0}
+  .card .btn{width:100%;margin-top:12px;flex:none}
+  .lab{font-size:13px;color:var(--dim);margin:16px 0 6px;text-align:left}
+  .seg{display:flex;gap:6px}
+  .seg button{flex:1;height:44px;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:700;
+    color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
+  .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
+  .seg.lvl button.on{color:#1a1200;background:linear-gradient(180deg,#ffe27a,#ffd23f)}
+  .seg.lvl.auto button{opacity:.55}
+  .autoRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;
+    background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:left;font-size:14px}
+  .autoRow small{display:block;font-size:11px;color:var(--dim);line-height:1.4;margin-top:2px}
+  .sw{flex:0 0 auto;width:52px;height:30px;border-radius:999px;border:none;cursor:pointer;position:relative;background:#3a3860;transition:background .2s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+  .sw.on{background:#22c9b6}.sw.on::after{left:25px}
+  .lvDesc{font-size:12px;color:#bdbbdf;margin-top:8px;min-height:18px}
+  .rules{text-align:left;font-size:13px;line-height:1.55;color:#d6d4f2}
+  .rules h4{margin:10px 0 3px;color:var(--neon);font-size:13px}
+  .rules ul{margin:0;padding-left:18px}
+
+  /* shared DS GAMES back button: same spot & look in every game */
+  .dsBack{
+    position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+    width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;
+    color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c;
+  }
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+
+<div id="app">
+  <header class="top">
+    <h1>DS 오목</h1>
+    <button class="topBtn" id="rulesBtn" type="button" aria-label="규칙 보기">규칙</button>
+  </header>
+
+  <div class="bar">
+    <div class="who" id="meBox"><span class="stone k" id="meStone"></span><div><b>나</b><small id="meSub">흑 · 먼저 둬요</small></div></div>
+    <div class="who" id="aiBox"><span class="stone w" id="aiStone"></span><div><b>AI</b><small id="aiSub">레벨 3</small></div></div>
+  </div>
+
+  <div class="boardWrap" id="boardWrap"><canvas id="board" aria-label="오목판"></canvas></div>
+
+  <div class="log" id="log">시작 화면에서 돌 색과 난이도를 고르세요</div>
+
+  <div class="actions">
+    <button class="btn" id="undoBtn" type="button">무르기</button>
+    <button class="btn lv" id="lvBtn" type="button">난이도</button>
+    <button class="btn go" id="newBtn" type="button">새 게임</button>
+  </div>
+</div>
+
+<!-- start / settings -->
+<div class="ov show" id="startOv">
+  <div class="card">
+    <div class="kick">DS GAMES · AI 대국</div>
+    <h2>DS 오목</h2>
+    <p class="msg">가로·세로·대각선으로 내 돌 5개를 먼저 이으면 이겨요.</p>
+    <div class="lab">내 돌</div>
+    <div class="seg" id="colorSeg">
+      <button type="button" data-c="1" class="on">흑<small>내가 먼저</small></button>
+      <button type="button" data-c="2">백<small>AI가 먼저</small></button>
+    </div>
+    <div class="lab">AI 난이도</div>
+    <div class="seg lvl" id="lvSeg1"></div>
+    <div class="autoRow"><div>자동 조절<small>대국 중 형세와 승패를 보고 AI가 스스로 세기를 맞춰요</small></div><button class="sw" id="autoSw1" type="button" aria-label="자동 조절"></button></div>
+    <div class="lvDesc" id="lvDesc1"></div>
+    <button class="btn go" id="startBtn" type="button">시작하기</button>
+    <button class="btn" id="startRules" type="button">규칙 보기</button>
+  </div>
+</div>
+
+<!-- difficulty during the game -->
+<div class="ov" id="lvOv">
+  <div class="card">
+    <div class="kick">AI 난이도</div>
+    <h2>난이도</h2>
+    <p class="msg">직접 고르면 그 레벨로 고정되고, 자동 조절을 켜면 AI가 알아서 바꿔요. 지금 판에 바로 적용돼요.</p>
+    <div class="lab">레벨</div>
+    <div class="seg lvl" id="lvSeg2"></div>
+    <div class="autoRow"><div>자동 조절<small>대국 중 형세와 승패를 보고 AI가 스스로 세기를 맞춰요</small></div><button class="sw" id="autoSw2" type="button" aria-label="자동 조절"></button></div>
+    <div class="lvDesc" id="lvDesc2"></div>
+    <button class="btn go" id="lvClose" type="button">닫기</button>
+  </div>
+</div>
+
+<!-- result -->
+<div class="ov" id="resultOv">
+  <div class="card">
+    <div class="kick" id="resKick">대국 결과</div>
+    <h2 id="resTitle">이겼어요!</h2>
+    <p class="msg" id="resMsg"></p>
+    <button class="btn go" id="againBtn" type="button">한 판 더</button>
+    <button class="btn" id="viewBtn" type="button">판 보기</button>
+    <button class="btn" id="setBtn" type="button">설정 바꾸기</button>
+  </div>
+</div>
+
+<!-- rules -->
+<div class="ov" id="rulesOv">
+  <div class="card">
+    <h2>오목 규칙</h2>
+    <div class="rules">
+      <h4>이기는 법</h4>
+      <ul>
+        <li>흑과 백이 번갈아 한 수씩 둬요. 흑이 먼저 둬요.</li>
+        <li>가로·세로·대각선 중 한 줄로 <b>내 돌 5개 이상</b>을 먼저 이으면 이겨요(금수 없는 자유 규칙).</li>
+        <li>판이 다 차면 무승부예요.</li>
+      </ul>
+      <h4>두는 법</h4>
+      <ul>
+        <li>칸을 누르면 흐린 돌이 보여요. <b>같은 자리를 한 번 더 누르면</b> 놓여요(잘못 누르는 것 방지).</li>
+        <li><b>무르기</b>는 내 마지막 수(와 그 뒤 AI 수)를 되돌려요.</li>
+        <li>빨간 점은 마지막에 둔 수예요.</li>
+      </ul>
+      <h4>난이도</h4>
+      <ul>
+        <li>레벨 1(입문)~5(고수)를 직접 고를 수 있어요.</li>
+        <li><b>자동 조절</b>을 켜면, 대국 중에는 AI가 크게 앞서면 조금 느슨하게, 밀리면 더 날카롭게 둬요. 판이 끝나면 내가 이기면 한 단계 올리고, 지면 한 단계 내려요.</li>
+      </ul>
+    </div>
+    <button class="btn go" id="rulesClose" type="button">닫기</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var N = 15, EMPTY = 0, BLACK = 1, WHITE = 2;
+  var LV_NAMES = ['', '입문', '초급', '중급', '상급', '고수'];
+  var LV_DESC = ['',
+    '실수가 잦고 막기도 자주 놓쳐요.',
+    '가끔 실수하고, 급한 수만 막아요.',
+    '공격과 수비를 고르게 둬요.',
+    '가장 좋은 수를 골라요.',
+    '내 다음 수까지 내다보고 둬요.'];
+
+  var board = new Int8Array(N * N), moves = [], over = true, turn = BLACK, me = BLACK, ai = WHITE;
+  var ghost = -1, winLine = null, thinking = false, timer = null;
+  var cfg = { level: 3, auto: true, color: BLACK };
+  try { var sv = JSON.parse(localStorage.getItem('dsOmok') || 'null'); if(sv){ cfg.level = Math.min(5, Math.max(1, sv.level | 0 || 3)); cfg.auto = sv.auto !== false; cfg.color = sv.color === WHITE ? WHITE : BLACK; } } catch(e){}
+  function save(){ try { localStorage.setItem('dsOmok', JSON.stringify(cfg)); } catch(e){} }
+  var effLevel = cfg.level, adjNote = '';
+  var SPEED = 1;
+
+  function idx(x, y){ return y * N + x; }
+  function inb(x, y){ return x >= 0 && y >= 0 && x < N && y < N; }
+  var DIRS = [[1,0],[0,1],[1,1],[1,-1]];
+
+  /* ---------- rules ---------- */
+  function fiveAt(b, p, c){
+    var x = p % N, y = (p / N) | 0;
+    for(var d = 0; d < 4; d++){
+      var dx = DIRS[d][0], dy = DIRS[d][1], line = [p], k;
+      for(k = 1; inb(x + dx*k, y + dy*k) && b[idx(x + dx*k, y + dy*k)] === c; k++) line.push(idx(x + dx*k, y + dy*k));
+      for(k = 1; inb(x - dx*k, y - dy*k) && b[idx(x - dx*k, y - dy*k)] === c; k++) line.unshift(idx(x - dx*k, y - dy*k));
+      if(line.length >= 5) return line;
+    }
+    return null;
+  }
+
+  /* ---------- AI: pattern scoring ---------- */
+  // line around the candidate (4 each side): 1 = own (centre included), 0 = empty, 2 = opponent / edge
+  var PATS = [
+    ['11111', 1000000],
+    ['011110', 50000],
+    ['11110', 6000], ['01111', 6000], ['11101', 6000], ['11011', 6000], ['10111', 6000],
+    ['001110', 2500], ['011100', 2500], ['010110', 2500], ['011010', 2500],
+    ['01110', 700],
+    ['11100', 300], ['00111', 300], ['11010', 300], ['01011', 300], ['10110', 300], ['01101', 300], ['11001', 300], ['10011', 300], ['10101', 300],
+    ['001100', 120], ['011000', 100], ['000110', 100], ['010100', 90], ['001010', 90], ['010010', 70],
+    ['11', 12], ['101', 10]
+  ];
+  function dirScore(b, x, y, dx, dy, c){
+    var s = '';
+    for(var k = -4; k <= 4; k++){
+      if(k === 0){ s += '1'; continue; }
+      var xx = x + dx*k, yy = y + dy*k;
+      if(!inb(xx, yy)) s += '2';
+      else { var v = b[idx(xx, yy)]; s += v === c ? '1' : v === 0 ? '0' : '2'; }
+    }
+    for(var i = 0; i < PATS.length; i++){
+      var pt = PATS[i][0], L = pt.length;
+      for(var st = Math.max(0, 4 - L + 1); st <= 4 && st + L <= 9; st++){
+        if(s.substr(st, L) === pt) return PATS[i][1];
+      }
+    }
+    return 1;
+  }
+  // value of putting colour c on p (as attack for c)
+  function attack(b, p, c){
+    var x = p % N, y = (p / N) | 0, sum = 0, fours = 0, threes = 0;
+    for(var d = 0; d < 4; d++){
+      var v = dirScore(b, x, y, DIRS[d][0], DIRS[d][1], c);
+      sum += v;
+      if(v >= 6000 && v < 1000000) fours++;
+      else if(v >= 2500) threes++;
+    }
+    if(sum < 1000000){
+      if(fours >= 2 || (fours >= 1 && threes >= 1)) sum += 40000;
+      else if(threes >= 2) sum += 15000;
+    }
+    return sum;
+  }
+  function candidates(b){
+    var out = [], any = false;
+    for(var p = 0; p < N * N; p++){
+      if(b[p]){ any = true; continue; }
+      var x = p % N, y = (p / N) | 0, near = false;
+      for(var dy = -2; dy <= 2 && !near; dy++) for(var dx = -2; dx <= 2; dx++){
+        if((dx || dy) && inb(x + dx, y + dy) && b[idx(x + dx, y + dy)]){ near = true; break; }
+      }
+      if(near) out.push(p);
+    }
+    if(!any) out.push(idx(7, 7));
+    return out;
+  }
+  var LV = {
+    1: { def: .55, top: 6, missWin: .25, missBlock: .45 },
+    2: { def: .75, top: 3, missWin: 0, missBlock: .12 },
+    3: { def: .95, top: 2, missWin: 0, missBlock: 0 },
+    4: { def: 1.0, top: 1, missWin: 0, missBlock: 0 },
+    5: { def: 1.05, top: 1, missWin: 0, missBlock: 0, look: 8 }
+  };
+  function scoreMoves(b, c, def){
+    var o = 3 - c, cs = candidates(b), list = [];
+    for(var i = 0; i < cs.length; i++){
+      var p = cs[i], a = attack(b, p, c), dd = attack(b, p, o);
+      list.push({ p: p, a: a, d: dd, v: a + dd * def });
+    }
+    list.sort(function(m, n){ return n.v - m.v; });
+    return list;
+  }
+  function chooseMove(b, c, level, rnd){
+    rnd = rnd || Math.random;
+    var P = LV[level], list = scoreMoves(b, c, P.def);
+    if(!list.length) return -1;
+    var win = list.filter(function(m){ return m.a >= 1000000; })[0];
+    if(win && rnd() >= P.missWin) return win.p;
+    var block = list.filter(function(m){ return m.d >= 1000000; })[0];
+    if(block && rnd() >= P.missBlock) return block.p;
+    if(P.look){
+      // look one reply ahead: prefer moves that leave the opponent the weakest best answer
+      var o = 3 - c, best = null;
+      for(var i = 0; i < Math.min(P.look, list.length); i++){
+        var m = list[i]; b[m.p] = c;
+        var oppBest = threat(b, o), myNext = threat(b, c);
+        b[m.p] = 0;
+        // a four forces the reply, so the opponent's own chances count for less after it
+        var val = m.v + myNext * .35 - oppBest * (m.a >= 6000 ? .3 : .9);
+        if(!best || val > best.val) best = { p: m.p, val: val };
+      }
+      return best.p;
+    }
+    var k = Math.min(P.top, list.length);
+    if(k > 1){
+      // pick among the top k, weighted toward the best; easy levels only blunder among moves that look sensible
+      var r = rnd(), pick = 0;
+      if(level === 3) pick = r < .22 ? 1 : 0;
+      else pick = Math.floor(Math.pow(r, 1.6) * k);
+      return list[pick].p;
+    }
+    return list[0].p;
+  }
+  // how far ahead colour c is: best attack value it could make now
+  function threat(b, c){
+    var cs = candidates(b), best = 0;
+    for(var i = 0; i < cs.length; i++){ var a = attack(b, cs[i], c); if(a > best) best = a; }
+    return best;
+  }
+  function liveLevel(){
+    if(!cfg.auto){ adjNote = ''; return cfg.level; }
+    // in-game self adjustment: ease off when far ahead, sharpen when behind
+    var mine = threat(board, ai), yours = threat(board, me), L = cfg.level;
+    if(mine >= 6000 && yours < 2500 && moves.length > 6){ L--; adjNote = '앞서서 살살'; }
+    else if(yours >= 2500 && yours > mine * 1.5){ L++; adjNote = '밀려서 집중'; }
+    else adjNote = '';
+    return Math.max(1, Math.min(5, L));
+  }
+
+  /* ---------- drawing ---------- */
+  var cv = document.getElementById('board'), cx = cv.getContext('2d'), S = 0, cell = 0, pad = 0;
+  function layout(){
+    var w = Math.min(document.getElementById('app').clientWidth - 24, 480);
+    var avail = window.innerHeight - 260;
+    S = Math.max(260, Math.min(w, avail > 300 ? avail : w));
+    var dpr = window.devicePixelRatio || 1;
+    cv.style.width = S + 'px'; cv.style.height = S + 'px';
+    cv.width = Math.round(S * dpr); cv.height = Math.round(S * dpr);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cell = S / (N - 1 + 1.2); pad = cell * .6;
+    draw();
+  }
+  function P(i){ return pad + i * cell; }
+  function stone(x, y, c, alpha){
+    var r = cell * .45, px = P(x), py = P(y);
+    cx.save(); cx.globalAlpha = alpha || 1;
+    cx.beginPath(); cx.arc(px + 1, py + 2, r, 0, Math.PI * 2); cx.fillStyle = 'rgba(0,0,0,.35)'; cx.fill();
+    var g = cx.createRadialGradient(px - r * .35, py - r * .4, r * .1, px, py, r);
+    if(c === BLACK){ g.addColorStop(0, '#6b6b72'); g.addColorStop(.45, '#16161a'); g.addColorStop(1, '#000'); }
+    else { g.addColorStop(0, '#ffffff'); g.addColorStop(.6, '#ececf2'); g.addColorStop(1, '#b4b4c2'); }
+    cx.beginPath(); cx.arc(px, py, r, 0, Math.PI * 2); cx.fillStyle = g; cx.fill();
+    cx.restore();
+  }
+  function draw(){
+    if(!S) return;
+    var g = cx.createLinearGradient(0, 0, S, S);
+    g.addColorStop(0, '#e9c27a'); g.addColorStop(1, '#c9944a');
+    cx.fillStyle = g; cx.fillRect(0, 0, S, S);
+    cx.strokeStyle = 'rgba(60,35,10,.8)'; cx.lineWidth = 1;
+    for(var i = 0; i < N; i++){
+      cx.beginPath(); cx.moveTo(P(0), P(i)); cx.lineTo(P(N - 1), P(i)); cx.stroke();
+      cx.beginPath(); cx.moveTo(P(i), P(0)); cx.lineTo(P(i), P(N - 1)); cx.stroke();
+    }
+    cx.lineWidth = 2; cx.strokeRect(P(0), P(0), P(N - 1) - P(0), P(N - 1) - P(0));
+    [[3,3],[11,3],[7,7],[3,11],[11,11]].forEach(function(s){ cx.beginPath(); cx.arc(P(s[0]), P(s[1]), cell * .12, 0, Math.PI * 2); cx.fillStyle = 'rgba(60,35,10,.9)'; cx.fill(); });
+    for(var p = 0; p < N * N; p++) if(board[p]) stone(p % N, (p / N) | 0, board[p]);
+    if(ghost >= 0 && !board[ghost]) stone(ghost % N, (ghost / N) | 0, me, .45);
+    if(moves.length){
+      var l = moves[moves.length - 1];
+      cx.beginPath(); cx.arc(P(l % N), P((l / N) | 0), cell * .14, 0, Math.PI * 2); cx.fillStyle = '#ff3b55'; cx.fill();
+    }
+    if(winLine){
+      var a = winLine[0], z = winLine[winLine.length - 1];
+      cx.save(); cx.strokeStyle = 'rgba(62,240,221,.95)'; cx.lineWidth = cell * .18; cx.lineCap = 'round';
+      cx.shadowColor = '#3ef0dd'; cx.shadowBlur = 12;
+      cx.beginPath(); cx.moveTo(P(a % N), P((a / N) | 0)); cx.lineTo(P(z % N), P((z / N) | 0)); cx.stroke(); cx.restore();
+    }
+  }
+
+  /* ---------- game flow ---------- */
+  var logEl = document.getElementById('log');
+  function say(html){ logEl.innerHTML = html; }
+  function lvText(){ return '레벨 ' + effLevel + ' ' + LV_NAMES[effLevel] + (cfg.auto ? ' · 자동' + (adjNote ? '(' + adjNote + ')' : '') : ''); }
+  function hud(){
+    document.getElementById('meStone').className = 'stone ' + (me === BLACK ? 'k' : 'w');
+    document.getElementById('aiStone').className = 'stone ' + (ai === BLACK ? 'k' : 'w');
+    document.getElementById('meSub').textContent = (me === BLACK ? '흑' : '백') + ' · ' + (me === BLACK ? '먼저 둬요' : '나중에 둬요');
+    document.getElementById('aiSub').textContent = lvText();
+    document.getElementById('meBox').classList.toggle('turn', !over && turn === me);
+    document.getElementById('aiBox').classList.toggle('turn', !over && turn === ai);
+    document.getElementById('undoBtn').disabled = thinking || !moves.some(function(p){ return board[p] === me; }) || (over && !winLine && moves.length === 0);
+  }
+  function newGame(){
+    clearTimeout(timer); thinking = false;
+    board = new Int8Array(N * N); moves = []; winLine = null; ghost = -1; over = false;
+    me = cfg.color; ai = 3 - me; turn = BLACK; effLevel = cfg.level; adjNote = '';
+    hideAll(); draw(); hud();
+    if(turn === ai){ say('AI가 먼저 둬요…'); aiTurn(); }
+    else say('먼저 두세요. 칸을 누르고 <b>한 번 더</b> 누르면 놓여요.');
+  }
+  function place(p, c){
+    board[p] = c; moves.push(p); ghost = -1;
+    var line = fiveAt(board, p, c);
+    if(line){ winLine = line; finish(c); return true; }
+    if(moves.length === N * N){ finish(0); return true; }
+    turn = 3 - c; return false;
+  }
+  function aiTurn(){
+    thinking = true; effLevel = liveLevel(); hud();
+    timer = setTimeout(function(){
+      var p = chooseMove(board, ai, effLevel);
+      thinking = false;
+      if(p < 0 || over) return;
+      if(!place(p, ai)){ say('내 차례예요.'); }
+      draw(); hud();
+    }, 380 * SPEED);
+  }
+  function onBoard(e){
+    if(over || thinking || turn !== me) return;
+    var r = cv.getBoundingClientRect();
+    var x = Math.round((e.clientX - r.left - pad) / cell), y = Math.round((e.clientY - r.top - pad) / cell);
+    if(!inb(x, y)) return;
+    var p = idx(x, y);
+    if(board[p]) { say('이미 돌이 있는 자리예요.'); return; }
+    if(ghost !== p){ ghost = p; draw(); say('여기에 둘까요? <b>한 번 더</b> 누르면 놓여요.'); return; }
+    if(place(p, me)){ draw(); hud(); return; }
+    draw(); hud(); say('AI가 생각 중…'); aiTurn();
+  }
+  cv.addEventListener('click', onBoard);
+
+  function finish(w){
+    over = true; turn = 0; hud(); draw();
+    var t = document.getElementById('resTitle'), m = document.getElementById('resMsg'), note = '';
+    var old = cfg.level;
+    if(cfg.auto){
+      if(w === me && cfg.level < 5) cfg.level++;
+      else if(w === ai && cfg.level > 1) cfg.level--;
+      save();
+      if(cfg.level !== old) note = '자동 조절: 다음 판 레벨 ' + old + ' → <b>' + cfg.level + '</b> (' + LV_NAMES[cfg.level] + ')';
+      else note = '자동 조절: 다음 판도 레벨 ' + cfg.level + ' (' + LV_NAMES[cfg.level] + ')';
+    }
+    if(w === me){ t.textContent = '이겼어요!'; say('<span class="ok">5목 완성! 이겼어요.</span>'); }
+    else if(w === ai){ t.textContent = '아쉬워요!'; say('<span class="bad">AI가 5목을 만들었어요.</span>'); }
+    else { t.textContent = '무승부'; say('판이 다 찼어요. 무승부예요.'); }
+    m.innerHTML = moves.length + '수 대국 · AI 레벨 ' + effLevel + (note ? '<br>' + note : '');
+    timer = setTimeout(function(){ show('resultOv'); }, 900 * SPEED);
+  }
+  document.getElementById('undoBtn').addEventListener('click', function(){
+    if(thinking) return;
+    // take back to just before my last move
+    var lastMine = -1;
+    for(var i = moves.length - 1; i >= 0; i--) if(board[moves[i]] === me){ lastMine = i; break; }
+    if(lastMine < 0) return;
+    while(moves.length > lastMine){ board[moves.pop()] = 0; }
+    winLine = null; over = false; turn = me; ghost = -1; clearTimeout(timer); hideAll();
+    draw(); hud(); say('한 수 물렀어요. 다시 두세요.');
+  });
+
+  /* ---------- settings UI ---------- */
+  function buildSeg(id){
+    var seg = document.getElementById(id); seg.innerHTML = '';
+    for(var l = 1; l <= 5; l++){
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.l = l;
+      b.innerHTML = l + '<small>' + LV_NAMES[l] + '</small>';
+      b.addEventListener('click', function(){ cfg.level = +this.dataset.l; cfg.auto = false; save(); syncCfg(); });
+      seg.appendChild(b);
+    }
+  }
+  function syncCfg(){
+    ['lvSeg1', 'lvSeg2'].forEach(function(id){
+      var seg = document.getElementById(id); seg.classList.toggle('auto', cfg.auto);
+      Array.prototype.forEach.call(seg.children, function(b){ b.classList.toggle('on', +b.dataset.l === cfg.level); });
+    });
+    ['autoSw1', 'autoSw2'].forEach(function(id){ var s = document.getElementById(id); s.classList.toggle('on', cfg.auto); s.setAttribute('aria-pressed', cfg.auto ? 'true' : 'false'); });
+    var d = '레벨 ' + cfg.level + ' ' + LV_NAMES[cfg.level] + ': ' + LV_DESC[cfg.level] + (cfg.auto ? ' (자동 조절 켜짐)' : '');
+    document.getElementById('lvDesc1').textContent = d; document.getElementById('lvDesc2').textContent = d;
+    Array.prototype.forEach.call(document.querySelectorAll('#colorSeg button'), function(b){ b.classList.toggle('on', +b.dataset.c === cfg.color); });
+    if(!over && !thinking) effLevel = cfg.level;
+    hud();
+  }
+  buildSeg('lvSeg1'); buildSeg('lvSeg2');
+  ['autoSw1', 'autoSw2'].forEach(function(id){ document.getElementById(id).addEventListener('click', function(){ cfg.auto = !cfg.auto; save(); syncCfg(); }); });
+  Array.prototype.forEach.call(document.querySelectorAll('#colorSeg button'), function(b){
+    b.addEventListener('click', function(){ cfg.color = +b.dataset.c; save(); syncCfg(); });
+  });
+
+  function show(id){ document.getElementById(id).classList.add('show'); }
+  function hide(id){ document.getElementById(id).classList.remove('show'); }
+  function hideAll(){ ['startOv', 'lvOv', 'resultOv', 'rulesOv'].forEach(hide); }
+  document.getElementById('startBtn').addEventListener('click', newGame);
+  document.getElementById('againBtn').addEventListener('click', newGame);
+  document.getElementById('viewBtn').addEventListener('click', function(){ hide('resultOv'); });
+  document.getElementById('setBtn').addEventListener('click', function(){ hide('resultOv'); show('startOv'); });
+  document.getElementById('newBtn').addEventListener('click', function(){ show('startOv'); });
+  document.getElementById('lvBtn').addEventListener('click', function(){ show('lvOv'); });
+  document.getElementById('lvClose').addEventListener('click', function(){ hide('lvOv'); });
+  document.getElementById('rulesBtn').addEventListener('click', function(){ show('rulesOv'); });
+  document.getElementById('startRules').addEventListener('click', function(){ show('rulesOv'); });
+  document.getElementById('rulesClose').addEventListener('click', function(){ hide('rulesOv'); });
+  window.addEventListener('resize', layout);
+  syncCfg(); layout();
+
+  /* ---------- test hooks ---------- */
+  function seeded(s){ return function(){ s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; }
+  window.__om = {
+    setSpeed: function(v){ SPEED = v; },
+    state: function(){ return { over: over, turn: turn, me: me, ai: ai, moves: moves.length, level: cfg.level, eff: effLevel, auto: cfg.auto, thinking: thinking, win: winLine ? board[winLine[0]] : 0 }; },
+    cellXY: function(x, y){ var r = cv.getBoundingClientRect(); return [r.left + P(x), r.top + P(y)]; },
+    bestFor: function(c, level){ return chooseMove(board, c, level || 4); },
+    empty: function(p){ return board[p] === 0; },
+    // engine-only match between two levels, returns [wins A, wins B, draws]
+    duel: function(la, lb, games, seed){
+      var rnd = seeded(seed || 7), res = [0, 0, 0];
+      for(var g = 0; g < games; g++){
+        var b = new Int8Array(N * N), c = BLACK, aBlack = g % 2 === 0, n = 0, w = 0;
+        // a few random opening stones so games differ
+        b[idx(7, 7)] = BLACK; c = WHITE; n = 1;
+        for(var o = 0; o < 2; o++){ var q; do { q = idx(5 + Math.floor(rnd() * 5), 5 + Math.floor(rnd() * 5)); } while(b[q]); b[q] = c; c = 3 - c; n++; }
+        while(n < N * N){
+          var lvl = ((c === BLACK) === aBlack) ? la : lb;
+          var p = chooseMove(b, c, lvl, rnd); if(p < 0) break;
+          b[p] = c; n++;
+          if(fiveAt(b, p, c)){ w = c; break; }
+          c = 3 - c;
+        }
+        if(!w) res[2]++; else if((w === BLACK) === aBlack) res[0]++; else res[1]++;
+      }
+      return res;
+    }
+  };
+})();
+</script>
+<script>
+/* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
+(function(){var B='29';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>

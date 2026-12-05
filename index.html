@@ -77,6 +77,12 @@
   .nc i.b{background:#1c1c24;color:#fff;border:1px solid #6a6a7a}
   .nc i.w{background:#f2f2f8;color:#14141c}
   .nc i.q{background:repeating-linear-gradient(45deg,#2c2654 0 3px,#221e44 3px 6px);border:1px solid #b06bff;color:#cbb8ff;box-shadow:0 0 6px rgba(176,107,255,.7)}
+  .om{width:52px;height:52px;border-radius:8px;position:relative;background:linear-gradient(135deg,#e9c27a,#c9944a);
+      background-image:linear-gradient(rgba(60,35,10,.7) 1px,transparent 1px),linear-gradient(90deg,rgba(60,35,10,.7) 1px,transparent 1px),linear-gradient(135deg,#e9c27a,#c9944a);
+      background-size:13px 13px,13px 13px,100% 100%;background-position:6px 6px,6px 6px,0 0;box-shadow:0 0 10px rgba(255,190,80,.3)}
+  .om i{position:absolute;width:11px;height:11px;border-radius:50%;margin:-5.5px 0 0 -5.5px}
+  .om i.k{background:radial-gradient(circle at 35% 30%,#666,#000 70%)}
+  .om i.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb 90%)}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -107,6 +113,11 @@
       <div class="txt"><b>DS 넘버 코드</b><span>AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="omok.html" href="omok.html">
+      <div class="icon"><div class="om"><i class="k" style="left:19px;top:19px"></i><i class="w" style="left:32px;top:19px"></i><i class="k" style="left:32px;top:32px"></i><i class="w" style="left:19px;top:32px"></i><i class="k" style="left:45px;top:45px"></i></div></div>
+      <div class="txt"><b>DS 오목</b><span>AI와 오목 한 판!<br>난이도는 직접 또는 자동 조절</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -116,7 +127,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '28';
+    var B = '29';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
