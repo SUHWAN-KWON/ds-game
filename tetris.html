@@ -268,7 +268,7 @@
     .padBtn .glyph{font-size:18px}
     #btnRotate{display:none}
     #btnRestart{
-      position:absolute;top:calc(6px + env(safe-area-inset-top));right:22px;margin-right:154px;
+      position:absolute;top:calc(6px + env(safe-area-inset-top));right:22px;margin-right:104px;
       width:auto;height:38px;padding:0 14px;gap:6px;border-radius:10px;font-size:13px;
       box-shadow:0 2px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);
     }
@@ -294,17 +294,28 @@
     .hint{display:none}
     h1{font-size:19px}
   }
+  /* ===== shared DS GAMES back button: same spot & look in every game ===== */
+  .dsBack{
+    position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+    width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;
+    color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c;
+  }
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+  .top{padding-left:98px}
+  @media (max-width:420px){ .top .logo{display:none} }
 </style>
 </head>
 <body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
 <div id="app">
   <header class="top">
     <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <h1>DS 테트리스</h1>
     <span class="tag" id="modeTag">자동</span>
     <div class="tools">
-      <a class="tool" id="homeBtn" href="index.html" aria-label="게임 목록" title="게임 목록" style="text-decoration:none;position:relative;z-index:55">🏠</a>
-      <script>document.getElementById('homeBtn').href = 'index.html' + location.search;</script>
       <button class="tool" id="muteBtn" type="button" aria-label="소리 켜기" aria-pressed="true" title="소리">🔈</button>
       <button class="tool" id="pauseBtn" type="button" aria-label="일시정지" title="일시정지 (P)">⏸</button>
     </div>
@@ -974,7 +985,7 @@
   function showStart(){
     var msg = high > 0 ? '지금까지 최고점수 <b>' + fmt(high) + '</b>점' : '첫 게임이에요. 천천히 해봐요!';
     showOverlay({
-      kicker: 'PLAYER 1 · v6',
+      kicker: 'PLAYER 1 · v8',
       title: 'DS 테트리스',
       msg: msg,
       btn: '시작하기',
@@ -1515,6 +1526,10 @@
   showStart();
   requestAnimationFrame(loop);
 })();
+</script>
+<script>
+/* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
+(function(){var B='8';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
