@@ -968,14 +968,14 @@
   }
 
   function hintText(){
-    if(isWide()) return '마우스를 보드 위에 올리면 블록이 따라오고, 클릭하면 그 자리로 떨어져요 · 방향키·SPC도 돼요';
+    if(isWide()) return '마우스를 움직이면 블록이 따라오고, 아무 곳이나 클릭하면 그 자리로 떨어져요 · 방향키·SPC도 돼요';
     return '보드를 살짝 터치하면 바로 떨어지고, 좌우로 끌면 옮겨져요. 아래로 끌면 끈 길이만큼 빨리 내려와요';
   }
 
   function showStart(){
     var msg = high > 0 ? '지금까지 최고점수 <b>' + fmt(high) + '</b>점' : '첫 게임이에요. 천천히 해봐요!';
     showOverlay({
-      kicker: 'PLAYER 1 · v4',
+      kicker: 'PLAYER 1 · v5',
       title: 'DS 테트리스',
       msg: msg,
       btn: '시작하기',
@@ -1354,8 +1354,23 @@
     if(cur !== hoverPiece){ hoverPiece = cur; dragAnchor = -1; }   // new piece: steer it to the cursor
     dragTo(mouseX);
   }
-  canvas.addEventListener('pointerleave', function(e){
-    if(e.pointerType === 'mouse') mouseInside = false;
+  // the mouse steers from anywhere in the window: left/right of the board pins the piece to that wall
+  document.addEventListener('pointermove', function(e){
+    if(e.pointerType !== 'mouse') return;
+    mouseInside = true; mouseX = e.clientX;
+    if(!dragging) hoverFollow();
+  });
+  document.documentElement.addEventListener('mouseleave', function(){ mouseInside = false; });
+  // a left click anywhere outside the board (but not on a button/link/overlay) drops the piece too
+  document.addEventListener('pointerdown', function(e){
+    if(e.pointerType !== 'mouse' || e.button !== 0) return;
+    if(e.target === canvas) return;                      // the board has its own handler
+    if(e.target.closest && e.target.closest('button, a, input, label, .overlay, .tools')) return;
+    if(state !== 'playing' || !cur || clearAnim) return;
+    e.preventDefault();
+    mouseX = e.clientX; mouseInside = true;
+    dragAnchor = -1; dragTo(mouseX);                     // make sure it sits under the cursor
+    hardDrop();
   });
 
   canvas.addEventListener('pointermove', function(e){
