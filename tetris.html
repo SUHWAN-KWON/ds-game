@@ -260,20 +260,19 @@
     .panel .val{font-size:16px}
     .panel.lv .val,.panel.line .val,.panel.best .val{font-size:13px}
     .pop{font-size:10px;right:10px;top:8px}
-    /* PC: rotate on the left edge, restart on the right edge, pause stays at the bottom */
-    .stage{margin:0 128px}
+    /* PC: no on-screen rotate button (↑ key rotates); a small restart button sits in the top bar,
+       left of the sound/pause tools; pause stays at the bottom */
     .pad{order:3;max-width:160px;width:100%;margin:0 auto;gap:10px;grid-template-columns:1fr}
     #btnPause{grid-column:1}
     .padBtn{height:44px;font-size:12px}
     .padBtn .glyph{font-size:18px}
-    #btnRotate,#btnRestart{
-      position:absolute;top:50%;transform:translateY(-50%);
-      width:100px;height:100px;flex-direction:column;gap:8px;font-size:13px;
+    #btnRotate{display:none}
+    #btnRestart{
+      position:absolute;top:calc(6px + env(safe-area-inset-top));right:22px;margin-right:154px;
+      width:auto;height:38px;padding:0 14px;gap:6px;border-radius:10px;font-size:13px;
+      box-shadow:0 2px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);
     }
-    #btnRotate{left:22px}
-    #btnRestart{right:22px}
-    #btnRotate .glyph,#btnRestart .glyph{font-size:30px}
-    #btnRotate:active,#btnRestart:active{transform:translateY(calc(-50% + 2px))}
+    #btnRestart .glyph{font-size:15px}
     .hint{display:none}
     .card{width:min(420px,100%)}
     .card h2{font-size:38px}
@@ -339,9 +338,9 @@
         <span class="val" id="bestEl">0</span>
       </section>
       <div class="keys" id="keys">
-        <b>보드</b> 살짝 터치=즉시 낙하<br>
-        <b>보드</b> 끌어서 옮기기<br>
-        <b>보드</b> 아래로 끌기=가변 속도<br>
+        <b>마우스</b> 움직이면 따라와요<br>
+        <b>클릭</b> 어디서나 즉시 낙하<br>
+        <b>끌기</b> 아래로=가변 속도<br>
         <b>←</b><b>→</b> 이동 · <b>↑</b> 회전<br>
         <b>↓</b> 내리기 · <b>SPC</b> 낙하<br>
         <b>P</b> 일시정지
@@ -975,7 +974,7 @@
   function showStart(){
     var msg = high > 0 ? '지금까지 최고점수 <b>' + fmt(high) + '</b>점' : '첫 게임이에요. 천천히 해봐요!';
     showOverlay({
-      kicker: 'PLAYER 1 · v5',
+      kicker: 'PLAYER 1 · v6',
       title: 'DS 테트리스',
       msg: msg,
       btn: '시작하기',
