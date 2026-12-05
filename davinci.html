@@ -202,9 +202,9 @@
 <div class="sheetBg" id="sheetBg"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="숫자와 색 고르기">
   <h3 id="sheetTitle">추리하기</h3>
-  <p>숫자 타일 하나를 고르면 숫자와 색이 함께 정해져요. 확인 전에는 얼마든지 바꿀 수 있어요.</p>
-  <div class="pickRow"><span>검정</span><div class="pickGrid" id="pickB"></div></div>
-  <div class="pickRow"><span>흰색</span><div class="pickGrid" id="pickW"></div></div>
+  <p>고른 타일과 같은 색의 숫자만 나와요. 확인 전에는 얼마든지 바꿀 수 있어요.</p>
+  <div class="pickRow" id="rowB"><span>검정</span><div class="pickGrid" id="pickB"></div></div>
+  <div class="pickRow" id="rowW"><span>흰색</span><div class="pickGrid" id="pickW"></div></div>
   <div class="sheetBtns">
     <button class="btn ghost" id="cancelBtn" type="button">취소</button>
     <button class="btn go" id="confirmBtn" type="button" disabled>확인</button>
@@ -513,7 +513,7 @@
   function onOppTile(owner, tile){
     if(!isHumanTurn() || phase !== 'guess' || owner.out || tile.open) return;
     sel = { owner: owner, tile: tile }; choice = null;
-    document.getElementById('sheetTitle').textContent = owner.name + '의 ' + posName(owner, owner.hand.indexOf(tile)) + ' 타일 추리';
+    document.getElementById('sheetTitle').textContent = owner.name + '의 ' + posName(owner, owner.hand.indexOf(tile)) + ' ' + cName(tile.c) + ' 타일 추리';
     buildPicks(); render(); openSheet();
   }
   function onMyTile(tile){
@@ -528,8 +528,13 @@
     players.forEach(function(q){ q.hand.forEach(function(x){ if(x.open || q.human) known[KEY(x)] = 1; }); });
     if(drawn) known[KEY(drawn)] = 1;
     var bad = sel ? (wrong[sel.tile.id] || []) : [];
+    // the tile's colour is visible, so only that colour's numbers are offered
+    var tc = sel ? sel.tile.c : null;
+    document.getElementById('rowB').style.display = tc === 'w' ? 'none' : '';
+    document.getElementById('rowW').style.display = tc === 'b' ? 'none' : '';
     ['b', 'w'].forEach(function(c){
       var g = document.getElementById(c === 'b' ? 'pickB' : 'pickW'); g.innerHTML = '';
+      if(tc && c !== tc) return;
       for(var n = 0; n <= JN; n++){
         var b = document.createElement('button'); b.type = 'button';
         b.className = 'pick ' + c + (n === JN ? ' joker' : ''); b.textContent = face(n);
@@ -747,7 +752,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='19';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='20';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
