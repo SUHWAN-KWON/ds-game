@@ -155,9 +155,9 @@
 (function(){
   'use strict';
   var COLORS = ['#ff5d73','#ffd23f','#3ef0dd','#b06bff','#4d8bff','#ff9a3c','#5df08a','#ff6bd0','#22c9b6','#c9a7ff','#ffb3c0','#9be15d'];
-  // fixed score wheel: 0, 10, 20 … 100 points
+  // fixed score wheel: 0, 5, 10 … 100 points (21칸)
   var items = [];
-  for(var sc = 0; sc <= 100; sc += 10) items.push(String(sc));
+  for(var sc = 0; sc <= 100; sc += 5) items.push(String(sc));
   // scatter the scores around the wheel in a new random order every time the page opens
   for(var si = items.length - 1; si > 0; si--){
     var sj = Math.floor(Math.random() * (si + 1));
@@ -185,6 +185,25 @@
   var spinning = false;
 
   function valid(){ return items; }
+
+  // colour for slot i of n: cycle the palette, but never give two neighbouring slots the same
+  // colour — including the wrap-around pair (last slot, first slot)
+  function colorFor(i, n){
+    var L = COLORS.length, idx = i % L;
+    if(n > 1 && i === n - 1){
+      var first = 0, prev = (i - 1) % L;
+      while(idx === first || idx === prev) idx = (idx + 1) % L;
+    }
+    return COLORS[idx];
+  }
+
+  // label size: as big as the slot allows (≈72% of the slot width where the digits sit),
+  // capped at 54px for few slots and 40px for many (21 slots → 40px on the 840px canvas ≈ 17px on a 390px phone)
+  function labelSize(n, R){
+    var seg = Math.PI*2/n;
+    var fit = 2*(R - 110)*Math.sin(seg/2)*0.72;
+    return Math.round(Math.max(22, Math.min(n > 12 ? 40 : 54, fit)));
+  }
 
   /* ---------- scoreboard ---------- */
   function saveScores(){ try{ localStorage.setItem(SKEY, JSON.stringify(scores.slice(-200))); }catch(e){} }
@@ -221,21 +240,21 @@
       // segment i is centred at the top (-90deg) when angle = 0 and i = 0
       var a0 = angle - Math.PI/2 - seg/2 + i*seg, a1 = a0 + seg;
       ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,R-6,a0,a1); ctx.closePath();
-      ctx.fillStyle = list.length ? COLORS[i % COLORS.length] : '#333';
+      ctx.fillStyle = list.length ? colorFor(i, n) : '#333';
       ctx.fill();
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(8,8,15,.55)'; ctx.stroke();
       if(!list.length) continue;
       ctx.save();
       ctx.translate(cx,cy); ctx.rotate(a0 + seg/2);
       ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      var fs = Math.max(22, Math.min(54, 300/Math.max(4, n) + 14));
+      var fs = labelSize(n, R);
       ctx.font = '800 ' + fs + 'px Pretendard, system-ui, "Malgun Gothic", sans-serif';
       ctx.fillStyle = '#10101c';
       var label = list[i];
       var maxW = R*0.62;
       while(ctx.measureText(label).width > maxW && label.length > 1) label = label.slice(0,-1);
       if(label !== list[i]) label = label.slice(0,-1) + '…';
-      ctx.fillText(label, R-34, 0);
+      ctx.fillText(label, R-66, 0);          // kept clear of the rim so the top pointer never covers the number
       ctx.restore();
     }
     // rim pegs
@@ -328,7 +347,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='9';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='10';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
