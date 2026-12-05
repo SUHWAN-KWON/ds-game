@@ -37,6 +37,14 @@
   .dots i{width:46px;height:26px;border-radius:8px;display:grid;place-items:center;font:700 11px var(--mono);font-style:normal;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--dim)}
   .dots i.ok{color:#fff;border-color:rgba(93,240,138,.6)}
   .dots i.cur{border-color:var(--neon)}
+  .recent{flex:0 0 auto;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:12px;color:var(--dim)}
+  .recent .hd{display:flex;justify-content:space-between;margin-bottom:6px}
+  .recent .hd b{color:var(--gold);font-family:var(--mono);font-size:13px}
+  .recent .list{display:flex;flex-wrap:wrap;gap:5px}
+  .recent .list i{font-style:normal;font:700 12px var(--mono);padding:3px 7px;border-radius:7px;background:rgba(255,255,255,.06);color:#dcd8ff}
+  .recent .list i.new{border:1px solid var(--neon);color:#fff}
+  .recent .list i.best{background:rgba(255,210,63,.18);color:var(--gold)}
+  .recent .none{font-size:12px}
   .grade{font-size:14px;color:var(--gold);margin-top:8px}
   .btn{height:48px;border-radius:12px;border:none;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer;color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 3px 0 #11806f;padding:0 26px;margin-top:16px}
   .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
@@ -50,11 +58,8 @@
 <script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
 <div id="app">
   <header class="top"><h1>DS 반응속도</h1></header>
-  <div class="stats">
-    <div class="st"><small>이번 기록</small><b id="avgEl">-</b></div>
-    <div class="st"><small>최고 기록</small><b class="gold" id="oneEl">-</b></div>
-  </div>
   <div id="zone" role="button" aria-live="polite"></div>
+  <div class="recent" id="recent"></div>
 </div>
 <script>
 (function(){
@@ -70,7 +75,15 @@
     return ms < 200 ? '번개 같은 반응! ⚡' : ms < 250 ? '아주 빨라요!' : ms < 300 ? '빠른 편이에요' : ms < 380 ? '보통이에요' : '조금 더 집중해 봐요';
   }
   function hud(){
-    var r = rec(); $('avgEl').textContent = fmt(avg()); $('oneEl').textContent = fmt(r.one);
+    var r = rec(), h = r.hist || [], box = $('recent');
+    var html = '<div class="hd"><span>최근 기록 (최근 순)</span><span>최고 <b>' + fmt(r.one) + '</b></span></div>';
+    if(!h.length) html += '<div class="none">아직 기록이 없어요</div>';
+    else {
+      html += '<div class="list">';
+      h.forEach(function(v, i){ html += '<i class="' + (i === 0 && state === 'done' ? 'new ' : '') + (Math.round(v) === Math.round(r.one) ? 'best' : '') + '">' + Math.round(v) + '</i>'; });
+      html += '</div>';
+    }
+    box.innerHTML = html;
   }
   function show(cls, html){ zone.className = cls; zone.innerHTML = html; }
   function idle(){
@@ -92,7 +105,8 @@
   function hit(now){
     var ms = now - t0; times.push(ms);
     var r = rec(), newOne = false;
-    if(!r.one || ms < r.one){ r.one = ms; saveRec(r); newOne = true; }
+    if(!r.one || ms < r.one){ r.one = ms; newOne = true; }
+    r.hist = [ms].concat(r.hist || []).slice(0, 10); saveRec(r);
     if(times.length >= ROUNDS){ finish(newOne); return; }
     state = 'shown';
     show('done', '<div class="ms">' + Math.round(ms) + '<span style="font-size:26px">ms</span></div><div class="sub">' + (newOne ? '한 번 최고 기록! · ' : '') + '눌러서 다음(' + (times.length + 1) + '/' + ROUNDS + ')</div>');
@@ -127,7 +141,7 @@
 })();
 </script>
 <script>
-(function(){var B='31';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='32';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
