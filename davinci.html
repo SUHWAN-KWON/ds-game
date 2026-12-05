@@ -53,12 +53,9 @@
   .tile.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .tile.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
   /* hidden opponent tiles: the colour shows, the number stays hidden */
-  .tile.back{font-size:20px;padding-top:14px}
+  .tile.back{font-size:22px}
   .tile.back.b{background:repeating-linear-gradient(45deg,#2a2a34 0 6px,#1d1d25 6px 12px);border:2px solid #8a8aa0;color:rgba(255,255,255,.6)}
   .tile.back.w{background:repeating-linear-gradient(45deg,#f6f6fb 0 6px,#e3e3ee 6px 12px);border:2px solid #8f8fa6;color:rgba(20,20,28,.5)}
-  .tile .bd{position:absolute;top:4px;left:50%;transform:translateX(-50%);font:800 13px/1 var(--kor);padding:2px 4px 3px;border-radius:5px;letter-spacing:0;white-space:nowrap}
-  .tile.back.b .bd{background:#000;color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.55)}
-  .tile.back.w .bd{background:#fff;color:#000;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
   .seatHead .comp{font-size:12px;color:#cfcdf0;white-space:nowrap}
   .seatHead .comp i{display:inline-block;width:11px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;box-sizing:border-box}
   .seatHead .comp i.b{background:linear-gradient(180deg,#34343f,#1d1d25);border:1px solid rgba(190,190,210,.45)}
@@ -222,7 +219,7 @@
         <li>검정 0~11, 흰색 0~11 — 모두 24개 (조커 없음)</li>
         <li>내 타일은 왼쪽→오른쪽 <b>작은 수부터</b>. 같은 숫자면 <b>검정이 왼쪽</b>.</li>
         <li>처음에 각자 4개씩(4인이면 3개씩) 받아요. 남은 타일은 가운데 더미.</li>
-        <li>내 타일은 나만 보여요. 상대 타일은 <b>색만 보이고 숫자는 가려져요</b>(모서리에 「검」/「흰」 표시). <b>자리 순서</b>도 보이니 힌트가 돼요.</li>
+        <li>내 타일은 나만 보여요. 상대 타일은 <b>색만 보이고 숫자는 가려져요</b>. <b>자리 순서</b>도 보이니 힌트가 돼요.</li>
       </ul>
       <h4>내 차례</h4>
       <ol>
@@ -240,7 +237,7 @@
       <h4>표시</h4>
       <ul>
         <li>금색 밑줄 = 공개된 타일 · 보라 점선 = 아직 숨겨진 내 타일</li>
-        <li>「검」 검정 뒷면 / 「흰」 흰색 뒷면 = 숫자가 가려진 상대 타일</li>
+        <li>검정·흰색 줄무늬 뒷면 = 숫자가 가려진 상대 타일</li>
       </ul>
     </div>
     <div class="rulesFoot"><button class="btn go" id="rulesClose" type="button">닫기</button></div>
@@ -521,7 +518,6 @@
     var d = document.createElement('div');
     d.className = 'tile ' + (faceUp ? t.c : 'back ' + t.c) + (cls ? ' ' + cls : '');
     d.textContent = faceUp ? t.n : '?';
-    if(!faceUp){ var bd = document.createElement('span'); bd.className = 'bd'; bd.textContent = t.c === 'b' ? '검' : '흰'; d.appendChild(bd); }
     d.setAttribute('aria-label', faceUp ? cName(t.c) + ' ' + t.n : cName(t.c) + ' 숨긴 타일');
     d.dataset.id = t.id;
     return d;
@@ -685,7 +681,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='16';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='17';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
