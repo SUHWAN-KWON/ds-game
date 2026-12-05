@@ -102,14 +102,28 @@
   <footer id="ver">DS GAMES</footer>
 </main>
 <script>
-  // pass the cache-busting ?v= on to every game so a new link always loads new files
+  // The shared link stays fixed (…/ds-game/). This page asks version.json (never cached) for the
+  // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
+  // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var q = location.search || '';
-    Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
-      a.href = a.getAttribute('data-href') + q;
-    });
-    var m = /[?&]v=([^&]+)/.exec(q);
-    if(m) document.getElementById('ver').textContent = 'DS GAMES · v' + decodeURIComponent(m[1]);
+    var B = '8';
+    function setLinks(v){
+      Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
+        a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
+      });
+      document.getElementById('ver').textContent = 'DS GAMES · v' + v;
+    }
+    setLinks(B);
+    try{
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function(r){ return r.json(); })
+        .then(function(j){
+          var v = String(j.v), m = /[?&]v=([^&]+)/.exec(location.search);
+          if(v !== B && (!m || m[1] !== v)){ location.replace(location.pathname + '?v=' + encodeURIComponent(v)); return; }
+          setLinks(v);
+        })
+        .catch(function(){});
+    }catch(e){}
   })();
 </script>
 </body>
