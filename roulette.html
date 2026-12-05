@@ -106,12 +106,24 @@
   .hist i.zero{border-color:rgba(255,93,115,.5);color:#ff8b9b}
   .mute{margin-left:auto;width:40px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
         color:#dcd8ff;font-size:16px;cursor:pointer}
+  /* ===== shared DS GAMES back button: same spot & look in every game ===== */
+  .dsBack{
+    position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));
+    width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;
+    color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c;
+  }
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+  .top{padding-left:98px}
+  @media (max-width:420px){ .top .logo{display:none} }
 </style>
 </head>
 <body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
 <div id="app">
   <header class="top">
-    <a class="back" id="backLink" href="index.html" aria-label="게임 목록">←</a>
     <h1>DS 회전판</h1>
     <button class="mute" id="muteBtn" type="button" aria-label="소리 켜기/끄기">🔈</button>
   </header>
@@ -313,6 +325,10 @@
   draw();
   window.__roulette = { spin: spin, get spinning(){ return spinning; } };
 })();
+</script>
+<script>
+/* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
+(function(){var B='8';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
