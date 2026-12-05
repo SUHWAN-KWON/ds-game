@@ -146,6 +146,11 @@
   // fixed score wheel: 0, 10, 20 … 100 points
   var items = [];
   for(var sc = 0; sc <= 100; sc += 10) items.push(String(sc));
+  // scatter the scores around the wheel in a new random order every time the page opens
+  for(var si = items.length - 1; si > 0; si--){
+    var sj = Math.floor(Math.random() * (si + 1));
+    var st = items[si]; items[si] = items[sj]; items[sj] = st;
+  }
   var SKEY = 'dsRoulette.scores', MKEY = 'dsRoulette.muted';
   var scores = [];
   try{ var ss = JSON.parse(localStorage.getItem(SKEY)); if(Array.isArray(ss)) scores = ss.filter(function(x){ return typeof x === 'number'; }); }catch(e){}
