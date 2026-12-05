@@ -128,6 +128,12 @@
   .tile.known .ck{position:absolute;top:2px;right:3px;font-size:10px;line-height:1;font-family:var(--kor);font-weight:800;
     padding:1px 3px;border-radius:4px;background:var(--gold);color:#1a1200;text-shadow:none}
   .tile.known.maybe .ck{background:rgba(255,210,63,.45)}
+  /* possible numbers for a hidden opponent tile, written small under the ? */
+  .tile .hint{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-family:var(--kor);font-size:10px;font-weight:800;
+    line-height:1.1;letter-spacing:-.02em;white-space:nowrap;pointer-events:none}
+  .tile.b .hint{color:#ffd23f}
+  .tile.w .hint{color:#b35f00}
+  .tile.hasHint{padding-bottom:10px;box-sizing:border-box}
 
   /* centre */
   .mid{display:flex;align-items:center;gap:10px;background:rgba(10,10,24,.55);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
@@ -293,6 +299,7 @@
       <ul>
         <li><b>눕힌 타일</b>(테이블에 쓰러진 모양) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일</li>
         <li>단서만으로 숫자가 하나로 좁혀진 상대 타일에는 그 숫자가 <b>금색</b>으로 적혀요(✓ = 확정, ? = 조커일 수도 있음)</li>
+        <li>상대의 숨긴 타일 아래에는 지금 단서로 <b>가능한 숫자</b>가 작게 적혀요(3~7 = 3부터 7까지 모두, 2…9 = 그 사이 일부, 조커 가능성은 빼고 표시)</li>
         <li>검정 「?」 / 흰색 「?」 = 숫자가 가려진 상대 타일(색은 처음부터 보여요)</li>
       </ul>
     </div>
@@ -682,6 +689,16 @@
     return null;
   }
 
+  // short text of the numbers a hidden opponent tile can still be (its own colour, jokers left out)
+  function possibleNums(viewer, owner, idx, c){
+    var ns = candidates(viewer, owner, idx).filter(function(k){ return k < 24 && ((k & 1) ? 'w' : 'b') === c; })
+      .map(function(k){ return k >> 1; });
+    if(!ns.length) return '';
+    if(ns.length <= 3) return ns.join(' ');
+    var contiguous = ns[ns.length - 1] - ns[0] === ns.length - 1;
+    return ns[0] + (contiguous ? '~' : '…') + ns[ns.length - 1];
+  }
+
   function render(){
     var opps = document.getElementById('opps'); opps.innerHTML = '';
     var me0 = human();
@@ -704,6 +721,14 @@
           el.textContent = face(ded.n);
           var ck = document.createElement('span'); ck.className = 'ck'; ck.textContent = ded.sure ? '✓' : '?'; el.appendChild(ck);
           el.setAttribute('aria-label', cName(t.c) + ' 숨긴 타일, ' + (ded.sure ? '확정 ' : '조커가 아니면 ') + face(ded.n));
+        }
+        else if(!faceUp && me0 && !me0.out){
+          var hs = possibleNums(me0, p, ti, t.c);
+          if(hs){
+            var hn = document.createElement('span'); hn.className = 'hint'; hn.textContent = hs; el.appendChild(hn);
+            el.classList.add('hasHint');
+            el.setAttribute('aria-label', cName(t.c) + ' 숨긴 타일, 가능한 숫자 ' + hs);
+          }
         }
         if(canPick) el.addEventListener('click', function(){ onOppTile(p, t); });
         row.appendChild(el);
@@ -856,7 +881,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='26';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='27';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
