@@ -90,6 +90,13 @@
   .sdk i{display:grid;place-items:center;font:700 10px ui-monospace,Consolas,monospace;font-style:normal;color:#7fe9ff;background:rgba(120,110,255,.12)}
   .sdk i.g{color:#fff}
   .rt{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7dff9e,#14a84c);box-shadow:0 0 14px rgba(93,240,138,.6);display:grid;place-items:center;font:800 11px ui-monospace,Consolas,monospace;color:#04220f}
+  .bgo{display:grid;grid-template-columns:repeat(3,15px);gap:2px}
+  .bgo i{height:15px;border-radius:3px;display:grid;place-items:center;font:800 9px ui-monospace,Consolas,monospace;font-style:normal;background:rgba(255,255,255,.1);color:#cfcdf0}
+  .bgo i.h{background:#3ef0dd;color:#04120f;box-shadow:0 0 5px rgba(62,240,221,.7)}
+  .mn{display:grid;grid-template-columns:repeat(3,16px);gap:2px}
+  .mn i{height:16px;border-radius:3px;display:grid;place-items:center;font:800 10px ui-monospace,Consolas,monospace;font-style:normal;background:linear-gradient(180deg,#3c3880,#2a2760)}
+  .mn i.o{background:rgba(255,255,255,.06);color:#5ab0ff}
+  .mn i.t{background:rgba(255,255,255,.06);color:#5df08a}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -140,6 +147,16 @@
       <div class="txt"><b>DS 반응속도</b><span>초록색으로 바뀌는 순간 톡!<br>내 반응 시간을 재요</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="bingo.html" href="bingo.html">
+      <div class="icon"><div class="bgo"><i class="h">7</i><i>2</i><i>9</i><i>4</i><i class="h">1</i><i>8</i><i>5</i><i>6</i><i class="h">3</i></div></div>
+      <div class="txt"><b>DS 빙고</b><span>AI와 번갈아 숫자를 불러<br>먼저 줄을 완성하면 승리 (1·3·5줄)</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="mines.html" href="mines.html">
+      <div class="icon"><div class="mn"><i class="o">1</i><i class="t">2</i><i></i><i class="o"></i><i class="o">1</i><i>🚩</i><i class="o"></i><i class="o">1</i><i></i></div></div>
+      <div class="txt"><b>DS 폭탄 찾기</b><span>숫자 힌트로 폭탄을 피해<br>칸을 모두 열어요 (3가지 크기)</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -149,7 +166,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '32';
+    var B = '33';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);

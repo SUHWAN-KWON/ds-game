@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 폭탄 찾기</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--violet:#b06bff;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg)}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    background:radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),radial-gradient(90% 60% at 105% 108%, #2a1040 0%, rgba(8,8,15,0) 60%),#08080f;background-attachment:fixed}
+  #app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  .top{display:flex;align-items:center;gap:10px;height:40px;padding-left:98px}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .topBtn{margin-left:auto;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#dcd8ff;font-family:var(--kor);font-size:13px;cursor:pointer;white-space:nowrap}
+  .info{display:flex;align-items:center;gap:8px}
+  .chip{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px;color:var(--dim)}
+  .chip b{font:800 18px var(--mono);color:#fff}
+  .face{flex:0 0 auto;width:48px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:22px;cursor:pointer}
+
+  .wrap{align-self:center;padding:6px;border-radius:14px;background:#141228;border:1px solid rgba(150,150,230,.3);touch-action:manipulation}
+  .grid{display:grid;gap:2px}
+  .c{display:grid;place-items:center;border-radius:5px;font:800 var(--fs,17px) var(--mono);cursor:pointer;
+    background:linear-gradient(180deg,#3c3880,#2a2760);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -2px 0 rgba(0,0,0,.35);color:#fff}
+  .c.open{background:rgba(255,255,255,.05);box-shadow:none}
+  .c.flag::after{content:"🚩";font-size:calc(var(--fs,17px) * .95)}
+  .c.boom{background:var(--red)}
+  .c.mine::after{content:"💣";font-size:calc(var(--fs,17px) * .95)}
+  .c.wrongflag::after{content:"❌";font-size:calc(var(--fs,17px) * .8)}
+  .c.n1{color:#5ab0ff}.c.n2{color:#5df08a}.c.n3{color:#ff6b7d}.c.n4{color:#c39bff}.c.n5{color:#ffb347}.c.n6{color:#3ef0dd}.c.n7{color:#fff}.c.n8{color:#aaa}
+  .c.press{filter:brightness(1.4)}
+
+  .acts{display:flex;gap:8px}
+  .btn{flex:1;height:50px;border-radius:12px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.06);color:#e8e6ff;font-family:var(--kor);font-size:15px;font-weight:700;cursor:pointer}
+  .btn.go{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 3px 0 #11806f}
+  .btn.mode.on{color:#1a1200;background:linear-gradient(180deg,#ffe27a,#ffd23f);border-color:transparent;box-shadow:0 3px 0 #a87a0c}
+  .btn:active{transform:translateY(2px)}
+  .msg{min-height:20px;text-align:center;font-size:13px;color:#bdbbdf}
+
+  .ov{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:16px;background:rgba(4,4,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .ov.show{display:grid}
+  .card{width:min(380px,100%);max-height:88vh;overflow:auto;text-align:center;padding:22px 18px 18px;border-radius:18px;border:1px solid rgba(150,160,255,.28);
+    background:linear-gradient(180deg,rgba(32,30,64,.95),rgba(12,11,26,.97));box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 40px rgba(62,240,221,.1)}
+  .card h2{margin:6px 0 4px;font-size:28px;letter-spacing:.04em;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .card .kick{font-size:11px;letter-spacing:.2em;color:var(--neon)}
+  .card p{font-size:13px;color:#bdbbdf;line-height:1.55;margin:8px 0 0}
+  .card .btn{width:100%;margin-top:12px;flex:none}
+  .sizes{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .sizes button{display:flex;align-items:center;gap:12px;height:56px;padding:0 14px;border-radius:12px;cursor:pointer;font-family:var(--kor);text-align:left;
+    color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
+  .sizes button b{font-size:16px;width:46px}
+  .sizes button span{font-size:12px;opacity:.85;flex:1}
+  .sizes button em{font:700 12px var(--mono);font-style:normal;opacity:.8}
+  .sizes button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .rules{text-align:left;font-size:13px;line-height:1.6;color:#d6d4f2}
+  .rules ul{margin:6px 0 0;padding-left:18px}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 폭탄 찾기</h1><button class="topBtn" id="rulesBtn" type="button" aria-label="규칙 보기">규칙</button></header>
+  <div class="info">
+    <div class="chip">💣 남은 폭탄 <b id="leftEl">0</b></div>
+    <button class="face" id="faceBtn" type="button" aria-label="다시 시작">🙂</button>
+    <div class="chip">⏱ <b id="timeEl">0</b></div>
+  </div>
+  <div class="wrap" id="wrap"><div class="grid" id="grid"></div></div>
+  <div class="msg" id="msg">칸을 눌러 열어요. 길게 누르거나 깃발 모드로 깃발을 꽂아요.</div>
+  <div class="acts">
+    <button class="btn mode" id="modeBtn" type="button">🚩 깃발 모드</button>
+    <button class="btn go" id="newBtn" type="button">크기 · 새 게임</button>
+  </div>
+</div>
+
+<div class="ov show" id="startOv">
+  <div class="card">
+    <div class="kick">DS GAMES · 숫자 퍼즐</div>
+    <h2>DS 폭탄 찾기</h2>
+    <p>숫자는 주변 8칸에 숨은 폭탄 수예요. 폭탄을 피해 나머지 칸을 모두 열면 이겨요.</p>
+    <div class="sizes" id="sizes"></div>
+    <button class="btn go" id="startBtn" type="button">시작하기</button>
+    <button class="btn" id="startRules" type="button">규칙 보기</button>
+  </div>
+</div>
+
+<div class="ov" id="resultOv">
+  <div class="card">
+    <div class="kick" id="resKick"></div>
+    <h2 id="resTitle"></h2>
+    <p id="resMsg"></p>
+    <button class="btn go" id="againBtn" type="button">같은 크기로 다시</button>
+    <button class="btn" id="viewBtn" type="button">판 보기</button>
+    <button class="btn" id="setBtn" type="button">크기 바꾸기</button>
+  </div>
+</div>
+
+<div class="ov" id="rulesOv">
+  <div class="card">
+    <h2>폭탄 찾기 규칙</h2>
+    <div class="rules"><ul>
+      <li>칸을 누르면 열려요. 열린 칸의 숫자는 <b>둘레 8칸에 있는 폭탄 수</b>예요.</li>
+      <li>숫자가 없는(0) 칸을 열면 주변이 한꺼번에 열려요.</li>
+      <li>폭탄이라고 생각되는 칸은 <b>길게 누르거나</b>, <b>깃발 모드</b>를 켜고 눌러서 🚩를 꽂아요. 컴퓨터에서는 <b>마우스 오른쪽 버튼</b>으로 꽂고 빼요. 깃발 칸은 실수로 열리지 않아요.</li>
+      <li>숫자 칸 둘레에 깃발이 그 숫자만큼 꽂혀 있으면, 그 숫자를 누를 때 나머지 둘레 칸이 한 번에 열려요.</li>
+      <li>첫 번째로 누르는 칸과 그 둘레에는 폭탄이 없어요.</li>
+      <li>폭탄을 열면 지고, 폭탄이 아닌 칸을 모두 열면 이겨요. 크기마다 최고 기록이 저장돼요.</li>
+    </ul></div>
+    <button class="btn go" id="rulesClose" type="button">닫기</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var SIZES = [
+    { name: '작게', w: 8, h: 8, m: 10, desc: '처음 해 보기 좋아요' },
+    { name: '중간', w: 10, h: 12, m: 20, desc: '조금 더 생각해야 해요' },
+    { name: '크게', w: 12, h: 16, m: 40, desc: '폭탄이 빽빽해요' }
+  ];
+  var size = 0, W, H, M, mines, open, flag, cnt, first, over, won, t0, timer, flagMode = false, openCount = 0;
+  function $(id){ return document.getElementById(id); }
+  try { size = Math.min(2, Math.max(0, +(localStorage.getItem('dsMinesSize') || 0))); } catch(e){}
+  function best(){ try { return JSON.parse(localStorage.getItem('dsMinesBest') || '{}'); } catch(e){ return {}; } }
+
+  function nb(i){ var x = i % W, y = (i / W) | 0, out = [];
+    for(var dy = -1; dy <= 1; dy++) for(var dx = -1; dx <= 1; dx++){ if(!dx && !dy) continue; var xx = x + dx, yy = y + dy; if(xx >= 0 && yy >= 0 && xx < W && yy < H) out.push(yy * W + xx); }
+    return out; }
+  function newGame(){
+    var s = SIZES[size]; W = s.w; H = s.h; M = s.m;
+    mines = new Array(W * H).fill(false); open = new Array(W * H).fill(false); flag = new Array(W * H).fill(false); cnt = new Array(W * H).fill(0);
+    first = true; over = false; won = false; openCount = 0; clearInterval(timer); t0 = 0;
+    ['startOv', 'resultOv', 'rulesOv'].forEach(function(id){ $(id).classList.remove('show'); });
+    $('timeEl').textContent = '0'; $('faceBtn').textContent = '🙂';
+    build(); render(); say('아무 칸이나 눌러 시작하세요. 첫 칸은 안전해요.');
+  }
+  function plant(safe){
+    var ban = {}; ban[safe] = 1; nb(safe).forEach(function(i){ ban[i] = 1; });
+    var spots = []; for(var i = 0; i < W * H; i++) if(!ban[i]) spots.push(i);
+    for(var k = 0; k < M; k++){ var j = k + Math.floor(Math.random() * (spots.length - k)), t = spots[k]; spots[k] = spots[j]; spots[j] = t; mines[spots[k]] = true; }
+    for(i = 0; i < W * H; i++) cnt[i] = nb(i).filter(function(q){ return mines[q]; }).length;
+    t0 = Date.now(); timer = setInterval(function(){ if(!over) $('timeEl').textContent = Math.floor((Date.now() - t0) / 1000); }, 250);
+  }
+  function reveal(i){
+    if(open[i] || flag[i]) return;
+    var stack = [i];
+    while(stack.length){
+      var p = stack.pop(); if(open[p] || flag[p]) continue;
+      open[p] = true; openCount++;
+      if(cnt[p] === 0 && !mines[p]) nb(p).forEach(function(q){ if(!open[q]) stack.push(q); });
+    }
+  }
+  function act(i, asFlag){
+    if(over) return;
+    if(asFlag){
+      if(open[i]) return;
+      flag[i] = !flag[i]; vibrate(15); render(); return;
+    }
+    if(flag[i]) { say('깃발 칸이에요. 깃발을 빼려면 길게 누르거나 깃발 모드로 누르세요.'); return; }
+    if(first){ first = false; plant(i); say('숫자를 보고 폭탄을 피해 열어 가세요. 길게 누르면 🚩'); }
+    var toOpen = [];
+    if(open[i]){
+      // chord: number with matching flags around opens the rest
+      if(!cnt[i]) return;
+      var around = nb(i), f = around.filter(function(q){ return flag[q]; }).length;
+      if(f !== cnt[i]) { say('둘레 깃발이 ' + cnt[i] + '개일 때 숫자를 누르면 나머지가 열려요.'); return; }
+      toOpen = around.filter(function(q){ return !open[q] && !flag[q]; });
+    } else toOpen = [i];
+    var hit = -1;
+    toOpen.forEach(function(q){ if(mines[q]) { if(hit < 0) hit = q; } else reveal(q); });
+    if(hit >= 0){ lose(hit); return; }
+    if(openCount === W * H - M) win();
+    render();
+  }
+  function lose(i){
+    over = true; clearInterval(timer); $('faceBtn').textContent = '😵'; vibrate(200);
+    render(i);
+    $('resKick').textContent = SIZES[size].name + ' ' + W + '×' + H;
+    $('resTitle').textContent = '펑! 폭탄이에요';
+    var safeLeft = W * H - M - openCount;
+    $('resMsg').innerHTML = '안전한 칸 ' + safeLeft + '개가 남았었어요.<br>빨간 칸이 터진 폭탄, ❌는 잘못 꽂은 깃발이에요.';
+    say('폭탄을 열었어요. 다시 도전해 보세요!');
+    setTimeout(function(){ $('resultOv').classList.add('show'); }, 1100);
+  }
+  function win(){
+    over = true; won = true; clearInterval(timer); $('faceBtn').textContent = '😎';
+    var t = Math.max(1, Math.round((Date.now() - t0) / 1000)), b = best(), k = 's' + size, nbst = !b[k] || t < b[k];
+    if(nbst){ b[k] = t; try { localStorage.setItem('dsMinesBest', JSON.stringify(b)); } catch(e){} }
+    for(var i = 0; i < W * H; i++) if(mines[i]) flag[i] = true;
+    $('timeEl').textContent = t;
+    $('resKick').textContent = SIZES[size].name + ' ' + W + '×' + H;
+    $('resTitle').textContent = '성공! 다 찾았어요';
+    $('resMsg').innerHTML = '걸린 시간 <b>' + t + '초</b>' + (nbst ? '<br><b style="color:#ffd23f">' + SIZES[size].name + ' 최고 기록!</b>' : '<br>' + SIZES[size].name + ' 최고 기록 ' + b[k] + '초');
+    say('모든 안전한 칸을 열었어요!');
+    setTimeout(function(){ $('resultOv').classList.add('show'); }, 700);
+  }
+  function vibrate(ms){ try { if(navigator.vibrate) navigator.vibrate(ms); } catch(e){} }
+  function say(t){ $('msg').textContent = t; }
+
+  /* ---------- board ---------- */
+  var cells = [];
+  function build(){
+    var g = $('grid'), avail = Math.min(document.getElementById('app').clientWidth - 24, 496) - 12;
+    var byW = Math.floor((avail - (W - 1) * 2) / W), byH = Math.floor((window.innerHeight - 290 - (H - 1) * 2) / H);
+    var cs = Math.max(24, Math.min(46, byW, byH > 24 ? byH : byW));
+    g.style.gridTemplateColumns = 'repeat(' + W + ',' + cs + 'px)'; g.style.gridAutoRows = cs + 'px';
+    g.style.setProperty('--fs', Math.round(cs * .56) + 'px');
+    g.innerHTML = ''; cells = [];
+    for(var i = 0; i < W * H; i++){
+      var c = document.createElement('div'); c.className = 'c'; c.dataset.i = i; g.appendChild(c); cells.push(c);
+    }
+  }
+  function render(boom){
+    var fl = 0;
+    for(var i = 0; i < W * H; i++){
+      var c = cells[i], cls = 'c', txt = '';
+      if(flag[i]) fl++;
+      if(open[i]){ cls += ' open'; if(mines[i]) cls += ' mine'; else if(cnt[i]){ txt = cnt[i]; cls += ' n' + cnt[i]; } }
+      else if(over && !won && mines[i] && !flag[i]) cls += ' open mine';
+      else if(over && !won && flag[i] && !mines[i]) cls += ' open wrongflag';
+      else if(flag[i]) cls += ' flag';
+      if(i === boom) cls += ' boom';
+      c.className = cls; c.textContent = txt;
+    }
+    $('leftEl').textContent = M - fl;
+    $('modeBtn').classList.toggle('on', flagMode);
+  }
+  // touch: tap = open (or flag in flag mode), long press = flag
+  var pressT = null, pressI = -1, longDone = false;
+  var grid = $('grid');
+  var rightDown = false;
+  grid.addEventListener('pointerdown', function(e){
+    var c = e.target.closest('.c'); if(!c) return;
+    // mouse right button: put / take a flag straight away
+    if(e.pointerType === 'mouse' && e.button === 2){ rightDown = true; e.preventDefault(); act(+c.dataset.i, true); return; }
+    rightDown = false;
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    pressI = +c.dataset.i; longDone = false; c.classList.add('press');
+    clearTimeout(pressT);
+    pressT = setTimeout(function(){ longDone = true; c.classList.remove('press'); act(pressI, !flagMode); }, 420);
+  });
+  function cancelPress(){ clearTimeout(pressT); Array.prototype.forEach.call(grid.querySelectorAll('.press'), function(x){ x.classList.remove('press'); }); }
+  grid.addEventListener('pointerup', function(e){
+    cancelPress();
+    if(rightDown || (e.pointerType === 'mouse' && e.button !== 0)){ rightDown = false; return; }
+    var c = e.target.closest('.c'); if(!c || longDone) return;
+    var i = +c.dataset.i; if(i !== pressI) return;
+    act(i, flagMode && !open[i]);
+  });
+  grid.addEventListener('pointercancel', cancelPress);
+  grid.addEventListener('pointerleave', cancelPress);
+  grid.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  /* ---------- menus ---------- */
+  function syncStart(){
+    var b = best(), box = $('sizes'); box.innerHTML = '';
+    SIZES.forEach(function(s, i){
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = i === size ? 'on' : '';
+      btn.innerHTML = '<b>' + s.name + '</b><span>' + s.w + '×' + s.h + ' · 폭탄 ' + s.m + '개<br>' + s.desc + '</span><em>' + (b['s' + i] ? '최고 ' + b['s' + i] + '초' : '기록 없음') + '</em>';
+      btn.addEventListener('click', function(){ size = i; try { localStorage.setItem('dsMinesSize', size); } catch(e){} syncStart(); });
+      box.appendChild(btn);
+    });
+  }
+  $('modeBtn').addEventListener('click', function(){ flagMode = !flagMode; render(); say(flagMode ? '깃발 모드: 누르면 🚩를 꽂거나 빼요.' : '열기 모드: 누르면 칸이 열려요.'); });
+  $('startBtn').addEventListener('click', newGame);
+  $('againBtn').addEventListener('click', newGame);
+  $('faceBtn').addEventListener('click', newGame);
+  $('viewBtn').addEventListener('click', function(){ $('resultOv').classList.remove('show'); });
+  $('setBtn').addEventListener('click', function(){ $('resultOv').classList.remove('show'); syncStart(); $('startOv').classList.add('show'); });
+  $('newBtn').addEventListener('click', function(){ syncStart(); $('startOv').classList.add('show'); });
+  $('rulesBtn').addEventListener('click', function(){ $('rulesOv').classList.add('show'); });
+  $('startRules').addEventListener('click', function(){ $('rulesOv').classList.add('show'); });
+  $('rulesClose').addEventListener('click', function(){ $('rulesOv').classList.remove('show'); });
+  syncStart();
+  (function(){ var s = SIZES[size]; W = s.w; H = s.h; M = s.m; mines = []; open = []; flag = []; cnt = []; over = true; build(); for(var i = 0; i < W * H; i++){ open[i] = false; flag[i] = false; } render(); })();
+
+  window.__mn = {
+    state: function(){ return { over: over, won: won, first: first, open: openCount, W: W, H: H, M: M, flags: flag.filter(Boolean).length }; },
+    isMine: function(i){ return mines[i]; }, isOpen: function(i){ return open[i]; }, count: function(i){ return cnt[i]; },
+    cellXY: function(i){ var r = cells[i].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }
+  };
+})();
+</script>
+<script>
+(function(){var B='33';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>
