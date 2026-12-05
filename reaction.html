@@ -51,17 +51,15 @@
 <div id="app">
   <header class="top"><h1>DS 반응속도</h1></header>
   <div class="stats">
-    <div class="st"><small>이번 평균</small><b id="avgEl">-</b></div>
-    <div class="st"><small>최고 평균</small><b class="gold" id="bestEl">-</b></div>
-    <div class="st"><small>한 번 최고</small><b class="gold" id="oneEl">-</b></div>
+    <div class="st"><small>이번 기록</small><b id="avgEl">-</b></div>
+    <div class="st"><small>최고 기록</small><b class="gold" id="oneEl">-</b></div>
   </div>
   <div id="zone" role="button" aria-live="polite"></div>
-  <div class="dots" id="dots"></div>
 </div>
 <script>
 (function(){
   'use strict';
-  var ROUNDS = 5, state = 'idle', times = [], t0 = 0, timer = null, fouls = 0;
+  var ROUNDS = 1, state = 'idle', times = [], t0 = 0, timer = null, fouls = 0;
   var zone = document.getElementById('zone');
   function $(id){ return document.getElementById(id); }
   function rec(){ try { return JSON.parse(localStorage.getItem('dsReact') || '{}'); } catch(e){ return {}; } }
@@ -72,23 +70,17 @@
     return ms < 200 ? '번개 같은 반응! ⚡' : ms < 250 ? '아주 빨라요!' : ms < 300 ? '빠른 편이에요' : ms < 380 ? '보통이에요' : '조금 더 집중해 봐요';
   }
   function hud(){
-    var r = rec(); $('avgEl').textContent = fmt(avg()); $('bestEl').textContent = fmt(r.avg); $('oneEl').textContent = fmt(r.one);
-    var d = $('dots'); d.innerHTML = '';
-    for(var i = 0; i < ROUNDS; i++){
-      var e = document.createElement('i'); e.textContent = times[i] != null ? Math.round(times[i]) : (i + 1);
-      if(times[i] != null) e.className = 'ok'; else if(i === times.length && state !== 'idle' && state !== 'done') e.className = 'cur';
-      d.appendChild(e);
-    }
+    var r = rec(); $('avgEl').textContent = fmt(avg()); $('oneEl').textContent = fmt(r.one);
   }
   function show(cls, html){ zone.className = cls; zone.innerHTML = html; }
   function idle(){
     state = 'idle'; times = []; fouls = 0;
-    show('', '<div class="big">준비됐나요?</div><div class="sub">화면이 <b style="color:#ff5d73">빨간색</b>일 때 기다렸다가<br><b style="color:#5df08a">초록색</b>으로 바뀌는 순간 누르세요.<br>5번 재서 평균을 내요.</div><div class="sub" style="margin-top:18px"><b>화면을 눌러 시작</b></div>');
+    show('', '<div class="big">준비됐나요?</div><div class="sub">화면이 <b style="color:#ff5d73">빨간색</b>일 때 기다렸다가<br><b style="color:#5df08a">초록색</b>으로 바뀌는 순간 누르세요.</div><div class="sub" style="margin-top:18px"><b>화면을 눌러 시작</b></div>');
     hud();
   }
   function wait(){
     state = 'wait';
-    show('wait', '<div class="big">기다리세요…</div><div class="sub">' + (times.length + 1) + ' / ' + ROUNDS + '번째</div>');
+    show('wait', '<div class="big">기다리세요…</div><div class="sub">초록색이 되면 바로 누르세요</div>');
     hud();
     clearTimeout(timer);
     timer = setTimeout(go, 1200 + Math.random() * 2800);
@@ -99,25 +91,24 @@
   }
   function hit(now){
     var ms = now - t0; times.push(ms);
-    var r = rec(); var newOne = false;
+    var r = rec(), newOne = false;
     if(!r.one || ms < r.one){ r.one = ms; saveRec(r); newOne = true; }
-    if(times.length >= ROUNDS){ finish(); return; }
+    if(times.length >= ROUNDS){ finish(newOne); return; }
     state = 'shown';
     show('done', '<div class="ms">' + Math.round(ms) + '<span style="font-size:26px">ms</span></div><div class="sub">' + (newOne ? '한 번 최고 기록! · ' : '') + '눌러서 다음(' + (times.length + 1) + '/' + ROUNDS + ')</div>');
     hud();
   }
   function early(){
     clearTimeout(timer); fouls++; state = 'shown';
-    show('early', '<div class="big">너무 빨라요!</div><div class="sub">초록색이 되면 누르세요.<br>이번 번호는 다시 해요. 눌러서 계속</div>');
+    show('early', '<div class="big">너무 빨라요!</div><div class="sub">초록색이 되면 누르세요.<br>눌러서 다시 해요</div>');
     hud();
   }
-  function finish(){
+  function finish(nb){
     state = 'done';
-    var a = avg(), r = rec(), nb = false;
-    if(!r.avg || a < r.avg){ r.avg = a; saveRec(r); nb = true; }
-    show('done', '<div class="sub" style="margin:0">평균 반응 시간</div><div class="ms">' + Math.round(a) + '<span style="font-size:26px">ms</span></div>' +
-      '<div class="grade">' + grade(a) + (nb ? ' · 최고 평균 기록!' : '') + '</div>' +
-      '<div class="sub">가장 빠름 ' + Math.round(Math.min.apply(null, times)) + 'ms · 가장 느림 ' + Math.round(Math.max.apply(null, times)) + 'ms' + (fouls ? ' · 성급 ' + fouls + '번' : '') + '</div>' +
+    var a = times[0], r = rec();
+    show('done', '<div class="sub" style="margin:0">내 반응 시간</div><div class="ms">' + Math.round(a) + '<span style="font-size:26px">ms</span></div>' +
+      '<div class="grade">' + grade(a) + (nb ? ' · 최고 기록!' : '') + '</div>' +
+      '<div class="sub">최고 기록 ' + Math.round(r.one) + 'ms' + (fouls ? ' · 성급하게 누른 횟수 ' + fouls + '번' : '') + '</div>' +
       '<button class="btn" id="againBtn" type="button">다시 하기</button>');
     hud();
     $('againBtn').addEventListener('pointerdown', function(e){ e.stopPropagation(); });
@@ -136,7 +127,7 @@
 })();
 </script>
 <script>
-(function(){var B='30';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='31';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>

@@ -137,7 +137,7 @@
     </a>
     <a class="card" data-href="reaction.html" href="reaction.html">
       <div class="icon"><div class="rt">ms</div></div>
-      <div class="txt"><b>DS 반응속도</b><span>초록색으로 바뀌는 순간 톡!<br>5번 평균으로 기록을 재요</span></div>
+      <div class="txt"><b>DS 반응속도</b><span>초록색으로 바뀌는 순간 톡!<br>내 반응 시간을 재요</span></div>
       <div class="go">›</div>
     </a>
   </nav>
@@ -149,7 +149,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '30';
+    var B = '31';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
