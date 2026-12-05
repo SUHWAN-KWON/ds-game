@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>DS 테트리스</title>
 <style>
   :root{
@@ -970,7 +973,7 @@
   function showStart(){
     var msg = high > 0 ? '지금까지 최고점수 <b>' + fmt(high) + '</b>점' : '첫 게임이에요. 천천히 해봐요!';
     showOverlay({
-      kicker: 'PLAYER 1',
+      kicker: 'PLAYER 1 · v3',
       title: 'DS 테트리스',
       msg: msg,
       btn: '시작하기',
