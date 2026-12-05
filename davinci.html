@@ -123,9 +123,12 @@
 
   .me .tile{--tw:46px;--th:64px;font-size:27px}
   .me .tile.hid{outline:2px dashed rgba(176,107,255,.7);outline-offset:-4px}
-  .legend{font-size:11px;color:var(--dim);margin-top:9px;display:flex;gap:12px;flex-wrap:wrap}
-  .legend i{display:inline-block;width:12px;height:3px;border-radius:2px;background:var(--gold);vertical-align:middle;margin-right:4px}
-  .legend s{display:inline-block;width:10px;height:10px;border:2px dashed rgba(176,107,255,.8);border-radius:3px;vertical-align:middle;margin-right:4px;text-decoration:none}
+  /* opponent tile whose number I can already work out: the number is written on its face in gold */
+  .tile.known.b{color:var(--gold);text-shadow:0 0 8px rgba(255,210,63,.6)}
+  .tile.known.w{color:#c46a00}
+  .tile.known .ck{position:absolute;top:2px;right:3px;font-size:10px;line-height:1;font-family:var(--kor);font-weight:800;
+    padding:1px 3px;border-radius:4px;background:var(--gold);color:#1a1200;text-shadow:none}
+  .tile.known.maybe .ck{background:rgba(255,210,63,.45)}
 
   /* centre */
   .mid{display:flex;align-items:center;gap:10px;background:rgba(10,10,24,.55);border:1px solid var(--line);border-radius:14px;padding:8px 10px}
@@ -290,6 +293,7 @@
       <h4>표시</h4>
       <ul>
         <li><b>눕힌 타일</b>(테이블에 쓰러진 모양) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일(내 것은 보라 점선)</li>
+        <li>단서만으로 숫자가 하나로 좁혀진 상대 타일에는 그 숫자가 <b>금색</b>으로 적혀요(✓ = 확정, ? = 조커일 수도 있음)</li>
         <li>검정 「?」 / 흰색 「?」 = 숫자가 가려진 상대 타일(색은 처음부터 보여요)</li>
       </ul>
     </div>
@@ -669,21 +673,39 @@
     return h;
   }
 
+  // what I (the human) can already work out about a hidden opponent tile:
+  // exactly one number left -> {n, sure}; sure=false when an unseen joker could still sit there
+  function deduced(viewer, owner, idx){
+    if(viewer.out) return null;
+    var cs = candidates(viewer, owner, idx), nums = cs.filter(function(k){ return k < 24; });
+    if(nums.length === 1) return { n: nums[0] >> 1, sure: cs.length === 1 };
+    if(cs.length === 1) return { n: JN, sure: true };
+    return null;
+  }
+
   function render(){
     var opps = document.getElementById('opps'); opps.innerHTML = '';
+    var me0 = human();
     players.forEach(function(p, idx){
       if(p.human) return;
       var s = document.createElement('section');
       s.className = 'seat' + (!over && idx === cur ? ' turn' : '') + (p.out ? ' out' : '');
       s.appendChild(seatHead(p, idx));
       var row = document.createElement('div'); row.className = 'tiles';
-      p.hand.forEach(function(t){
+      p.hand.forEach(function(t, ti){
         var faceUp = t.open || over;              // everything is shown when the game ends
         var cls = (t.open ? 'shown' : '');
+        var ded = (!faceUp && me0) ? deduced(me0, p, ti) : null;
         var canPick = isHumanTurn() && phase === 'guess' && !t.open && !p.out;
         if(canPick) cls += ' target';
         if((sel && sel.tile === t) || aiSel === t) cls += ' sel';
         var el = tileEl(t, faceUp, cls);
+        if(ded){
+          el.classList.add('known'); if(!ded.sure) el.classList.add('maybe');
+          el.textContent = face(ded.n);
+          var ck = document.createElement('span'); ck.className = 'ck'; ck.textContent = ded.sure ? '✓' : '?'; el.appendChild(ck);
+          el.setAttribute('aria-label', cName(t.c) + ' 숨긴 타일, ' + (ded.sure ? '확정 ' : '조커가 아니면 ') + face(ded.n));
+        }
         if(canPick) el.addEventListener('click', function(){ onOppTile(p, t); });
         row.appendChild(el);
       });
@@ -714,9 +736,6 @@
       });
       if(placing) slot(me.hand.length);
       ms.appendChild(row);
-      var lg = document.createElement('div'); lg.className = 'legend';
-      lg.innerHTML = '<span><i></i>눕힌 타일 = 공개됨</span><span><s></s>세운 타일(점선) = 아직 숨김</span>';
-      ms.appendChild(lg);
     }
 
     document.getElementById('deckEl').textContent = deck.length;
@@ -838,7 +857,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='24';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='25';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
