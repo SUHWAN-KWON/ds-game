@@ -189,6 +189,12 @@
     color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
   .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
   .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
+  @media (max-width:380px){ h1{font-size:18px} .top{gap:7px} }
+  .hintBtn{height:34px;padding:0 9px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--dim);
+    font-family:var(--kor);font-size:13px;cursor:pointer;white-space:nowrap}
+  .hintBtn.on{color:#1a1200;background:linear-gradient(180deg,#ffe27a,#ffd23f);border-color:transparent;font-weight:700}
+  .hintRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 2px;font-size:14px;color:#dcd8ff}
+  .hintRow small{display:block;font-size:11px;color:var(--dim)}
   .card .btn{width:100%;margin-top:12px;flex:none}
   .rules{text-align:left;font-size:12.5px;line-height:1.5;color:#d6d4f2}
   .rules h4{margin:9px 0 3px;color:var(--neon);font-size:13px}
@@ -223,7 +229,8 @@
 <div id="app">
   <header class="top">
     <h1>DS 넘버 코드</h1>
-    <button class="rulesBtn" id="rulesBtn" type="button">규칙 보기</button>
+    <button class="rulesBtn" id="rulesBtn" type="button" aria-label="규칙 보기">규칙</button>
+    <button class="hintBtn" id="hintBtn" type="button" aria-pressed="true">힌트</button>
   </header>
 
   <div id="opps" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -264,6 +271,8 @@
       <button type="button" data-n="3">3인<small>AI 2명</small></button>
       <button type="button" data-n="4">4인<small>AI 3명</small></button>
     </div>
+    <div class="hintRow"><span>힌트 보기<small>상대 타일에 가능한 숫자·확정 숫자 표시</small></span>
+      <button class="hintBtn" id="hintStart" type="button" aria-pressed="true">켬</button></div>
     <button class="btn go" id="startBtn" type="button">시작하기</button>
     <button class="btn ghost" id="startRules" type="button">규칙 보기</button>
   </div>
@@ -300,6 +309,7 @@
         <li><b>눕힌 타일</b>(테이블에 쓰러진 모양) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일</li>
         <li>단서만으로 숫자가 하나로 좁혀진 상대 타일에는 그 숫자가 <b>금색</b>으로 적혀요(✓ = 확정, ? = 조커일 수도 있음)</li>
         <li>상대의 숨긴 타일 아래에는 지금 단서로 <b>가능한 숫자</b>가 작게 적혀요(3~7 = 3부터 7까지 모두, 2…9 = 그 사이 일부, 조커 가능성은 빼고 표시)</li>
+        <li>힌트(가능한 숫자·확정 숫자)는 위쪽 <b>힌트</b> 버튼이나 시작 화면에서 켜고 끌 수 있어요(노란색 = 켜짐)</li>
         <li>검정 「?」 / 흰색 「?」 = 숫자가 가려진 상대 타일(색은 처음부터 보여요)</li>
       </ul>
     </div>
@@ -336,6 +346,8 @@
   var count = 2, sel = null, choice = null, aiSel = null;
   var placing = null;        // { tile, open, then } while I choose where my joker goes
   var SPEED = 1, autoHuman = false, timers = [];
+  var showHints = true;                      // possible / worked-out numbers on opponent tiles (remembered on this phone)
+  try { showHints = localStorage.getItem('dsNumHints') !== '0'; } catch(e){}
 
   function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function makeDeck(){
@@ -711,7 +723,7 @@
       p.hand.forEach(function(t, ti){
         var faceUp = t.open || over;              // everything is shown when the game ends
         var cls = (t.open ? 'shown' : '');
-        var ded = (!faceUp && me0) ? deduced(me0, p, ti) : null;
+        var ded = (!faceUp && me0 && showHints) ? deduced(me0, p, ti) : null;
         var canPick = isHumanTurn() && phase === 'guess' && !t.open && !p.out;
         if(canPick) cls += ' target';
         if((sel && sel.tile === t) || aiSel === t) cls += ' sel';
@@ -722,7 +734,7 @@
           var ck = document.createElement('span'); ck.className = 'ck'; ck.textContent = ded.sure ? '✓' : '?'; el.appendChild(ck);
           el.setAttribute('aria-label', cName(t.c) + ' 숨긴 타일, ' + (ded.sure ? '확정 ' : '조커가 아니면 ') + face(ded.n));
         }
-        else if(!faceUp && me0 && !me0.out){
+        else if(!faceUp && me0 && !me0.out && showHints){
           var hs = possibleNums(me0, p, ti, t.c);
           if(hs){
             var hn = document.createElement('span'); hn.className = 'hint'; hn.textContent = hs; el.appendChild(hn);
@@ -831,6 +843,21 @@
   document.getElementById('startBtn').addEventListener('click', function(){ newGame(count); });
   document.getElementById('startRules').addEventListener('click', function(){ show('rulesOv'); });
   document.getElementById('rulesBtn').addEventListener('click', function(){ show('rulesOv'); });
+  function syncHintBtns(){
+    var hb = document.getElementById('hintBtn'), hs = document.getElementById('hintStart');
+    hb.classList.toggle('on', showHints); hb.setAttribute('aria-pressed', showHints ? 'true' : 'false');
+    hb.setAttribute('aria-label', '힌트 ' + (showHints ? '켜짐' : '꺼짐'));
+    hs.classList.toggle('on', showHints); hs.setAttribute('aria-pressed', showHints ? 'true' : 'false');
+    hs.textContent = showHints ? '켬' : '끔';
+  }
+  function toggleHints(){
+    showHints = !showHints;
+    try { localStorage.setItem('dsNumHints', showHints ? '1' : '0'); } catch(e){}
+    syncHintBtns(); if(players.length) render();
+  }
+  document.getElementById('hintBtn').addEventListener('click', toggleHints);
+  document.getElementById('hintStart').addEventListener('click', toggleHints);
+  syncHintBtns();
   document.getElementById('rulesClose').addEventListener('click', function(){ hide('rulesOv'); });
   document.getElementById('againBtn').addEventListener('click', function(){ newGame(count); });
   document.getElementById('changeBtn').addEventListener('click', function(){ hide('resultOv'); show('startOv'); });
@@ -881,7 +908,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='27';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='28';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
