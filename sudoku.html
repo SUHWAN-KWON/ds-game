@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 스도쿠</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--violet:#b06bff;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg)}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;
+    background:radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),radial-gradient(90% 60% at 105% 108%, #2a1040 0%, rgba(8,8,15,0) 60%),#08080f;background-attachment:fixed}
+  #app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  .top{display:flex;align-items:center;gap:10px;height:40px;padding-left:98px}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .topBtn{margin-left:auto;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#dcd8ff;font-family:var(--kor);font-size:13px;cursor:pointer;white-space:nowrap}
+  .info{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim);padding:0 2px}
+  .info b{color:#fff;font-family:var(--mono);font-size:15px}
+  .info .bad b{color:var(--red)}
+
+  .grid{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;width:100%;border:2px solid #b9b6ff;border-radius:10px;overflow:hidden;background:#141228}
+  .c{position:relative;display:grid;place-items:center;font:700 clamp(18px,6vw,28px) var(--mono);color:#7fe9ff;cursor:pointer;
+    border-right:1px solid rgba(150,150,230,.22);border-bottom:1px solid rgba(150,150,230,.22)}
+  .c:nth-child(9n){border-right:none}
+  .c.bR{border-right:2px solid #b9b6ff}
+  .c.bB{border-bottom:2px solid #b9b6ff}
+  .c.given{color:#f2f1ff}
+  .c.peer{background:rgba(120,110,255,.12)}
+  .c.same{background:rgba(62,240,221,.2)}
+  .c.sel{background:rgba(255,210,63,.32)}
+  .c.wrong{color:var(--red)}
+  .c.hintd{color:var(--gold)}
+  .c .notes{position:absolute;inset:1px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font:600 clamp(8px,2.4vw,11px) var(--mono);color:#a9a6d8}
+  .c .notes span{display:grid;place-items:center}
+  .c.flash{animation:fl .5s ease-out}
+  @keyframes fl{0%{background:rgba(93,240,138,.55)}100%{background:transparent}}
+
+  .tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .tool{height:52px;border-radius:12px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.06);color:#e8e6ff;font-family:var(--kor);font-size:13px;font-weight:700;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .tool i{font-style:normal;font-size:18px;line-height:1}
+  .tool.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .tool:active{transform:translateY(2px)}
+  .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:5px}
+  .pad button{height:58px;border-radius:12px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.07);color:#fff;font:800 24px var(--mono);cursor:pointer;position:relative;padding:0 0 10px}
+  .pad button small{position:absolute;left:0;right:0;bottom:4px;font:600 10px var(--kor);color:var(--dim)}
+  .pad button.full{opacity:.2}
+  .pad.memo button{color:#c9b8ff;border-color:rgba(176,107,255,.5)}
+  .pad button:active{transform:translateY(2px)}
+
+  .btn{width:100%;height:48px;border-radius:12px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.06);color:#e8e6ff;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}
+  .btn.go{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 3px 0 #11806f}
+  .ov{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:16px;background:rgba(4,4,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .ov.show{display:grid}
+  .card{width:min(380px,100%);max-height:88vh;overflow:auto;text-align:center;padding:22px 18px 18px;border-radius:18px;border:1px solid rgba(150,160,255,.28);
+    background:linear-gradient(180deg,rgba(32,30,64,.95),rgba(12,11,26,.97));box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 40px rgba(62,240,221,.1)}
+  .card h2{margin:6px 0 4px;font-size:28px;letter-spacing:.04em;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .card .kick{font-size:11px;letter-spacing:.2em;color:var(--neon)}
+  .card p{font-size:13px;color:#bdbbdf;line-height:1.55;margin:8px 0 0}
+  .seg{display:flex;gap:6px;margin-top:14px}
+  .seg button{flex:1;height:50px;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:700;color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
+  .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
+  .optRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:left;font-size:14px}
+  .optRow small{display:block;font-size:11px;color:var(--dim)}
+  .sw{flex:0 0 auto;width:52px;height:30px;border-radius:999px;border:none;cursor:pointer;position:relative;background:#3a3860;transition:background .2s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+  .sw.on{background:#22c9b6}.sw.on::after{left:25px}
+  .best{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.6}
+  .rules{text-align:left;font-size:13px;line-height:1.6;color:#d6d4f2}
+  .rules ul{margin:6px 0 0;padding-left:18px}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 스도쿠</h1><button class="topBtn" id="rulesBtn" type="button" aria-label="규칙 보기">규칙</button></header>
+  <div class="info"><span id="diffEl">보통</span><span id="mistEl">실수 <b>0</b></span><span>힌트 <b id="hintEl">0</b></span><span><b id="timeEl">00:00</b></span></div>
+  <div class="grid" id="grid" aria-label="스도쿠 판"></div>
+  <div class="tools">
+    <button class="tool" id="undoBtn" type="button"><i>↶</i>되돌리기</button>
+    <button class="tool" id="eraseBtn" type="button"><i>⌫</i>지우기</button>
+    <button class="tool" id="memoBtn" type="button"><i>✎</i>메모</button>
+    <button class="tool" id="hintBtn" type="button"><i>💡</i>힌트</button>
+  </div>
+  <div class="pad" id="pad"></div>
+  <button class="btn" id="newBtn" type="button" style="margin-top:2px">새 퍼즐</button>
+</div>
+
+<div class="ov show" id="startOv">
+  <div class="card">
+    <div class="kick">DS GAMES · 숫자 퍼즐</div>
+    <h2>DS 스도쿠</h2>
+    <p>가로줄, 세로줄, 굵은 3×3 칸에 1~9가 한 번씩 들어가도록 채워요.</p>
+    <div class="seg" id="diffSeg">
+      <button type="button" data-d="0">쉬움<small>빈칸 적음</small></button>
+      <button type="button" data-d="1" class="on">보통</button>
+      <button type="button" data-d="2">어려움<small>빈칸 많음</small></button>
+    </div>
+    <div class="optRow"><div>틀린 숫자 빨갛게 표시<small>끄면 끝까지 스스로 확인해요</small></div><button class="sw on" id="wrongSw" type="button" aria-label="틀린 숫자 표시"></button></div>
+    <div class="best" id="bestEl"></div>
+    <button class="btn go" id="startBtn" type="button">새 퍼즐 시작</button>
+    <button class="btn" id="contBtn" type="button" style="display:none">하던 퍼즐 이어 하기</button>
+    <button class="btn" id="startRules" type="button">규칙 보기</button>
+  </div>
+</div>
+
+<div class="ov" id="doneOv">
+  <div class="card">
+    <div class="kick" id="doneKick">완성!</div>
+    <h2>다 풀었어요!</h2>
+    <p id="doneMsg"></p>
+    <button class="btn go" id="againBtn" type="button">새 퍼즐</button>
+    <button class="btn" id="viewBtn" type="button">판 보기</button>
+  </div>
+</div>
+
+<div class="ov" id="rulesOv">
+  <div class="card">
+    <h2>스도쿠 규칙</h2>
+    <div class="rules"><ul>
+      <li>9×9 판의 빈칸에 1~9를 채워요.</li>
+      <li>각 <b>가로줄</b>, <b>세로줄</b>, 굵은 선으로 나뉜 <b>3×3 칸</b>에 1~9가 <b>한 번씩만</b> 들어가야 해요.</li>
+      <li>칸을 누르고 아래 숫자를 누르면 들어가요. 같은 숫자와 같은 줄이 밝게 표시돼요.</li>
+      <li><b>메모</b>를 켜면 작은 숫자로 후보를 적을 수 있어요. 숫자를 넣으면 같은 줄의 그 메모는 자동으로 지워져요.</li>
+      <li><b>힌트</b>는 고른 칸(없으면 아무 빈칸)의 정답을 채워 줘요.</li>
+      <li>숫자 버튼 아래 작은 숫자는 아직 넣어야 할 개수예요.</li>
+      <li>하던 판은 저장돼서 나중에 이어 할 수 있어요.</li>
+    </ul></div>
+    <button class="btn go" id="rulesClose" type="button">닫기</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var DIFF = ['쉬움', '보통', '어려움'], CLUES = [40, 32, 25];
+  var G = null;      // { puz:[81], sol:[81], val:[81], notes:[81 bitmask], diff, mist, hints, time, done, hinted:{} }
+  var sel = -1, memo = false, showWrong = true, undo = [], diff = 1, tick = null;
+  function $(id){ return document.getElementById(id); }
+  try { var o = JSON.parse(localStorage.getItem('dsSudokuOpt') || '{}'); if(o.diff != null) diff = o.diff; if(o.wrong === false) showWrong = false; } catch(e){}
+
+  /* ---------- generator ---------- */
+  var ROW = [], COL = [], BOX = [];
+  for(var i = 0; i < 81; i++){ ROW[i] = (i / 9) | 0; COL[i] = i % 9; BOX[i] = ((ROW[i] / 3) | 0) * 3 + ((COL[i] / 3) | 0); }
+  function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // count solutions up to `limit` (bitmask backtracking, always picks the cell with fewest options)
+  function solve(g, limit, fill){
+    var r = [0,0,0,0,0,0,0,0,0], c = r.slice(), b = r.slice(), cnt = 0, k;
+    for(k = 0; k < 81; k++) if(g[k]){ var m = 1 << g[k]; if((r[ROW[k]] | c[COL[k]] | b[BOX[k]]) & m) return 0; r[ROW[k]] |= m; c[COL[k]] |= m; b[BOX[k]] |= m; }
+    function rec(){
+      var best = -1, bestOpts = 0, bestN = 10;
+      for(var p = 0; p < 81; p++){
+        if(g[p]) continue;
+        var opts = ~(r[ROW[p]] | c[COL[p]] | b[BOX[p]]) & 0x3FE, n = 0;
+        for(var t = opts; t; t &= t - 1) n++;
+        if(n === 0) return false;
+        if(n < bestN){ best = p; bestOpts = opts; bestN = n; if(n === 1) break; }
+      }
+      if(best < 0){ cnt++; return cnt >= limit; }
+      var ds = []; for(var d = 1; d <= 9; d++) if(bestOpts & (1 << d)) ds.push(d);
+      if(fill) shuffle(ds);
+      for(var q = 0; q < ds.length; q++){
+        var mm = 1 << ds[q]; g[best] = ds[q]; r[ROW[best]] |= mm; c[COL[best]] |= mm; b[BOX[best]] |= mm;
+        if(rec()) return true;
+        g[best] = 0; r[ROW[best]] &= ~mm; c[COL[best]] &= ~mm; b[BOX[best]] &= ~mm;
+      }
+      return false;
+    }
+    rec();
+    return cnt;
+  }
+  function generate(d){
+    var sol = new Array(81).fill(0); solve(sol, 1, true);
+    var puz = sol.slice(), order = shuffle(Array.from({ length: 81 }, function(_, i){ return i; })), clues = 81;
+    for(var i = 0; i < order.length && clues > CLUES[d]; i++){
+      var p = order[i], keep = puz[p]; puz[p] = 0;
+      if(solve(puz.slice(), 2, false) !== 1) puz[p] = keep; else clues--;
+    }
+    return { puz: puz, sol: sol };
+  }
+
+  /* ---------- state ---------- */
+  function save(){ try { localStorage.setItem('dsSudoku', JSON.stringify(G)); } catch(e){} }
+  function saveOpt(){ try { localStorage.setItem('dsSudokuOpt', JSON.stringify({ diff: diff, wrong: showWrong })); } catch(e){} }
+  function load(){ try { var g = JSON.parse(localStorage.getItem('dsSudoku') || 'null'); return g && g.sol && !g.done ? g : null; } catch(e){ return null; } }
+  function newGame(){
+    var gen = generate(diff);
+    G = { puz: gen.puz, sol: gen.sol, val: gen.puz.slice(), notes: new Array(81).fill(0), diff: diff, mist: 0, hints: 0, time: 0, done: false, hinted: {} };
+    sel = -1; undo = []; memo = false; start();
+  }
+  function start(){
+    ['startOv', 'doneOv', 'rulesOv'].forEach(function(id){ $(id).classList.remove('show'); });
+    clearInterval(tick);
+    tick = setInterval(function(){ if(G && !G.done && !document.hidden && !document.querySelector('.ov.show')){ G.time++; $('timeEl').textContent = mmss(G.time); if(G.time % 5 === 0) save(); } }, 1000);
+    save(); render();
+  }
+  function mmss(t){ var m = Math.floor(t / 60), s = t % 60; return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+
+  /* ---------- render ---------- */
+  var cells = [];
+  (function build(){
+    var gr = $('grid');
+    for(var i = 0; i < 81; i++){
+      var d = document.createElement('div'); d.className = 'c' + (COL[i] % 3 === 2 && COL[i] < 8 ? ' bR' : '') + (ROW[i] % 3 === 2 && ROW[i] < 8 ? ' bB' : '');
+      d.dataset.i = i; d.addEventListener('click', function(){ sel = +this.dataset.i; render(); });
+      gr.appendChild(d); cells.push(d);
+    }
+    var pad = $('pad');
+    for(var n = 1; n <= 9; n++){
+      var b = document.createElement('button'); b.type = 'button'; b.dataset.n = n; b.innerHTML = n + '<small></small>';
+      b.addEventListener('click', function(){ input(+this.dataset.n); });
+      pad.appendChild(b);
+    }
+  })();
+  function render(){
+    if(!G) return;
+    $('diffEl').textContent = DIFF[G.diff]; $('mistEl').innerHTML = '실수 <b>' + G.mist + '</b>'; $('mistEl').className = G.mist ? 'bad' : '';
+    $('hintEl').textContent = G.hints; $('timeEl').textContent = mmss(G.time);
+    var sv = sel >= 0 ? G.val[sel] : 0;
+    for(var i = 0; i < 81; i++){
+      var c = cells[i], v = G.val[i], cls = 'c' + (COL[i] % 3 === 2 && COL[i] < 8 ? ' bR' : '') + (ROW[i] % 3 === 2 && ROW[i] < 8 ? ' bB' : '');
+      if(G.puz[i]) cls += ' given';
+      else if(G.hinted[i]) cls += ' hintd';
+      else if(v && showWrong && v !== G.sol[i]) cls += ' wrong';
+      if(sel >= 0){
+        if(i === sel) cls += ' sel';
+        else if(sv && v === sv) cls += ' same';
+        else if(ROW[i] === ROW[sel] || COL[i] === COL[sel] || BOX[i] === BOX[sel]) cls += ' peer';
+      }
+      if(c.className.indexOf('flash') >= 0) cls += ' flash';
+      c.className = cls;
+      if(v){ c.textContent = v; }
+      else if(G.notes[i]){
+        var h = '<div class="notes">'; for(var n = 1; n <= 9; n++) h += '<span>' + (G.notes[i] & (1 << n) ? n : '') + '</span>'; c.innerHTML = h + '</div>';
+      } else c.textContent = '';
+    }
+    var left = [0,9,9,9,9,9,9,9,9,9];
+    for(var k = 0; k < 81; k++) if(G.val[k] && G.val[k] === G.sol[k]) left[G.val[k]]--;
+    Array.prototype.forEach.call($('pad').children, function(b){ var n = +b.dataset.n; b.querySelector('small').textContent = left[n] || ''; b.classList.toggle('full', left[n] === 0); });
+    $('pad').classList.toggle('memo', memo); $('memoBtn').classList.toggle('on', memo);
+  }
+
+  /* ---------- input ---------- */
+  function editable(i){ return i >= 0 && G && !G.done && !G.puz[i] && !G.hinted[i]; }
+  function push(i){ undo.push({ i: i, v: G.val[i], n: G.notes.slice() }); if(undo.length > 200) undo.shift(); }
+  function input(n){
+    if(!editable(sel)) return;
+    if(memo){
+      if(G.val[sel]) return;
+      push(sel); G.notes[sel] ^= (1 << n);
+    } else {
+      if(G.val[sel] === n) return;
+      push(sel); G.val[sel] = n; G.notes[sel] = 0;
+      if(n !== G.sol[sel]) G.mist++;
+      else {
+        // clear this number from the notes of every peer
+        for(var p = 0; p < 81; p++) if(ROW[p] === ROW[sel] || COL[p] === COL[sel] || BOX[p] === BOX[sel]) G.notes[p] &= ~(1 << n);
+        flashDone(sel);
+      }
+    }
+    save(); render(); checkDone();
+  }
+  function flashDone(i){
+    var groups = [], k;
+    [['r', ROW], ['c', COL], ['b', BOX]].forEach(function(g){
+      var key = g[1][i], all = true, list = [];
+      for(k = 0; k < 81; k++) if(g[1][k] === key){ list.push(k); if(G.val[k] !== G.sol[k]) all = false; }
+      if(all) groups = groups.concat(list);
+    });
+    groups.forEach(function(p){ cells[p].classList.remove('flash'); void cells[p].offsetWidth; cells[p].classList.add('flash'); setTimeout(function(){ cells[p].classList.remove('flash'); }, 520); });
+  }
+  function checkDone(){
+    for(var i = 0; i < 81; i++) if(G.val[i] !== G.sol[i]) return;
+    G.done = true; save(); clearInterval(tick);
+    var key = 'd' + G.diff, best = {}; try { best = JSON.parse(localStorage.getItem('dsSudokuBest') || '{}'); } catch(e){}
+    var nb = !best[key] || G.time < best[key];
+    if(nb){ best[key] = G.time; try { localStorage.setItem('dsSudokuBest', JSON.stringify(best)); } catch(e){} }
+    $('doneKick').textContent = DIFF[G.diff] + ' 완성!';
+    $('doneMsg').innerHTML = '걸린 시간 <b>' + mmss(G.time) + '</b> · 실수 ' + G.mist + '번 · 힌트 ' + G.hints + '번' + (nb ? '<br><b style="color:#ffd23f">' + DIFF[G.diff] + ' 최고 기록!</b>' : '<br>' + DIFF[G.diff] + ' 최고 기록 ' + mmss(best[key]));
+    setTimeout(function(){ $('doneOv').classList.add('show'); }, 600);
+  }
+  $('eraseBtn').addEventListener('click', function(){ if(!editable(sel) || (!G.val[sel] && !G.notes[sel])) return; push(sel); G.val[sel] = 0; G.notes[sel] = 0; save(); render(); });
+  $('undoBtn').addEventListener('click', function(){ if(!G || G.done || !undo.length) return; var u = undo.pop(); G.val[u.i] = u.v; G.notes = u.n; sel = u.i; save(); render(); });
+  $('memoBtn').addEventListener('click', function(){ memo = !memo; render(); });
+  $('hintBtn').addEventListener('click', function(){
+    if(!G || G.done) return;
+    var t = editable(sel) && G.val[sel] !== G.sol[sel] ? sel : -1;
+    if(t < 0){ var emp = []; for(var i = 0; i < 81; i++) if(editable(i) && G.val[i] !== G.sol[i]) emp.push(i); if(!emp.length) return; t = emp[Math.floor(Math.random() * emp.length)]; }
+    push(t); G.val[t] = G.sol[t]; G.notes[t] = 0; G.hinted[t] = 1; G.hints++; sel = t;
+    for(var p = 0; p < 81; p++) if(ROW[p] === ROW[t] || COL[p] === COL[t] || BOX[p] === BOX[t]) G.notes[p] &= ~(1 << G.sol[t]);
+    flashDone(t); save(); render(); checkDone();
+  });
+
+  /* ---------- menus ---------- */
+  function syncStart(){
+    Array.prototype.forEach.call(document.querySelectorAll('#diffSeg button'), function(b){ b.classList.toggle('on', +b.dataset.d === diff); });
+    $('wrongSw').classList.toggle('on', showWrong);
+    var best = {}; try { best = JSON.parse(localStorage.getItem('dsSudokuBest') || '{}'); } catch(e){}
+    $('bestEl').textContent = '최고 기록 · ' + DIFF.map(function(n, i){ return n + ' ' + (best['d' + i] ? mmss(best['d' + i]) : '-'); }).join(' · ');
+    var g = load(); $('contBtn').style.display = g ? '' : 'none';
+    if(g) $('contBtn').textContent = '하던 퍼즐 이어 하기 (' + DIFF[g.diff] + ' · ' + mmss(g.time) + ')';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#diffSeg button'), function(b){ b.addEventListener('click', function(){ diff = +b.dataset.d; saveOpt(); syncStart(); }); });
+  $('wrongSw').addEventListener('click', function(){ showWrong = !showWrong; saveOpt(); syncStart(); render(); });
+  $('startBtn').addEventListener('click', function(){ $('startBtn').textContent = '만드는 중…'; setTimeout(function(){ newGame(); $('startBtn').textContent = '새 퍼즐 시작'; }, 30); });
+  $('contBtn').addEventListener('click', function(){ G = load(); if(!G.hinted) G.hinted = {}; sel = -1; undo = []; start(); });
+  $('newBtn').addEventListener('click', function(){ syncStart(); $('startOv').classList.add('show'); });
+  $('againBtn').addEventListener('click', function(){ syncStart(); $('doneOv').classList.remove('show'); $('startOv').classList.add('show'); });
+  $('viewBtn').addEventListener('click', function(){ $('doneOv').classList.remove('show'); });
+  $('rulesBtn').addEventListener('click', function(){ $('rulesOv').classList.add('show'); });
+  $('startRules').addEventListener('click', function(){ $('rulesOv').classList.add('show'); });
+  $('rulesClose').addEventListener('click', function(){ $('rulesOv').classList.remove('show'); });
+  document.addEventListener('visibilitychange', function(){ if(document.hidden && G) save(); });
+  syncStart();
+
+  window.__sd = {
+    gen: function(d){ var t0 = performance.now(), g = generate(d), clues = g.puz.filter(Boolean).length, uniq = solve(g.puz.slice(), 2, false);
+      var ok = true; for(var i = 0; i < 81; i++){ if(g.puz[i] && g.puz[i] !== g.sol[i]) ok = false; }
+      var full = g.sol.slice(); ok = ok && solve(full, 2, false) === 1; return { ms: Math.round(performance.now() - t0), clues: clues, unique: uniq === 1, consistent: ok }; },
+    state: function(){ return G ? { done: G.done, mist: G.mist, hints: G.hints, empty: G.val.filter(function(v){ return !v; }).length, diff: G.diff } : null; },
+    sol: function(i){ return G.sol[i]; }, val: function(i){ return G.val[i]; }, given: function(i){ return !!G.puz[i]; }
+  };
+})();
+</script>
+<script>
+(function(){var B='30';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>

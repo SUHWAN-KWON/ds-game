@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 숫자 야구</title>
+<style>
+  :root{
+    --bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);
+    --ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--violet:#b06bff;--green:#5df08a;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;
+    --mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg)}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;
+    background:radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),radial-gradient(90% 60% at 105% 108%, #2a1040 0%, rgba(8,8,15,0) 60%),#08080f;
+    background-attachment:fixed}
+  #app{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;min-height:100vh}
+  .top{display:flex;align-items:center;gap:10px;height:40px;padding-left:98px}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .topBtn{margin-left:auto;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#dcd8ff;font-family:var(--kor);font-size:13px;cursor:pointer;white-space:nowrap}
+
+  .info{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim);padding:0 2px}
+  .info b{color:var(--gold);font-size:15px}
+  .slots{display:flex;justify-content:center;gap:10px;padding:6px 0}
+  .slot{width:58px;height:70px;border-radius:12px;display:grid;place-items:center;font:800 36px var(--mono);
+    background:rgba(255,255,255,.05);border:2px solid rgba(160,160,230,.3);color:#fff}
+  .slot.cur{border-color:var(--neon);box-shadow:0 0 14px rgba(62,240,221,.4)}
+  .hist{flex:1;min-height:120px;max-height:40vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 10px}
+  .hist .empty{color:var(--dim);font-size:13px;text-align:center;padding:24px 0}
+  .row{display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid rgba(150,150,230,.12);font-size:15px}
+  .row:last-child{border-bottom:none}
+  .row .n{width:24px;color:var(--dim);font-size:12px}
+  .row .g{font:800 22px var(--mono);letter-spacing:.18em;flex:1}
+  .row .r{display:flex;gap:6px}
+  .tag{min-width:42px;text-align:center;padding:3px 8px;border-radius:999px;font-weight:800;font-size:13px}
+  .tag.s{background:rgba(93,240,138,.16);color:var(--green);border:1px solid rgba(93,240,138,.5)}
+  .tag.b{background:rgba(255,210,63,.14);color:var(--gold);border:1px solid rgba(255,210,63,.5)}
+  .tag.o{background:rgba(255,93,115,.14);color:var(--red);border:1px solid rgba(255,93,115,.5)}
+  .tag.hr{background:linear-gradient(180deg,#5dfbe8,#22c9b6);color:#04120f}
+  .memoLab{font-size:12px;color:var(--dim);text-align:center}
+  .memo{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+  .memo button{height:30px;border-radius:8px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.04);color:#cfcdf0;font:700 14px var(--mono);cursor:pointer;position:relative}
+  .memo button.x{color:#5a587e;background:rgba(0,0,0,.2)}
+  .memo button.x::after{content:"";position:absolute;left:20%;right:20%;top:50%;height:2px;background:var(--red);transform:rotate(-30deg)}
+  .memo button.y{color:#04120f;background:var(--green);border-color:transparent}
+  .pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .pad button{height:50px;border-radius:12px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.07);color:#fff;font:800 22px var(--mono);cursor:pointer}
+  .pad button:disabled{opacity:.25}
+  .pad button:active:not(:disabled){transform:translateY(2px)}
+  .acts{display:flex;gap:8px}
+  .btn{flex:1;height:48px;border-radius:12px;border:1px solid rgba(160,160,230,.25);background:rgba(255,255,255,.06);color:#e8e6ff;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer}
+  .btn.go{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 3px 0 #11806f}
+  .btn:disabled{opacity:.4}
+  .btn:active:not(:disabled){transform:translateY(2px)}
+  .msg{min-height:20px;text-align:center;font-size:14px;color:#dcd8ff}
+  .msg.bad{color:var(--red)}
+
+  .ov{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:16px;background:rgba(4,4,10,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .ov.show{display:grid}
+  .card{width:min(380px,100%);max-height:88vh;overflow:auto;text-align:center;padding:22px 18px 18px;border-radius:18px;border:1px solid rgba(150,160,255,.28);
+    background:linear-gradient(180deg,rgba(32,30,64,.95),rgba(12,11,26,.97));box-shadow:0 24px 60px rgba(0,0,0,.65),0 0 40px rgba(62,240,221,.1)}
+  .card h2{margin:6px 0 4px;font-size:28px;letter-spacing:.04em;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .card .kick{font-size:11px;letter-spacing:.2em;color:var(--neon)}
+  .card p{font-size:13px;color:#bdbbdf;line-height:1.55;margin:8px 0 0}
+  .card .btn{width:100%;margin-top:12px;flex:none}
+  .ans{font:800 40px var(--mono);letter-spacing:.2em;color:var(--gold);margin:10px 0 0}
+  .seg{display:flex;gap:6px;margin-top:14px}
+  .seg button{flex:1;height:46px;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:700;color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
+  .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
+  .rules{text-align:left;font-size:13px;line-height:1.6;color:#d6d4f2}
+  .rules ul{margin:6px 0 0;padding-left:18px}
+  .best{font-size:12px;color:var(--dim);margin-top:10px}
+
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+
+<div id="app">
+  <header class="top">
+    <h1>DS 숫자 야구</h1>
+    <button class="topBtn" id="rulesBtn" type="button" aria-label="규칙 보기">규칙</button>
+  </header>
+  <div class="info"><span id="modeEl">3자리</span><span>남은 기회 <b id="leftEl">10</b></span></div>
+  <div class="slots" id="slots"></div>
+  <div class="msg" id="msg">숫자를 눌러 추리해 보세요</div>
+  <div class="hist" id="hist"><div class="empty">아직 기록이 없어요</div></div>
+  <div class="memoLab">메모: 숫자를 누를 때마다 <b>없음 ✕</b> → <b>있음 ●</b> → 지움</div>
+  <div class="memo" id="memo"></div>
+  <div class="pad" id="pad"></div>
+  <div class="acts">
+    <button class="btn" id="delBtn" type="button">지우기</button>
+    <button class="btn go" id="okBtn" type="button" disabled>던지기</button>
+  </div>
+</div>
+
+<div class="ov show" id="startOv">
+  <div class="card">
+    <div class="kick">DS GAMES · 숫자 추리</div>
+    <h2>DS 숫자 야구</h2>
+    <p>컴퓨터가 정한 숨은 숫자를 10번 안에 맞혀 보세요.<br>숫자와 자리가 맞으면 <b style="color:#5df08a">스트라이크</b>, 숫자만 맞으면 <b style="color:#ffd23f">볼</b>이에요.</p>
+    <div class="seg" id="lenSeg">
+      <button type="button" data-l="3" class="on">3자리<small>기본</small></button>
+      <button type="button" data-l="4">4자리<small>어려움</small></button>
+    </div>
+    <div class="best" id="bestEl"></div>
+    <button class="btn go" id="startBtn" type="button">시작하기</button>
+    <button class="btn" id="startRules" type="button">규칙 보기</button>
+  </div>
+</div>
+
+<div class="ov" id="resultOv">
+  <div class="card">
+    <div class="kick" id="resKick">결과</div>
+    <h2 id="resTitle">홈런!</h2>
+    <div class="ans" id="resAns"></div>
+    <p id="resMsg"></p>
+    <button class="btn go" id="againBtn" type="button">한 판 더</button>
+    <button class="btn" id="setBtn" type="button">자릿수 바꾸기</button>
+  </div>
+</div>
+
+<div class="ov" id="rulesOv">
+  <div class="card">
+    <h2>숫자 야구 규칙</h2>
+    <div class="rules">
+      <ul>
+        <li>컴퓨터가 0~9 중 <b>서로 다른 숫자</b>로 3자리(또는 4자리) 수를 정해요. 맨 앞이 0일 수도 있어요.</li>
+        <li>나도 서로 다른 숫자로 추리해서 <b>던지기</b>를 눌러요.</li>
+        <li>숫자와 자리가 모두 맞으면 <b>스트라이크(S)</b>, 숫자는 있지만 자리가 다르면 <b>볼(B)</b>, 하나도 없으면 <b>아웃</b>이에요.</li>
+        <li>모든 자리가 스트라이크면 <b>홈런</b>으로 이겨요. 기회는 10번이에요.</li>
+        <li>예) 정답 <b>4 7 1</b>, 추리 <b>1 7 3</b> → 7은 자리까지 맞아 1S, 1은 자리만 달라 1B.</li>
+        <li>아래 메모 칸은 내 생각을 적는 곳이에요(게임에는 영향 없음).</li>
+      </ul>
+    </div>
+    <button class="btn go" id="rulesClose" type="button">닫기</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var L = 3, MAX = 10, secret = [], cur = [], hist = [], over = true, memo = [];
+  function $(id){ return document.getElementById(id); }
+  try { L = localStorage.getItem('dsBBLen') === '4' ? 4 : 3; } catch(e){}
+  function best(){ try { return JSON.parse(localStorage.getItem('dsBBBest') || '{}'); } catch(e){ return {}; } }
+  function makeSecret(){
+    var d = [0,1,2,3,4,5,6,7,8,9];
+    for(var i = d.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = d[i]; d[i] = d[j]; d[j] = t; }
+    return d.slice(0, L);
+  }
+  function judge(g, s){
+    var S = 0, B = 0;
+    for(var i = 0; i < g.length; i++){ if(g[i] === s[i]) S++; else if(s.indexOf(g[i]) >= 0) B++; }
+    return { s: S, b: B };
+  }
+  function render(){
+    $('modeEl').textContent = L + '자리';
+    $('leftEl').textContent = MAX - hist.length;
+    var sl = $('slots'); sl.innerHTML = '';
+    for(var i = 0; i < L; i++){
+      var d = document.createElement('div'); d.className = 'slot' + (i === cur.length && !over ? ' cur' : '');
+      d.textContent = cur[i] != null ? cur[i] : ''; sl.appendChild(d);
+    }
+    Array.prototype.forEach.call($('pad').children, function(b){ b.disabled = over || cur.length >= L || cur.indexOf(+b.dataset.d) >= 0; });
+    $('okBtn').disabled = over || cur.length !== L;
+    $('delBtn').disabled = over || !cur.length;
+    var h = $('hist');
+    if(!hist.length){ h.innerHTML = '<div class="empty">아직 기록이 없어요</div>'; }
+    else {
+      h.innerHTML = '';
+      hist.forEach(function(r, i){
+        var row = document.createElement('div'); row.className = 'row';
+        var tags = r.s === L ? '<span class="tag hr">홈런</span>'
+          : (r.s === 0 && r.b === 0) ? '<span class="tag o">아웃</span>'
+          : '<span class="tag s">' + r.s + 'S</span><span class="tag b">' + r.b + 'B</span>';
+        row.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="g">' + r.g.join('') + '</span><span class="r">' + tags + '</span>';
+        h.appendChild(row);
+      });
+      h.scrollTop = h.scrollHeight;
+    }
+    Array.prototype.forEach.call($('memo').children, function(b, i){ b.className = memo[i] === 1 ? 'x' : memo[i] === 2 ? 'y' : ''; });
+  }
+  function say(t, bad){ var m = $('msg'); m.textContent = t; m.className = 'msg' + (bad ? ' bad' : ''); }
+  function newGame(){
+    secret = makeSecret(); cur = []; hist = []; over = false; memo = [0,0,0,0,0,0,0,0,0,0];
+    ['startOv', 'resultOv', 'rulesOv'].forEach(function(id){ $(id).classList.remove('show'); });
+    say('서로 다른 숫자 ' + L + '개를 골라 던져 보세요'); render();
+  }
+  function throwIt(){
+    if(over || cur.length !== L) return;
+    var r = judge(cur, secret); r.g = cur.slice(); hist.push(r); cur = [];
+    if(r.s === L){ end(true); }
+    else if(hist.length >= MAX){ end(false); }
+    else say(r.s === 0 && r.b === 0 ? '아웃! 이 숫자들은 하나도 없어요' : r.s + '스트라이크 ' + r.b + '볼');
+    render();
+  }
+  function end(win){
+    over = true;
+    $('resAns').textContent = secret.join(' ');
+    var bst = best(), k = 'L' + L, note = '';
+    if(win){
+      $('resTitle').textContent = '홈런!'; $('resKick').textContent = hist.length + '번 만에 맞혔어요';
+      if(!bst[k] || hist.length < bst[k]){ bst[k] = hist.length; try { localStorage.setItem('dsBBBest', JSON.stringify(bst)); } catch(e){} note = '새 최고 기록이에요!'; }
+      else note = L + '자리 최고 기록: ' + bst[k] + '번';
+      say('홈런! 정답은 ' + secret.join(''));
+    } else {
+      $('resTitle').textContent = '아쉬워요!'; $('resKick').textContent = '기회를 다 썼어요';
+      note = '정답은 위 숫자였어요' + (bst[k] ? ' · 최고 기록 ' + bst[k] + '번' : '');
+      say('정답은 ' + secret.join('') + '였어요', true);
+    }
+    $('resMsg').textContent = note;
+    setTimeout(function(){ $('resultOv').classList.add('show'); }, 700);
+  }
+  // pad
+  var order = [1,2,3,4,5,6,7,8,9,0];
+  order.forEach(function(n){
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.d = n;
+    b.addEventListener('click', function(){ if(over || cur.length >= L || cur.indexOf(n) >= 0) return; cur.push(n); say(cur.length === L ? '던지기를 누르세요' : '다음 숫자를 고르세요'); render(); });
+    $('pad').appendChild(b);
+  });
+  for(var i = 0; i < 10; i++){
+    (function(i){
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = i; b.setAttribute('aria-label', i + ' 메모');
+      b.addEventListener('click', function(){ memo[i] = (memo[i] + 1) % 3; render(); });
+      $('memo').appendChild(b);
+    })(i);
+  }
+  $('delBtn').addEventListener('click', function(){ if(cur.length){ cur.pop(); render(); } });
+  $('okBtn').addEventListener('click', throwIt);
+  function syncLen(){
+    Array.prototype.forEach.call(document.querySelectorAll('#lenSeg button'), function(b){ b.classList.toggle('on', +b.dataset.l === L); });
+    var bst = best();
+    $('bestEl').textContent = '최고 기록 · 3자리 ' + (bst.L3 ? bst.L3 + '번' : '없음') + ' · 4자리 ' + (bst.L4 ? bst.L4 + '번' : '없음');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#lenSeg button'), function(b){
+    b.addEventListener('click', function(){ L = +b.dataset.l; try { localStorage.setItem('dsBBLen', String(L)); } catch(e){} syncLen(); render(); });
+  });
+  $('startBtn').addEventListener('click', newGame);
+  $('againBtn').addEventListener('click', newGame);
+  $('setBtn').addEventListener('click', function(){ $('resultOv').classList.remove('show'); syncLen(); $('startOv').classList.add('show'); });
+  $('rulesBtn').addEventListener('click', function(){ $('rulesOv').classList.add('show'); });
+  $('startRules').addEventListener('click', function(){ $('rulesOv').classList.add('show'); });
+  $('rulesClose').addEventListener('click', function(){ $('rulesOv').classList.remove('show'); });
+  syncLen(); memo = [0,0,0,0,0,0,0,0,0,0]; render();
+
+  window.__bb = { secret: function(){ return secret.join(''); }, state: function(){ return { over: over, tries: hist.length, cur: cur.join(''), L: L }; }, judge: function(g, s){ return judge(g, s); } };
+})();
+</script>
+<script>
+(function(){var B='30';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>

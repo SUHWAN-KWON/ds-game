@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 반응속도</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--green:#5df08a;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;
+    background:radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),#08080f}
+  #app{max-width:520px;height:100%;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  .top{display:flex;align-items:center;gap:10px;height:40px;padding-left:98px;flex:0 0 auto}
+  h1{margin:0;font-size:21px;font-weight:800;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(176,107,255,.35)}
+  .stats{display:flex;gap:8px;flex:0 0 auto}
+  .st{flex:1;padding:8px 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line);text-align:center}
+  .st small{display:block;font-size:11px;color:var(--dim)}
+  .st b{font:800 18px var(--mono);color:#fff}
+  .st b.gold{color:var(--gold)}
+  #zone{flex:1;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;cursor:pointer;
+    border:2px solid rgba(160,160,230,.25);background:rgba(255,255,255,.04);transition:background .08s;touch-action:manipulation;min-height:260px}
+  #zone .big{font:800 46px var(--kor);letter-spacing:.02em;line-height:1.15}
+  #zone .ms{font:800 64px var(--mono)}
+  #zone .sub{font-size:15px;margin-top:12px;opacity:.85;line-height:1.5}
+  #zone.wait{background:linear-gradient(180deg,#b3263a,#7d1426);border-color:transparent}
+  #zone.go{background:linear-gradient(180deg,#3ddc75,#14a84c);border-color:transparent;color:#04220f}
+  #zone.early{background:linear-gradient(180deg,#3a2a5a,#251a3e);border-color:var(--gold)}
+  #zone.done{background:rgba(62,240,221,.08);border-color:rgba(62,240,221,.6)}
+  .dots{display:flex;justify-content:center;gap:8px;flex:0 0 auto}
+  .dots i{width:46px;height:26px;border-radius:8px;display:grid;place-items:center;font:700 11px var(--mono);font-style:normal;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--dim)}
+  .dots i.ok{color:#fff;border-color:rgba(93,240,138,.6)}
+  .dots i.cur{border-color:var(--neon)}
+  .grade{font-size:14px;color:var(--gold);margin-top:8px}
+  .btn{height:48px;border-radius:12px;border:none;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer;color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 3px 0 #11806f;padding:0 26px;margin-top:16px}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 반응속도</h1></header>
+  <div class="stats">
+    <div class="st"><small>이번 평균</small><b id="avgEl">-</b></div>
+    <div class="st"><small>최고 평균</small><b class="gold" id="bestEl">-</b></div>
+    <div class="st"><small>한 번 최고</small><b class="gold" id="oneEl">-</b></div>
+  </div>
+  <div id="zone" role="button" aria-live="polite"></div>
+  <div class="dots" id="dots"></div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var ROUNDS = 5, state = 'idle', times = [], t0 = 0, timer = null, fouls = 0;
+  var zone = document.getElementById('zone');
+  function $(id){ return document.getElementById(id); }
+  function rec(){ try { return JSON.parse(localStorage.getItem('dsReact') || '{}'); } catch(e){ return {}; } }
+  function saveRec(r){ try { localStorage.setItem('dsReact', JSON.stringify(r)); } catch(e){} }
+  function fmt(v){ return v == null ? '-' : Math.round(v) + 'ms'; }
+  function avg(){ return times.length ? times.reduce(function(a, b){ return a + b; }, 0) / times.length : null; }
+  function grade(ms){
+    return ms < 200 ? '번개 같은 반응! ⚡' : ms < 250 ? '아주 빨라요!' : ms < 300 ? '빠른 편이에요' : ms < 380 ? '보통이에요' : '조금 더 집중해 봐요';
+  }
+  function hud(){
+    var r = rec(); $('avgEl').textContent = fmt(avg()); $('bestEl').textContent = fmt(r.avg); $('oneEl').textContent = fmt(r.one);
+    var d = $('dots'); d.innerHTML = '';
+    for(var i = 0; i < ROUNDS; i++){
+      var e = document.createElement('i'); e.textContent = times[i] != null ? Math.round(times[i]) : (i + 1);
+      if(times[i] != null) e.className = 'ok'; else if(i === times.length && state !== 'idle' && state !== 'done') e.className = 'cur';
+      d.appendChild(e);
+    }
+  }
+  function show(cls, html){ zone.className = cls; zone.innerHTML = html; }
+  function idle(){
+    state = 'idle'; times = []; fouls = 0;
+    show('', '<div class="big">준비됐나요?</div><div class="sub">화면이 <b style="color:#ff5d73">빨간색</b>일 때 기다렸다가<br><b style="color:#5df08a">초록색</b>으로 바뀌는 순간 누르세요.<br>5번 재서 평균을 내요.</div><div class="sub" style="margin-top:18px"><b>화면을 눌러 시작</b></div>');
+    hud();
+  }
+  function wait(){
+    state = 'wait';
+    show('wait', '<div class="big">기다리세요…</div><div class="sub">' + (times.length + 1) + ' / ' + ROUNDS + '번째</div>');
+    hud();
+    clearTimeout(timer);
+    timer = setTimeout(go, 1200 + Math.random() * 2800);
+  }
+  function go(){
+    state = 'go'; show('go', '<div class="big">지금!</div>');
+    t0 = performance.now();
+  }
+  function hit(now){
+    var ms = now - t0; times.push(ms);
+    var r = rec(); var newOne = false;
+    if(!r.one || ms < r.one){ r.one = ms; saveRec(r); newOne = true; }
+    if(times.length >= ROUNDS){ finish(); return; }
+    state = 'shown';
+    show('done', '<div class="ms">' + Math.round(ms) + '<span style="font-size:26px">ms</span></div><div class="sub">' + (newOne ? '한 번 최고 기록! · ' : '') + '눌러서 다음(' + (times.length + 1) + '/' + ROUNDS + ')</div>');
+    hud();
+  }
+  function early(){
+    clearTimeout(timer); fouls++; state = 'shown';
+    show('early', '<div class="big">너무 빨라요!</div><div class="sub">초록색이 되면 누르세요.<br>이번 번호는 다시 해요. 눌러서 계속</div>');
+    hud();
+  }
+  function finish(){
+    state = 'done';
+    var a = avg(), r = rec(), nb = false;
+    if(!r.avg || a < r.avg){ r.avg = a; saveRec(r); nb = true; }
+    show('done', '<div class="sub" style="margin:0">평균 반응 시간</div><div class="ms">' + Math.round(a) + '<span style="font-size:26px">ms</span></div>' +
+      '<div class="grade">' + grade(a) + (nb ? ' · 최고 평균 기록!' : '') + '</div>' +
+      '<div class="sub">가장 빠름 ' + Math.round(Math.min.apply(null, times)) + 'ms · 가장 느림 ' + Math.round(Math.max.apply(null, times)) + 'ms' + (fouls ? ' · 성급 ' + fouls + '번' : '') + '</div>' +
+      '<button class="btn" id="againBtn" type="button">다시 하기</button>');
+    hud();
+    $('againBtn').addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+    $('againBtn').addEventListener('click', function(e){ e.stopPropagation(); times = []; fouls = 0; wait(); });
+  }
+  // pointerdown reacts at the touch itself (no click delay)
+  zone.addEventListener('pointerdown', function(e){
+    var now = performance.now();
+    if(e.target && e.target.id === 'againBtn') return;
+    if(state === 'go') hit(now);
+    else if(state === 'wait') early();
+    else if(state === 'idle' || state === 'shown') wait();
+  });
+  idle();
+  window.__rt = { state: function(){ return state; }, times: function(){ return times.slice(); }, forceGo: function(){ clearTimeout(timer); go(); } };
+})();
+</script>
+<script>
+(function(){var B='30';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+</body>
+</html>

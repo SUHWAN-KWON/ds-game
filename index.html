@@ -83,6 +83,13 @@
   .om i{position:absolute;width:11px;height:11px;border-radius:50%;margin:-5.5px 0 0 -5.5px}
   .om i.k{background:radial-gradient(circle at 35% 30%,#666,#000 70%)}
   .om i.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb 90%)}
+  .bb{display:flex;gap:3px}
+  .bb i{width:15px;height:22px;border-radius:4px;display:grid;place-items:center;font:800 13px ui-monospace,Consolas,monospace;font-style:normal;color:#fff;background:#1d1a3c;border:1px solid #5df08a}
+  .bb i:nth-child(2){border-color:#ffd23f}
+  .sdk{display:grid;grid-template-columns:repeat(3,15px);grid-template-rows:repeat(3,15px);gap:1px;padding:2px;border:2px solid #b9b6ff;border-radius:5px;background:#141228}
+  .sdk i{display:grid;place-items:center;font:700 10px ui-monospace,Consolas,monospace;font-style:normal;color:#7fe9ff;background:rgba(120,110,255,.12)}
+  .sdk i.g{color:#fff}
+  .rt{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7dff9e,#14a84c);box-shadow:0 0 14px rgba(93,240,138,.6);display:grid;place-items:center;font:800 11px ui-monospace,Consolas,monospace;color:#04220f}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -118,6 +125,21 @@
       <div class="txt"><b>DS 오목</b><span>AI와 오목 한 판!<br>난이도는 직접 또는 자동 조절</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="baseball.html" href="baseball.html">
+      <div class="icon"><div class="bb"><i>3</i><i>?</i><i>7</i></div></div>
+      <div class="txt"><b>DS 숫자 야구</b><span>스트라이크·볼 힌트로<br>숨은 숫자를 10번 안에 맞혀요</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="sudoku.html" href="sudoku.html">
+      <div class="icon"><div class="sdk"><i class="g">5</i><i></i><i>3</i><i></i><i class="g">9</i><i></i><i>1</i><i></i><i class="g">7</i></div></div>
+      <div class="txt"><b>DS 스도쿠</b><span>가로·세로·3×3 칸에 1~9를<br>채우는 퍼즐 (쉬움~어려움)</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="reaction.html" href="reaction.html">
+      <div class="icon"><div class="rt">ms</div></div>
+      <div class="txt"><b>DS 반응속도</b><span>초록색으로 바뀌는 순간 톡!<br>5번 평균으로 기록을 재요</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -127,7 +149,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '29';
+    var B = '30';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
