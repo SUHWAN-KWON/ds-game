@@ -889,7 +889,7 @@
     cancelDrag();
     board = emptyBoard();
     score = 0; lines = 0; level = 1; beatRecord = false;
-    dropTimer = 0; clearAnim = null;
+    dropTimer = 0; clearAnim = null; playMs = 0;
     bag = []; queue = [nextKey()];
     cur = null;
     autoRot = true;
@@ -985,7 +985,7 @@
   function showStart(){
     var msg = high > 0 ? '지금까지 최고점수 <b>' + fmt(high) + '</b>점' : '첫 게임이에요. 천천히 해봐요!';
     showOverlay({
-      kicker: 'PLAYER 1 · v8',
+      kicker: 'PLAYER 1 · v9',
       title: 'DS 테트리스',
       msg: msg,
       btn: '시작하기',
@@ -1229,8 +1229,14 @@
   }
 
   /* ---------- main loop ---------- */
+  // On top of the level steps, the fall speed creeps up the longer a game runs:
+  // +1% every ~1.8s of play (pauses don't count) → about 2x faster after 3 minutes.
+  var playMs = 0;
+  var SPEEDUP_SEC = 180;
   function dropInterval(){
-    return Math.max(70, 900 - (level-1)*78);
+    var base = 900 - (level-1)*78;
+    var speed = 1 + (playMs / 1000) / SPEEDUP_SEC;
+    return Math.max(70, base / speed);
   }
 
   var lastT = 0;
@@ -1240,6 +1246,7 @@
     lastT = t;
 
     if(state === 'playing'){
+      playMs += dt;
       if(clearAnim){
         clearAnim.t += dt;
         if(clearAnim.t >= clearAnim.dur) finishClear();
@@ -1529,7 +1536,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='8';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='9';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
