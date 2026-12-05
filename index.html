@@ -104,7 +104,7 @@
     </a>
     <a class="card" data-href="davinci.html" href="davinci.html">
       <div class="icon"><div class="nc"><i class="b">2</i><i class="q">?</i><i class="w">7</i></div></div>
-      <div class="txt"><b>DS 다빈치 코드</b><span>AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)</span></div>
+      <div class="txt"><b>DS 넘버 코드</b><span>AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)</span></div>
       <div class="go">›</div>
     </a>
   </nav>
@@ -116,7 +116,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '13';
+    var B = '14';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
