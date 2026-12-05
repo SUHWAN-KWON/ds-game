@@ -53,7 +53,25 @@
   .tile.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .tile.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
   /* hidden opponent tiles: the colour shows, the number stays hidden */
-  .tile.back{font-size:22px}
+  /* tile sizes by number of players (2–3 players: big, 4 players: still fits one screen) */
+  body.n2 #opps .tile, body.n2 .drawn .tile, body.n3 #opps .tile, body.n3 .drawn .tile{width:52px;height:72px;font-size:30px;border-radius:8px}
+  body.n4 #opps .tile, body.n4 .drawn .tile{width:46px;height:64px;font-size:26px}
+  body.n2 .me .tile, body.n3 .me .tile{width:56px;height:78px;font-size:32px;border-radius:9px}
+  body.n4 .me .tile{width:52px;height:72px;font-size:29px}
+  /* when the hands grow and the page would need scrolling, step the tiles down (fit1, then fit2) */
+  body.fit1 #opps .tile, body.fit1 .drawn .tile{width:46px;height:64px;font-size:26px}
+  body.fit1 .me .tile{width:50px;height:70px;font-size:28px}
+  body.fit2 #opps .tile, body.fit2 .drawn .tile{width:40px;height:56px;font-size:23px;border-radius:7px}
+  body.fit2 .me .tile{width:46px;height:64px;font-size:26px;border-radius:7px}
+  body.fit3 #opps .tile, body.fit3 .drawn .tile{width:38px;height:52px;font-size:21px;border-radius:6px}
+  body.fit3 .me .tile{width:42px;height:58px;font-size:24px;border-radius:6px}
+  body.fit3 .tiles{gap:9px 4px}
+  .tile.joker{font-size:.8em;color:#ffd23f;text-shadow:0 0 6px rgba(255,210,63,.6)}
+  .tile.w.joker{color:#c48a00;text-shadow:none}
+  .pick.joker{color:#ffd23f}
+  .pick.w.joker{color:#c48a00}
+  /* opponents sit across the table: their smallest number is on my right */
+  #opps .tiles{flex-direction:row-reverse}
   .tile.back.b{background:repeating-linear-gradient(45deg,#2a2a34 0 6px,#1d1d25 6px 12px);border:2px solid #8a8aa0;color:rgba(255,255,255,.6)}
   .tile.back.w{background:repeating-linear-gradient(45deg,#f6f6fb 0 6px,#e3e3ee 6px 12px);border:2px solid #8f8fa6;color:rgba(20,20,28,.5)}
   .seatHead .comp{font-size:12px;color:#cfcdf0;white-space:nowrap}
@@ -106,7 +124,7 @@
   .sheet p{margin:0 0 10px;font-size:12px;color:var(--dim)}
   .pickRow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   .pickRow span{width:30px;font-size:12px;color:var(--dim);flex:0 0 auto}
-  .pickGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;flex:1}
+  .pickGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;flex:1}
   .pick{height:52px;border-radius:9px;cursor:pointer;font-family:var(--mono);font-weight:800;font-size:21px}
   .pick.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .pick.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
@@ -216,10 +234,11 @@
     <div class="rules">
       <h4>타일</h4>
       <ul>
-        <li>검정 0~11, 흰색 0~11 — 모두 24개 (조커 없음)</li>
+        <li>검정 0~11 + 조커, 흰색 0~11 + 조커 — 모두 26개</li>
         <li>내 타일은 왼쪽→오른쪽 <b>작은 수부터</b>. 같은 숫자면 <b>검정이 왼쪽</b>.</li>
+        <li><b>조커(★)</b>는 숫자 순서와 상관없이 줄의 <b>아무 자리에나 무작위로</b> 들어가요. 추리할 때 「조커」로 맞힐 수 있어요.</li>
         <li>처음에 각자 4개씩(4인이면 3개씩) 받아요. 남은 타일은 가운데 더미.</li>
-        <li>내 타일은 나만 보여요. 상대 타일은 <b>색만 보이고 숫자는 가려져요</b>. <b>자리 순서</b>도 보이니 힌트가 돼요.</li>
+        <li>내 타일은 나만 보여요. 상대 타일은 <b>색만 보이고 숫자는 가려져요</b>. 상대는 마주 앉아 있어서 내가 볼 때 <b>작은 수가 오른쪽</b>이에요. <b>자리 순서</b>도 보이니 힌트가 돼요.</li>
       </ul>
       <h4>내 차례</h4>
       <ol>
@@ -259,8 +278,13 @@
 (function(){
   'use strict';
   /* ---------- model ---------- */
-  function KEY(t){ return t.n * 2 + (t.c === 'b' ? 0 : 1); }   // black before white for the same number
+  // n 0–11 = numbers, n 12 = joker (one black, one white). key 0–23 numbers (black before white), 24/25 jokers
+  var JN = 12;
+  function KEY(t){ return t.n * 2 + (t.c === 'b' ? 0 : 1); }
+  function isJ(t){ return t.n === JN; }
   function cName(c){ return c === 'b' ? '검정' : '흰색'; }
+  function tName(n, c){ return cName(c) + ' ' + (n === JN ? '조커' : n); }
+  function face(n){ return n === JN ? '★' : n; }
   var NAMES = ['나', 'AI 1', 'AI 2', 'AI 3'];
   var players = [], deck = [], cur = 0, drawn = null, phase = 'idle', over = true;
   var wrong = {};            // tile id -> ['5b', '7w', …] public wrong guesses
@@ -271,10 +295,23 @@
   function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function makeDeck(){
     var d = [], id = 0;
-    ['b', 'w'].forEach(function(c){ for(var n = 0; n <= 11; n++) d.push({ id: id++, n: n, c: c, open: false }); });
+    ['b', 'w'].forEach(function(c){ for(var n = 0; n <= JN; n++) d.push({ id: id++, n: n, c: c, open: false }); });
     return shuffle(d);
   }
-  function sortHand(h){ h.sort(function(a, b){ return KEY(a) - KEY(b); }); }
+  // numbers go to their sorted place among the numbers; a joker goes to a random place in the row
+  function placeTile(h, t){
+    if(isJ(t)){ h.splice(Math.floor(Math.random() * (h.length + 1)), 0, t); return; }
+    for(var i = 0; i < h.length; i++){ if(!isJ(h[i]) && KEY(h[i]) > KEY(t)){ h.splice(i, 0, t); return; } }
+    h.push(t);
+  }
+  function dealHand(tiles){
+    var h = [], nums = tiles.filter(function(t){ return !isJ(t); }).sort(function(a, b){ return KEY(a) - KEY(b); });
+    nums.forEach(function(t){ h.push(t); });
+    tiles.filter(isJ).forEach(function(t){ placeTile(h, t); });
+    return h;
+  }
+  // position as I see it on screen: my row reads left→right, opponents sit across so their row is mirrored
+  function posName(owner, i){ return '왼쪽에서 ' + (owner.human ? i + 1 : owner.hand.length - i) + '번째'; }
   function hidden(p){ return p.hand.filter(function(t){ return !t.open; }); }
   function alive(){ return players.filter(function(p){ return !p.out; }); }
   function human(){ return players[0]; }
@@ -285,10 +322,10 @@
   /* ---------- game flow ---------- */
   function newGame(n){
     clearTimers();
-    count = n; deck = makeDeck(); players = []; wrong = {}; outOrder = []; drawn = null; sel = null; choice = null; aiSel = null;
+    count = n; document.body.className = 'n' + n; deck = makeDeck(); players = []; wrong = {}; outOrder = []; drawn = null; sel = null; choice = null; aiSel = null;
     var per = n === 4 ? 3 : 4;
     for(var i = 0; i < n; i++){
-      var hand = deck.splice(0, per); sortHand(hand);
+      var hand = dealHand(deck.splice(0, per));
       players.push({ name: NAMES[i], human: i === 0, hand: hand, out: false });
     }
     over = false; cur = 0;
@@ -325,7 +362,7 @@
   function insertDrawn(open){
     if(!drawn) return;
     drawn.open = open;
-    players[cur].hand.push(drawn); sortHand(players[cur].hand);
+    placeTile(players[cur].hand, drawn);
     drawn = null;
   }
 
@@ -348,7 +385,7 @@
 
   function resolveGuess(owner, tile, n, c){
     var p = players[cur];
-    var label = cName(c) + ' ' + n;
+    var label = tName(n, c);
     var who = p.human ? '나' : p.name;
     if(tile.n === n && tile.c === c){
       tile.open = true;
@@ -366,7 +403,7 @@
       if(drawn){
         var d = drawn;
         insertDrawn(true);
-        say(sayText() + '<br>뽑은 타일(' + cName(d.c) + ' ' + d.n + ')을 공개한 채 넣어요.', true);
+        say(sayText() + '<br>뽑은 타일(' + tName(d.n, d.c) + ')을 공개한 채 넣어요.', true);
         checkOut(p); render();
         later(endTurn, isHumanTurn() ? 1300 : 1000);
       } else if(isHumanTurn()){
@@ -374,7 +411,7 @@
         say(sayText() + '<br>더미가 비었어요. <b>내 숨긴 타일 하나</b>를 눌러 공개하세요.', true);
       } else {
         var t = aiPickSelfReveal(p); t.open = true;
-        say(sayText() + '<br>' + p.name + '가 자기 타일(' + cName(t.c) + ' ' + t.n + ')을 공개해요.', true);
+        say(sayText() + '<br>' + p.name + '가 자기 타일(' + tName(t.n, t.c) + ')을 공개해요.', true);
         checkOut(p); render();
         later(endTurn, 1000);
       }
@@ -389,17 +426,33 @@
   }
 
   /* ---------- AI ---------- */
-  // possible keys (0–23) for hidden tile idx of owner, as seen by viewer
+  // possible keys (0–25) for hidden tile idx of owner, as seen by viewer.
+  // Numbers are sorted among themselves; a joker can sit anywhere, so hidden tiles between this one and an
+  // open number only push the bound when they cannot all be jokers.
   function candidates(viewer, owner, idx){
     var h = owner.hand, L = h.length, t = h[idx];
-    var lo = idx, hi = 23 - (L - 1 - idx);
-    for(var j = idx - 1; j >= 0; j--){ if(h[j].open){ lo = Math.max(lo, KEY(h[j]) + (idx - j)); break; } }
-    for(var k = idx + 1; k < L; k++){ if(h[k].open){ hi = Math.min(hi, KEY(h[k]) - (k - idx)); break; } }
     var known = {};
     players.forEach(function(q){ q.hand.forEach(function(x){ if(x.open || q === viewer) known[KEY(x)] = 1; }); });
     if(viewer === players[cur] && drawn) known[KEY(drawn)] = 1;
+    var freeJ = (known[24] ? 0 : 1) + (known[25] ? 0 : 1);       // jokers the viewer has not seen yet
+    var lo = 0, hi = 23, hid = 0, j, k;
+    for(j = idx - 1; j >= 0; j--){
+      if(h[j].open && !isJ(h[j])){ lo = KEY(h[j]) + 1; break; }
+      if(!h[j].open) hid++;
+    }
+    lo += Math.max(0, hid - freeJ);
+    hid = 0;
+    for(k = idx + 1; k < L; k++){
+      if(h[k].open && !isJ(h[k])){ hi = KEY(h[k]) - 1; break; }
+      if(!h[k].open) hid++;
+    }
+    hi -= Math.max(0, hid - freeJ);
     var bad = wrong[t.id] || [], out = [];
-    for(var key = lo; key <= hi; key++){
+    var keys = [];
+    for(var key = lo; key <= hi; key++) keys.push(key);
+    keys.push(24, 25);
+    for(var q = 0; q < keys.length; q++){
+      key = keys[q];
       if(known[key]) continue;
       var n = key >> 1, c = (key & 1) ? 'w' : 'b';
       if(bad.indexOf(n + c) >= 0) continue;
@@ -428,7 +481,7 @@
     if(!b){ insertDrawn(false); render(); later(endTurn, 600); return; }
     var key = b.cs[Math.floor(Math.random() * b.cs.length)];
     aiSel = b.t; render();
-    say('<b>' + p.name + '</b> → ' + b.o.name + '의 ' + (b.i + 1) + '번째 타일을 노려요… (후보 ' + b.cs.length + '개)');
+    say('<b>' + p.name + '</b> → ' + b.o.name + '의 ' + posName(b.o, b.i) + ' 타일을 노려요… (후보 ' + b.cs.length + '개)');
     later(function(){ aiSel = null; resolveGuess(b.o, b.t, key >> 1, (key & 1) ? 'w' : 'b'); }, 1000);
   }
 
@@ -460,14 +513,13 @@
   function onOppTile(owner, tile){
     if(!isHumanTurn() || phase !== 'guess' || owner.out || tile.open) return;
     sel = { owner: owner, tile: tile }; choice = null;
-    var idx = owner.hand.indexOf(tile) + 1;
-    document.getElementById('sheetTitle').textContent = owner.name + '의 ' + idx + '번째 타일 추리';
+    document.getElementById('sheetTitle').textContent = owner.name + '의 ' + posName(owner, owner.hand.indexOf(tile)) + ' 타일 추리';
     buildPicks(); render(); openSheet();
   }
   function onMyTile(tile){
     if(!isHumanTurn() || phase !== 'selfReveal' || tile.open) return;
     tile.open = true; flashTile(tile, 'bad');
-    say('내 타일(' + cName(tile.c) + ' ' + tile.n + ')을 공개했어요.', true);
+    say('내 타일(' + tName(tile.n, tile.c) + ')을 공개했어요.', true);
     checkOut(human()); phase = 'idle'; render();
     later(endTurn, 1000);
   }
@@ -478,10 +530,10 @@
     var bad = sel ? (wrong[sel.tile.id] || []) : [];
     ['b', 'w'].forEach(function(c){
       var g = document.getElementById(c === 'b' ? 'pickB' : 'pickW'); g.innerHTML = '';
-      for(var n = 0; n <= 11; n++){
+      for(var n = 0; n <= JN; n++){
         var b = document.createElement('button'); b.type = 'button';
-        b.className = 'pick ' + c; b.textContent = n;
-        b.setAttribute('aria-label', cName(c) + ' ' + n);
+        b.className = 'pick ' + c + (n === JN ? ' joker' : ''); b.textContent = face(n);
+        b.setAttribute('aria-label', tName(n, c));
         // numbers I can already see (my tiles, the one I drew, open tiles) or already guessed wrong on this tile are dimmed
         if(known[n * 2 + (c === 'b' ? 0 : 1)] || bad.indexOf(n + c) >= 0) b.classList.add('no');
         (function(n, c, b){
@@ -490,7 +542,7 @@
             Array.prototype.forEach.call(document.querySelectorAll('.pick'), function(x){ x.classList.remove('on'); });
             b.classList.add('on');
             document.getElementById('confirmBtn').disabled = false;
-            document.getElementById('confirmBtn').textContent = cName(c) + ' ' + n + '(으)로 확인';
+            document.getElementById('confirmBtn').textContent = tName(n, c) + '(으)로 확인';
           });
         })(n, c, b);
         g.appendChild(b);
@@ -517,8 +569,9 @@
   function tileEl(t, faceUp, cls){
     var d = document.createElement('div');
     d.className = 'tile ' + (faceUp ? t.c : 'back ' + t.c) + (cls ? ' ' + cls : '');
-    d.textContent = faceUp ? t.n : '?';
-    d.setAttribute('aria-label', faceUp ? cName(t.c) + ' ' + t.n : cName(t.c) + ' 숨긴 타일');
+    d.textContent = faceUp ? face(t.n) : '?';
+    if(faceUp && isJ(t)) d.classList.add('joker');
+    d.setAttribute('aria-label', faceUp ? tName(t.n, t.c) : cName(t.c) + ' 숨긴 타일');
     d.dataset.id = t.id;
     return d;
   }
@@ -610,7 +663,18 @@
       else if(players.length) hint.textContent = players[cur].name + ' 생각 중…';
       act.appendChild(hint);
     }
+    fitScreen();
   }
+
+  // big tiles first; shrink one step at a time only while the page is taller than the screen
+  function fitScreen(){
+    var b = document.body, steps = ['', 'fit1', 'fit2', 'fit3'];
+    b.classList.remove('fit1', 'fit2', 'fit3');
+    for(var i = 1; i < steps.length && document.documentElement.scrollHeight > window.innerHeight + 1; i++){
+      b.classList.remove('fit1', 'fit2', 'fit3'); b.classList.add(steps[i]);
+    }
+  }
+  window.addEventListener('resize', function(){ if(players.length) fitScreen(); });
 
   function showResult(){
     var ranking = alive().concat(outOrder.slice().reverse());
@@ -674,14 +738,16 @@
       return players.map(function(p){ return p.name + ':' + p.hand.map(function(t){ return (t.open ? '' : '*') + t.n + t.c; }).join(' ') + (p.out ? '(out)' : ''); }).join(' | ');
     },
     ranking: function(){ return alive().concat(outOrder.slice().reverse()).map(function(p){ return p.name; }); },
-    sorted: function(){ return players.every(function(p){ for(var i = 1; i < p.hand.length; i++) if(KEY(p.hand[i-1]) >= KEY(p.hand[i])) return false; return true; }); },
+    sorted: function(){ return players.every(function(p){ var ns = p.hand.filter(function(t){ return !isJ(t); }); for(var i = 1; i < ns.length; i++) if(KEY(ns[i-1]) >= KEY(ns[i])) return false; return true; }); },
+    jokers: function(){ return players.map(function(p){ return p.hand.filter(isJ).length; }).join(','); },
+    candOk: function(){ var ok = true; players.forEach(function(v){ players.forEach(function(o){ if(o === v) return; o.hand.forEach(function(t, i){ if(!t.open && candidates(v, o, i).indexOf(KEY(t)) < 0) ok = false; }); }); }); return ok; },
     total: function(){ return deck.length + (drawn ? 1 : 0) + players.reduce(function(s, p){ return s + p.hand.length; }, 0); }
   };
 })();
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='17';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='18';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
