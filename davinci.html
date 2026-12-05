@@ -122,7 +122,6 @@
   @keyframes bad{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 
   .me .tile{--tw:46px;--th:64px;font-size:27px}
-  .me .tile.hid{outline:2px dashed rgba(176,107,255,.7);outline-offset:-4px}
   /* opponent tile whose number I can already work out: the number is written on its face in gold */
   .tile.known.b{color:var(--gold);text-shadow:0 0 8px rgba(255,210,63,.6)}
   .tile.known.w{color:#c46a00}
@@ -292,7 +291,7 @@
       </ul>
       <h4>표시</h4>
       <ul>
-        <li><b>눕힌 타일</b>(테이블에 쓰러진 모양) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일(내 것은 보라 점선)</li>
+        <li><b>눕힌 타일</b>(테이블에 쓰러진 모양) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일</li>
         <li>단서만으로 숫자가 하나로 좁혀진 상대 타일에는 그 숫자가 <b>금색</b>으로 적혀요(✓ = 확정, ? = 조커일 수도 있음)</li>
         <li>검정 「?」 / 흰색 「?」 = 숫자가 가려진 상대 타일(색은 처음부터 보여요)</li>
       </ul>
@@ -857,7 +856,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='25';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='26';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
