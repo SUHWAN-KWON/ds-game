@@ -66,6 +66,10 @@
   body.fit3 #opps .tile, body.fit3 .drawn .tile{width:38px;height:52px;font-size:21px;border-radius:6px}
   body.fit3 .me .tile{width:42px;height:58px;font-size:24px;border-radius:6px}
   body.fit3 .tiles{gap:9px 4px}
+  .slot{flex:0 0 auto;width:24px;align-self:stretch;min-height:56px;border-radius:7px;border:2px dashed var(--gold);background:rgba(255,210,63,.14);
+    color:var(--gold);font:800 20px/1 var(--kor);cursor:pointer;padding:0;animation:slotPulse 1.1s ease-in-out infinite}
+  .slot:active{background:rgba(255,210,63,.4)}
+  @keyframes slotPulse{50%{background:rgba(255,210,63,.3)}}
   .tile.joker{font-size:.8em;color:#ffd23f;text-shadow:0 0 6px rgba(255,210,63,.6)}
   .tile.w.joker{color:#c48a00;text-shadow:none}
   .pick.joker{color:#ffd23f}
@@ -129,7 +133,7 @@
   .pick.b{background:linear-gradient(180deg,#30303b,#121219);color:#fff;border:1px solid #5a5a6a}
   .pick.w{background:linear-gradient(180deg,#ffffff,#d8d8e4);color:#14141c;border:1px solid #a9a9b8}
   .pick.on{box-shadow:0 0 0 3px var(--gold),0 0 12px rgba(255,210,63,.7)}
-  .pick.no{opacity:.25;text-decoration:line-through}
+  .pick.no{opacity:.22;text-decoration:line-through;cursor:not-allowed}
   .sheetBtns{display:flex;gap:8px;margin-top:6px}
 
   /* overlays */
@@ -236,7 +240,7 @@
       <ul>
         <li>검정 0~11 + 조커, 흰색 0~11 + 조커 — 모두 26개</li>
         <li>내 타일은 왼쪽→오른쪽 <b>작은 수부터</b>. 같은 숫자면 <b>검정이 왼쪽</b>.</li>
-        <li><b>조커(★)</b>는 숫자 순서와 상관없이 줄의 <b>아무 자리에나 무작위로</b> 들어가요. 추리할 때 「조커」로 맞힐 수 있어요.</li>
+        <li><b>조커(★)</b>는 숫자 순서와 상관없이 줄의 <b>아무 자리에나 무작위로</b> 들어가요. <b>내 조커는 내가 놓을 자리를 골라요</b>(AI 조커는 무작위). 추리할 때 「조커」로 맞힐 수 있어요.</li>
         <li>처음에 각자 4개씩(4인이면 3개씩) 받아요. 남은 타일은 가운데 더미.</li>
         <li>내 타일은 나만 보여요. 상대 타일은 <b>색만 보이고 숫자는 가려져요</b>. 상대는 마주 앉아 있어서 내가 볼 때 <b>작은 수가 오른쪽</b>이에요. <b>자리 순서</b>도 보이니 힌트가 돼요.</li>
       </ul>
@@ -290,6 +294,7 @@
   var wrong = {};            // tile id -> ['5b', '7w', …] public wrong guesses
   var outOrder = [];         // eliminated players, first out first
   var count = 2, sel = null, choice = null, aiSel = null;
+  var placing = null;        // { tile, open, then } while I choose where my joker goes
   var SPEED = 1, autoHuman = false, timers = [];
 
   function shuffle(a){ for(var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -324,14 +329,41 @@
     clearTimers();
     count = n; document.body.className = 'n' + n; deck = makeDeck(); players = []; wrong = {}; outOrder = []; drawn = null; sel = null; choice = null; aiSel = null;
     var per = n === 4 ? 3 : 4;
+    placing = null;
+    var myJokers = [];
     for(var i = 0; i < n; i++){
-      var hand = dealHand(deck.splice(0, per));
-      players.push({ name: NAMES[i], human: i === 0, hand: hand, out: false });
+      var tiles = deck.splice(0, per);
+      if(i === 0 && !autoHuman){                 // my jokers: I choose their places after the deal
+        myJokers = tiles.filter(isJ);
+        tiles = tiles.filter(function(t){ return !isJ(t); });
+      }
+      players.push({ name: NAMES[i], human: i === 0, hand: dealHand(tiles), out: false });
     }
     over = false; cur = 0;
     hide('startOv'); hide('resultOv'); closeSheet();
-    say('게임 시작! <b>내 차례</b>예요.');
-    startTurn();
+    (function next(){
+      if(myJokers.length){ askPlace(myJokers.shift(), false, next); return; }
+      say('게임 시작! <b>내 차례</b>예요.');
+      startTurn();
+    })();
+  }
+
+  // let me pick where a joker goes in my row (tap one of the + gaps)
+  function askPlace(tile, open, then){
+    placing = { tile: tile, open: open, then: then };
+    phase = 'placeJoker'; render();
+    say('조커(' + cName(tile.c) + ')가 들어왔어요! 내 줄에서 <b>놓을 자리(+)</b>를 누르세요.');
+  }
+  function onSlot(i){
+    if(!placing) return;
+    var pl = placing; placing = null;
+    pl.tile.open = pl.open;
+    human().hand.splice(i, 0, pl.tile);
+    if(drawn === pl.tile) drawn = null;
+    phase = 'idle';
+    flashTile(pl.tile, 'ok'); beep(660, 100);
+    render();
+    pl.then();
   }
 
   function startTurn(){
@@ -359,11 +391,12 @@
     startTurn();
   }
 
-  function insertDrawn(open){
-    if(!drawn) return;
-    drawn.open = open;
-    placeTile(players[cur].hand, drawn);
-    drawn = null;
+  // put the drawn tile into the current player's row; when it is my joker I choose the place, then `then` runs
+  function insertDrawn(open, then){
+    var p = players[cur];
+    if(drawn && then && p.human && !autoHuman && !over && isJ(drawn)){ askPlace(drawn, open, then); return; }
+    if(drawn){ drawn.open = open; placeTile(p.hand, drawn); drawn = null; }
+    if(then) then();
   }
 
   function checkOut(p){
@@ -401,11 +434,13 @@
       flashTile(tile, 'bad'); beep(220, 220);
       say(who + ' → ' + owner.name + '의 타일을 <b>' + label + '</b>(으)로 추리 — <span class="bad">틀렸어요</span>');
       if(drawn){
-        var d = drawn;
-        insertDrawn(true);
-        say(sayText() + '<br>뽑은 타일(' + tName(d.n, d.c) + ')을 공개한 채 넣어요.', true);
-        checkOut(p); render();
-        later(endTurn, isHumanTurn() ? 1300 : 1000);
+        var d = drawn, base = sayText();
+        phase = 'idle';
+        insertDrawn(true, function(){
+          say(base + '<br>뽑은 타일(' + tName(d.n, d.c) + ')을 공개한 채 넣어요.', true);
+          checkOut(p); render();
+          later(endTurn, isHumanTurn() ? 1300 : 1000);
+        });
       } else if(isHumanTurn()){
         phase = 'selfReveal'; render();
         say(sayText() + '<br>더미가 비었어요. <b>내 숨긴 타일 하나</b>를 눌러 공개하세요.', true);
@@ -530,6 +565,8 @@
     var bad = sel ? (wrong[sel.tile.id] || []) : [];
     // the tile's colour is visible, so only that colour's numbers are offered
     var tc = sel ? sel.tile.c : null;
+    // numbers that cannot be on this tile (seen elsewhere, out of order with its open neighbours, already guessed wrong) are disabled
+    var cand = sel ? candidates(human(), sel.owner, sel.owner.hand.indexOf(sel.tile)) : null;
     document.getElementById('rowB').style.display = tc === 'w' ? 'none' : '';
     document.getElementById('rowW').style.display = tc === 'b' ? 'none' : '';
     ['b', 'w'].forEach(function(c){
@@ -540,7 +577,8 @@
         b.className = 'pick ' + c + (n === JN ? ' joker' : ''); b.textContent = face(n);
         b.setAttribute('aria-label', tName(n, c));
         // numbers I can already see (my tiles, the one I drew, open tiles) or already guessed wrong on this tile are dimmed
-        if(known[n * 2 + (c === 'b' ? 0 : 1)] || bad.indexOf(n + c) >= 0) b.classList.add('no');
+        var key = n * 2 + (c === 'b' ? 0 : 1);
+        if(known[key] || bad.indexOf(n + c) >= 0 || (cand && cand.indexOf(key) < 0)){ b.classList.add('no'); b.disabled = true; }
         (function(n, c, b){
           b.addEventListener('click', function(){
             choice = { n: n, c: c };
@@ -628,7 +666,14 @@
       ms.className = 'seat me' + (!over && cur === 0 ? ' turn' : '') + (me.out ? ' out' : '');
       ms.appendChild(seatHead(me, 0));
       var row = document.createElement('div'); row.className = 'tiles';
-      me.hand.forEach(function(t){
+      function slot(i){
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.textContent = '+';
+        b.setAttribute('aria-label', '조커를 ' + (i + 1) + '번째 자리에 놓기');
+        b.addEventListener('click', function(){ onSlot(i); });
+        row.appendChild(b);
+      }
+      me.hand.forEach(function(t, i){
+        if(placing) slot(i);
         var cls = t.open ? 'shown' : 'hid';
         var canPick = isHumanTurn() && phase === 'selfReveal' && !t.open;
         if(canPick) cls += ' target';
@@ -637,6 +682,7 @@
         if(canPick) el.addEventListener('click', function(){ onMyTile(t); });
         row.appendChild(el);
       });
+      if(placing) slot(me.hand.length);
       ms.appendChild(row);
       var lg = document.createElement('div'); lg.className = 'legend';
       lg.innerHTML = '<span><i></i>공개됨</span><span><s></s>아직 숨김</span>';
@@ -645,7 +691,10 @@
 
     document.getElementById('deckEl').textContent = deck.length;
     var db = document.getElementById('drawnBox'); db.innerHTML = '';
-    if(drawn && !over){
+    if(placing){
+      var pl = document.createElement('span'); pl.textContent = '놓을 조커'; db.appendChild(pl);
+      db.appendChild(tileEl(placing.tile, true, 'sel'));
+    } else if(drawn && !over){
       var lab = document.createElement('span');
       var mine = players[cur].human;
       lab.textContent = (mine ? '내가' : players[cur].name + '가') + ' 뽑은 타일';
@@ -658,13 +707,14 @@
       var go = document.createElement('button'); go.className = 'btn go'; go.type = 'button'; go.textContent = '계속 추리';
       go.addEventListener('click', function(){ phase = 'guess'; render(); say('좋아요! 다른 숨긴 타일을 눌러 계속 추리하세요.'); });
       var st = document.createElement('button'); st.className = 'btn stop'; st.type = 'button'; st.textContent = '턴 끝내기';
-      st.addEventListener('click', function(){ insertDrawn(false); phase = 'idle'; render(); say('턴을 마쳤어요. 뽑은 타일은 숨긴 채 넣었어요.'); later(endTurn, 700); });
+      st.addEventListener('click', function(){ phase = 'idle'; insertDrawn(false, function(){ render(); say('턴을 마쳤어요. 뽑은 타일은 숨긴 채 넣었어요.'); later(endTurn, 700); }); });
       act.appendChild(go); act.appendChild(st);
     } else {
       var hint = document.createElement('div'); hint.className = 'hint';
       if(over) hint.textContent = '게임이 끝났어요';
       else if(isHumanTurn() && phase === 'guess') hint.textContent = '빛나는 상대 타일을 눌러 추리하세요';
       else if(isHumanTurn() && phase === 'selfReveal') hint.textContent = '공개할 내 타일을 누르세요';
+      else if(placing) hint.textContent = '내 줄의 + 자리를 눌러 조커를 놓으세요';
       else if(players.length) hint.textContent = players[cur].name + ' 생각 중…';
       act.appendChild(hint);
     }
@@ -744,6 +794,12 @@
     },
     ranking: function(){ return alive().concat(outOrder.slice().reverse()).map(function(p){ return p.name; }); },
     sorted: function(){ return players.every(function(p){ var ns = p.hand.filter(function(t){ return !isJ(t); }); for(var i = 1; i < ns.length; i++) if(KEY(ns[i-1]) >= KEY(ns[i])) return false; return true; }); },
+    testJoker: function(){ for(var i = 0; i < deck.length; i++){ if(isJ(deck[i])){ var t = deck.splice(i, 1)[0]; askPlace(t, false, function(){ phase = 'guess'; render(); }); return true; } } return false; },
+    setDrawnJoker: function(){ if(drawn && isJ(drawn)) return true; for(var i = 0; i < deck.length; i++){ if(isJ(deck[i])){ var t = deck[i]; deck[i] = drawn; drawn = t; render(); return true; } } return false; },
+    peek: function(id){ var r = null; players.forEach(function(p){ p.hand.forEach(function(t){ if(t.id === +id) r = face(t.n) + t.c; }); }); return r; },
+    panelCheck: function(){ var ok = 0, bad = 0, en = 0; players.forEach(function(o){ if(o.human || o.out) return; o.hand.forEach(function(t){ if(t.open) return; sel = { owner: o, tile: t }; buildPicks(); var btn = [].filter.call(document.querySelectorAll('.pick'), function(b){ return b.textContent == face(t.n) && b.classList.contains(t.c); })[0]; if(btn && !btn.disabled) ok++; else bad++; en += document.querySelectorAll('.pick:not(.no)').length; }); }); sel = null; return [ok, bad, en]; },
+    myRow: function(){ return human().hand.map(function(t){ return face(t.n) + t.c; }).join(' '); },
+    get placing(){ return !!placing; },
     jokers: function(){ return players.map(function(p){ return p.hand.filter(isJ).length; }).join(','); },
     candOk: function(){ var ok = true; players.forEach(function(v){ players.forEach(function(o){ if(o === v) return; o.hand.forEach(function(t, i){ if(!t.open && candidates(v, o, i).indexOf(KEY(t)) < 0) ok = false; }); }); }); return ok; },
     total: function(){ return deck.length + (drawn ? 1 : 0) + players.reduce(function(s, p){ return s + p.hand.length; }, 0); }
@@ -752,7 +808,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='20';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='21';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
