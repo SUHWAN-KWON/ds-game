@@ -86,10 +86,24 @@
   .tile.target:active{transform:translateY(2px)}
   .tile.sel{box-shadow:0 0 0 2px #08080f,0 0 0 5px var(--gold),0 0 16px rgba(255,210,63,.85);transform:translateY(-3px)}
   /* revealed tiles lie down (wide and low, like a tile tipped over on the table); hidden tiles stay standing */
-  .tile.shown{width:calc(var(--th) * .96);height:calc(var(--tw) * .84);border-radius:6px}
-  .tile.shown.b{box-shadow:0 5px 0 #000,0 6px 8px rgba(0,0,0,.5)}
-  .tile.shown.w{box-shadow:0 5px 0 #8e8ea4,0 6px 8px rgba(0,0,0,.5)}
-  .tile.shown::after{content:"";position:absolute;left:3px;right:3px;bottom:-11px;height:4px;border-radius:2px;background:var(--gold);box-shadow:0 0 6px rgba(255,210,63,.8)}
+  /* ---- 3D tiles ----
+     standing (hidden): an upright block, its top edge shows as a thin slab above the face
+     lying (revealed): the block tips back onto the table in perspective, face up, its near edge shows as the front side */
+  .tile{transform-style:preserve-3d}
+  .tile.b{--edge:#3a3a46;--side:#09090d}
+  .tile.w{--edge:#f4f4fa;--side:#b9b9c9}
+  .tile:not(.shown)::before{content:"";position:absolute;left:-2px;right:-2px;bottom:100%;height:7px;border-radius:5px 5px 0 0;
+    background:var(--edge);transform-origin:50% 100%;transform:perspective(60px) rotateX(58deg);pointer-events:none}
+  .tile.w:not(.shown)::before{box-shadow:inset 0 -1px 0 rgba(0,0,0,.12)}
+  .tile.shown{transform-origin:50% 100%;transform:perspective(340px) rotateX(50deg);border-radius:6px;margin-top:calc(var(--th) * -.34)}
+  .tile.shown::before{content:"";position:absolute;left:-2px;right:-2px;top:calc(100% + 1px);height:11px;border-radius:0 0 6px 6px;
+    background:var(--side);transform-origin:50% 0;transform:rotateX(-50deg);pointer-events:none}
+  .tile.shown.w::before{background:linear-gradient(180deg,#cfcfdc,#a6a6b8)}
+  .tile.shown.b::before{background:linear-gradient(180deg,#1a1a22,#000)}
+  .tile.shown::after{content:"";position:absolute;left:8%;right:8%;bottom:-6px;height:16px;border-radius:50%;
+    background:rgba(0,0,0,.55);filter:blur(5px);transform:translateZ(-1px);pointer-events:none}
+  .tile.shown.ok, .tile.shown.bad{animation:tip .55s cubic-bezier(.5,0,.75,1)}
+  @keyframes tip{0%{transform:perspective(340px) rotateX(0)}80%{transform:perspective(340px) rotateX(55deg)}100%{transform:perspective(340px) rotateX(50deg)}}
   .tile.ok{animation:ok .6s ease-out}
   .tile.bad{animation:bad .5s ease-out}
   @keyframes ok{0%{transform:scale(1)}40%{transform:scale(1.25);box-shadow:0 0 18px var(--neon)}100%{transform:scale(1)}}
@@ -263,7 +277,7 @@
       </ul>
       <h4>표시</h4>
       <ul>
-        <li><b>눕힌 타일</b>(가로로 넓고 낮음, 금색 밑줄) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일(내 것은 보라 점선)</li>
+        <li><b>눕힌 타일</b>(테이블에 쓰러진 모양) = 공개된 타일 · <b>세운 타일</b> = 아직 숨겨진 타일(내 것은 보라 점선)</li>
         <li>검정 「?」 / 흰색 「?」 = 숫자가 가려진 상대 타일(색은 처음부터 보여요)</li>
       </ul>
     </div>
@@ -812,7 +826,7 @@
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='22';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='23';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
 </body>
 </html>
