@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 무한 틱택토</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(88vw,330px);aspect-ratio:1;
+    background:rgba(10,10,20,.5);border:1px solid var(--line);border-radius:18px;padding:9px}
+  .cell{position:relative;border-radius:12px;border:1px solid rgba(150,150,230,.2);background:rgba(255,255,255,.035);
+    display:grid;place-items:center;font-size:clamp(38px,13vw,54px);cursor:pointer;color:#fff;padding:0}
+  .cell.x{color:#3ef0dd;text-shadow:0 0 18px rgba(62,240,221,.8)}
+  .cell.o{color:#ff5d73;text-shadow:0 0 18px rgba(255,93,115,.8)}
+  .cell.fade{opacity:.28}
+  .cell.win{background:rgba(255,210,63,.18);border-color:var(--gold);box-shadow:0 0 18px rgba(255,210,63,.45)}
+  .cell:active{transform:translateY(2px)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 무한 틱택토</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>나</small><b id="sc1" class="neon">0</b></div>
+    <div class="ds-st"><small id="l2">AI</small><b id="sc2" class="red">0</b></div>
+    <div class="ds-st"><small>상태</small><b id="st" style="font-size:13px">내 차례</b></div>
+  </div>
+  <div class="wrap">
+    <div class="ds-chips">
+      <button class="ds-chip on" id="mBase" type="button">기본 3×3</button>
+      <button class="ds-chip" id="mInf" type="button">무한 모드</button>
+    </div>
+    <div class="ds-chips">
+      <button class="ds-chip on" id="oAI" type="button">AI 대전</button>
+      <button class="ds-chip" id="o2" type="button">2인 대전</button>
+    </div>
+    <div class="pad" id="pad"></div>
+  </div>
+  <div class="ds-bar"><button class="ds-btn" id="newg" type="button">새 게임</button><button class="ds-btn ghost" id="reset" type="button">점수 초기화</button></div>
+  <div class="ds-hint" id="hint">무한 모드에서는 4번째 돌부터 가장 오래된 내 돌이 사라져요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var board = new Array(9).fill(''), turn = 'X', infinite = false, twoP = false, over = false, busy = false;
+  var queues = { X: [], O: [] }, winLine = null, score = [0, 0];
+  var box = DS.$('#pad'), ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  function hud(){
+    DS.$('#sc1').textContent = score[0];
+    DS.$('#sc2').textContent = score[1];
+    DS.$('#l2').textContent = twoP ? '친구' : 'AI';
+    DS.$('#st').textContent = over ? '한 판 끝' : turn === 'X' ? (twoP ? 'X 차례' : '내 차례') : (twoP ? 'O 차례' : 'AI 차례');
+  }
+  function render(){
+    var html = '';
+    for(var i = 0; i < 9; i++){
+      var v = board[i];
+      var cls = 'cell' + (v ? ' ' + v.toLowerCase() : '');
+      if(winLine && winLine.indexOf(i) >= 0) cls += ' win';
+      else if(infinite && v && queues[v].length >= 3 && queues[v][0] === i) cls += ' fade';
+      html += '<button class="' + cls + '" type="button" data-i="' + i + '">' + (v === 'X' ? '✕' : v === 'O' ? '○' : '') + '</button>';
+    }
+    box.innerHTML = html; hud();
+  }
+  function winner(b){
+    for(var i = 0; i < LINES.length; i++){
+      var L = LINES[i];
+      if(b[L[0]] && b[L[0]] === b[L[1]] && b[L[1]] === b[L[2]]) return L;
+    }
+    return null;
+  }
+  function place(i, who){
+    if(infinite){
+      queues[who].push(i);
+      if(queues[who].length > 3){
+        var old = queues[who].shift();
+        if(board[old] === who) board[old] = '';
+      }
+    }
+    board[i] = who;
+  }
+  function checkEnd(){
+    var w = winner(board);
+    if(w){
+      winLine = w; over = true; render();
+      var xWin = board[w[0]] === 'X';
+      score[xWin ? 0 : 1]++;
+      DS.sfx.win(); hud();
+      setTimeout(function(){
+        ovc.innerHTML = '<h2>' + (xWin ? (twoP ? '✕ 승리!' : '🏆 내가 이겼어요!') : (twoP ? '○ 승리!' : '🤖 AI 승리')) + '</h2>' +
+          '<p>' + (infinite ? '무한 모드' : '기본 모드') + ' 한 판</p>' +
+          '<button class="ds-btn" id="again" type="button">한 번 더</button>' +
+          '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+        ov.classList.add('show');
+        DS.$('#again').onclick = newRound; DS.$('#home').onclick = DS.home;
+      }, 380);
+      return true;
+    }
+    if(board.every(function(v){ return v; })){ over = true; render(); DS.sfx.ok(); DS.toast('무승부!', 900); setTimeout(newRound, 900); return true; }
+    return false;
+  }
+
+  function aiTurn(){
+    busy = true;
+    setTimeout(function(){
+      var mv = pickAI();
+      if(mv >= 0){ place(mv, 'O'); turn = 'X'; }
+      busy = false; render();
+      if(!checkEnd()) hud();
+    }, 330);
+  }
+  function boardFor(who){
+    var b = board.slice();
+    if(infinite){
+      // simulate the oldest-mark removal that would happen
+      var q = queues[who];
+      if(q.length >= 3){ var old = q[0]; if(b[old] === who) b[old] = ''; }
+    }
+    return b;
+  }
+  function pickAI(){
+    var empty = [];
+    for(var i = 0; i < 9; i++) if(!board[i]) empty.push(i);
+    if(!empty.length) return -1;
+    if(infinite){
+      var b = boardFor('O');
+      for(var k = 0; k < empty.length; k++){ var t = b.slice(); t[empty[k]] = 'O'; if(winner(t)) return empty[k]; }
+      var b2 = boardFor('X');
+      for(var k2 = 0; k2 < empty.length; k2++){ var t2 = b2.slice(); t2[empty[k2]] = 'X'; if(winner(t2)) return empty[k2]; }
+      var pref = [4,0,2,6,8,1,3,5,7];
+      for(var p = 0; p < pref.length; p++) if(empty.indexOf(pref[p]) >= 0) return pref[p];
+      return empty[0];
+    }
+    // perfect play (minimax)
+    var best = -1e9, bestI = empty[0];
+    empty.forEach(function(i){
+      var t = board.slice(); t[i] = 'O';
+      var v = minimax(t, 'X', 0);
+      if(v > best){ best = v; bestI = i; }
+    });
+    return bestI;
+  }
+  function minimax(b, who, depth){
+    var w = winner(b);
+    if(w) return b[w[0]] === 'O' ? 10 - depth : depth - 10;
+    if(b.every(function(v){ return v; })) return 0;
+    var empty = []; for(var i = 0; i < 9; i++) if(!b[i]) empty.push(i);
+    var best = who === 'O' ? -1e9 : 1e9;
+    for(var j = 0; j < empty.length; j++){
+      var t = b.slice(); t[empty[j]] = who;
+      var v = minimax(t, who === 'O' ? 'X' : 'O', depth + 1);
+      best = who === 'O' ? Math.max(best, v) : Math.min(best, v);
+    }
+    return best;
+  }
+
+  function tap(i){
+    if(over || busy || board[i]) return;
+    if(!twoP && turn !== 'X') return;
+    place(i, turn);
+    winLine = null;
+    DS.sfx.tap(); DS.vibrate(6);
+    turn = turn === 'X' ? 'O' : 'X';
+    render();
+    if(checkEnd()) return;
+    if(!twoP && turn === 'O') aiTurn();
+  }
+  function newRound(){
+    board = new Array(9).fill(''); turn = 'X'; over = false; busy = false; winLine = null;
+    queues = { X: [], O: [] }; ov.classList.remove('show'); render();
+  }
+  function setMode(inf){
+    infinite = inf;
+    DS.$('#mBase').className = 'ds-chip' + (inf ? '' : ' on');
+    DS.$('#mInf').className = 'ds-chip' + (inf ? ' on' : '');
+    newRound();
+  }
+  function setOpp(two){
+    twoP = two;
+    DS.$('#oAI').className = 'ds-chip' + (two ? '' : ' on');
+    DS.$('#o2').className = 'ds-chip' + (two ? ' on' : '');
+    newRound();
+  }
+
+  box.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.cell'); if(!b) return;
+    tap(+b.dataset.i);
+  });
+  DS.$('#newg').onclick = newRound;
+  DS.$('#reset').onclick = function(){ score = [0, 0]; DS.sfx.bad(); newRound(); };
+  DS.$('#mBase').onclick = function(){ setMode(false); };
+  DS.$('#mInf').onclick = function(){ setMode(true); };
+  DS.$('#oAI').onclick = function(){ setOpp(false); };
+  DS.$('#o2').onclick = function(){ setOpp(true); };
+
+  window.__ttt = {
+    tap: tap, newRound: newRound, setMode: setMode, setOpp: setOpp,
+    state: function(){ return { board: board.slice(), turn: turn, over: over, infinite: infinite, twoP: twoP, score: score.slice(), queues: { X: queues.X.slice(), O: queues.O.slice() } }; },
+    ai: function(){ return pickAI(); }
+  };
+  newRound();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

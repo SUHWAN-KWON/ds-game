@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 악어 이빨</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 악어 이빨</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>차례</small><b id="turn" class="neon" style="font-size:14px">1번</b></div>
+    <div class="ds-st"><small>남은 이빨</small><b id="left" class="gold">12</b></div>
+    <div class="ds-st"><small>인원</small><b id="pn" style="font-size:14px">2명</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="p2" type="button">2명</button>
+    <button class="ds-btn ghost" id="p3" type="button">3명</button>
+    <button class="ds-btn ghost" id="p4" type="button">4명</button>
+    <button class="ds-btn" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint">이빨을 하나씩 눌러 보세요 · 함정 이빨을 누른 사람이 벌칙!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 520), c = V.ctx;
+  var W = 360, H = 520, TEETH = 12, players = 2, turn = 0, pressed = [], trap = 0, over = false, snapped = false, snapT = 0;
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var teeth = [];
+  for(var i = 0; i < TEETH; i++){
+    teeth.push({ x: 62 + i * ((W - 124) / (TEETH - 1)), y: 288 + (i % 2 ? 16 : 0) });
+  }
+  function newGame(){
+    pressed = []; trap = DS.ri(0, TEETH - 1); turn = 0; over = false; snapped = false; snapT = 0;
+    ov.classList.remove('show'); hud(); DS.sfx.ok();
+  }
+  function hud(){
+    DS.$('#turn').textContent = (turn + 1) + '번';
+    DS.$('#left').textContent = TEETH - pressed.length;
+    DS.$('#pn').textContent = players + '명';
+  }
+  function drawCroc(){
+    // head
+    var closed = snapped ? Math.min(1, snapT * 3) : 0;
+    c.save();
+    c.translate(W / 2, 296);
+    // upper head
+    c.beginPath(); c.ellipse(0, -44, 148, 74, 0, Math.PI, 0);
+    c.fillStyle = '#2f7a4a'; c.fill();
+    c.strokeStyle = '#66d68f'; c.lineWidth = 2; c.stroke();
+    // eyes
+    [-84, 84].forEach(function(x){
+      c.beginPath(); c.arc(x, -84, 17, 0, 6.2832); c.fillStyle = '#1d5c37'; c.fill();
+      c.beginPath(); c.arc(x, -86, 9, 0, 6.2832); c.fillStyle = '#ffe9a8'; c.fill();
+      c.beginPath(); c.arc(x + (x < 0 ? 2 : -2), -86, 4.2, 0, 6.2832); c.fillStyle = '#1a1000'; c.fill();
+    });
+    // lower jaw
+    c.save();
+    c.translate(0, 8 - closed * 26);
+    c.beginPath(); c.ellipse(0, 26, 140, 44, 0, 0, Math.PI);
+    c.fillStyle = '#256440'; c.fill(); c.strokeStyle = '#57c07c'; c.lineWidth = 2; c.stroke();
+    c.restore();
+    // mouth gap fill
+    c.fillStyle = '#3a1020';
+    c.beginPath(); c.ellipse(0, 4, 132, 20 + (1 - closed) * 8, 0, 0, 6.2832); c.fill();
+    c.restore();
+
+    // teeth
+    teeth.forEach(function(t, i){
+      if(pressed.indexOf(i) >= 0 && !snapped) return;
+      var down = i % 2 === 0;
+      var y = t.y - 12 + closed * 22;
+      c.beginPath();
+      c.moveTo(t.x - 7, y); c.lineTo(t.x + 7, y); c.lineTo(t.x, y + (down ? 18 : -18));
+      c.closePath();
+      c.fillStyle = '#fff8e8'; c.strokeStyle = 'rgba(120,90,60,.5)'; c.lineWidth = 1;
+      c.shadowColor = 'rgba(255,255,255,.5)'; c.shadowBlur = 5; c.fill(); c.shadowBlur = 0; c.stroke();
+    });
+    if(snapped){
+      c.fillStyle = 'rgba(255,60,80,' + Math.max(0, .45 - snapT * .4) + ')';
+      c.fillRect(0, 0, W, H);
+    }
+  }
+  function draw(){
+    V.begin('#0b1410');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(20,60,40,.5)'); g.addColorStop(1, 'rgba(6,10,12,.95)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = 'rgba(93,240,138,.1)'; c.fillRect(0, 360, W, H - 360);
+    drawCroc();
+    c.fillStyle = '#8f8db8'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
+    c.fillText(snapped ? '앙!' : '이빨을 눌러 보세요', W / 2, 450);
+  }
+  function snap(who){
+    snapped = true; snapT = 0; over = true;
+    DS.sfx.boom(); DS.vibrate(80);
+    setTimeout(function(){
+      ovc.innerHTML = '<h2>🐊 앙!</h2><p><b>' + (who + 1) + '번</b>이 함정 이빨을 눌렀어요.</p>' +
+        '<p style="color:#ffd23f">' + (who + 1) + '번 벌칙! 🎉</p>' +
+        '<button class="ds-btn" id="again" type="button">한 번 더</button>' +
+        '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+      ov.classList.add('show');
+      DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+    }, 620);
+  }
+  function press(i){
+    if(over || pressed.indexOf(i) >= 0) return;
+    pressed.push(i); DS.sfx.click(); DS.vibrate(8);
+    if(i === trap){ snap(turn); hud(); return; }
+    if(pressed.length >= TEETH - 1){ // only the trap is left: next player must lose
+      turn = (turn + 1) % players;
+      hud(); DS.toast('이제 함정밖에 없어요!', 900);
+      return;
+    }
+    turn = (turn + 1) % players;
+    hud(); DS.sfx.tap();
+  }
+  cv.addEventListener('pointerdown', function(e){
+    var p = V.pt(e), bi = -1, bd = 26;
+    teeth.forEach(function(t, i){ var d = Math.hypot(p.x - t.x, p.y - t.y - 8); if(d < bd){ bd = d; bi = i; } });
+    if(bi >= 0) press(bi);
+  });
+  DS.$('#newg').onclick = newGame;
+  DS.$('#p2').onclick = function(){ players = 2; newGame(); };
+  DS.$('#p3').onclick = function(){ players = 3; newGame(); };
+  DS.$('#p4').onclick = function(){ players = 4; newGame(); };
+
+  (function loop(){
+    if(snapped && snapT < 1) snapT += .05;
+    draw();
+    requestAnimationFrame(loop);
+  })();
+  window.__croc = {
+    newGame: newGame,
+    state: function(){ return { turn: turn, pressed: pressed.slice(), trap: trap, over: over, players: players, snapped: snapped }; },
+    press: function(i){ press(i); },
+    setTrap: function(i){ trap = i; },
+    setPlayers: function(n){ players = n; }
+  };
+  newGame();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

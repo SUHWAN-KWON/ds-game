@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 에어 하키</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 에어 하키</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>나</small><b id="s1" class="neon">0</b></div>
+    <div class="ds-st"><small id="p2l">AI</small><b id="s2" class="red">0</b></div>
+    <div class="ds-st"><small>먼저 7점</small><b id="mode" class="gold">1P</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-hint" id="hint">아래쪽을 끌어 패들을 움직이세요 · 상대 골문에 넣으면 득점!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 620), c = V.ctx;
+  var W = 360, H = 620, T = 96, B = 574, LX = 18, RX = 342, GOAL_W = 96;
+  var puck = { x: 180, y: 335, vx: 0, vy: 0, r: 12 };
+  var P = [{ x: 180, y: 500, tx: 180, ty: 500, vx: 0, vy: 0, r: 25, col: '#3ef0dd' },
+           { x: 180, y: 170, tx: 180, ty: 170, vx: 0, vy: 0, r: 25, col: '#ff5d73' }];
+  var score = [0, 0], mode = 1, playing = false, freeze = 0, last = 0, twoP = false;
+  var ptr = {}, pointers = {}, winTo = 7;
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var flash = 0;
+
+  function hud(){ DS.$('#s1').textContent = score[0]; DS.$('#s2').textContent = score[1]; DS.$('#p2l').textContent = twoP ? '친구' : 'AI'; DS.$('#mode').textContent = twoP ? '2P' : '1P'; }
+  function serve(dir){
+    puck.x = 180; puck.y = 335; puck.vx = DS.rand(-60, 60); puck.vy = dir * 210; freeze = .7;
+  }
+  function start(two){
+    twoP = !!two; score = [0, 0]; playing = true; last = 0;
+    P[0].x = P[0].tx = 180; P[0].y = P[0].ty = 500;
+    P[1].x = P[1].tx = 180; P[1].y = P[1].ty = 170;
+    serve(1); hud(); ov.classList.remove('show'); requestAnimationFrame(loop);
+  }
+  function menu(){
+    ovc.innerHTML = '<h2>🏒 에어 하키</h2>' +
+      '<p>패들을 끌어 퍽을 쳐서 <b>상대 골문</b>에 넣으세요.<br>먼저 7점을 내면 승리!</p>' +
+      '<p style="color:#8f8db8;font-size:12px">1인은 화면 아래쪽, 2인은 위·아래를 동시에 끌면 돼요</p>' +
+      '<button class="ds-btn" id="m1" type="button">1인 AI전</button>' +
+      '<button class="ds-btn ghost" id="m2" type="button">2인 대전</button>';
+    ov.classList.add('show');
+    DS.$('#m1').onclick = function(){ DS.sfx.ok(); start(false); };
+    DS.$('#m2').onclick = function(){ DS.sfx.ok(); start(true); };
+  }
+  function finish(winner){
+    playing = false;
+    ovc.innerHTML = '<h2>' + (winner === 0 ? '🏆 내가 이겼어요!' : (twoP ? '친구 승리!' : '🤖 AI 승리')) + '</h2>' +
+      '<div class="big">' + score[0] + ' : ' + score[1] + '</div>' +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    if(winner === 0 && !twoP) DS.sfx.win(); else DS.sfx.lose();
+    DS.$('#again').onclick = function(){ start(twoP); }; DS.$('#home').onclick = DS.home;
+  }
+
+  function collidePaddle(p){
+    var dx = puck.x - p.x, dy = puck.y - p.y, d = Math.hypot(dx, dy), min = puck.r + p.r;
+    if(d < min && d > .001){
+      var nx = dx / d, ny = dy / d;
+      puck.x = p.x + nx * min; puck.y = p.y + ny * min;
+      var pv = p.vx * nx + p.vy * ny;
+      var sp = Math.max(260, Math.hypot(puck.vx, puck.vy) * .8 + 220);
+      puck.vx = nx * sp + p.vx * .55;
+      puck.vy = ny * sp + p.vy * .55;
+      DS.sfx.pop(); DS.vibrate(6);
+    }
+  }
+
+  function physics(dt){
+    var i;
+    for(i = 0; i < 2; i++){
+      var p = P[i], ox = p.x, oy = p.y;
+      var k = Math.min(1, dt * 16);
+      p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k;
+      p.x = DS.clamp(p.x, LX + p.r, RX - p.r);
+      p.y = DS.clamp(p.y, i === 0 ? 335 : T + p.r, i === 0 ? B - p.r : 305);
+      p.vx = (p.x - ox) / dt; p.vy = (p.y - oy) / dt;
+    }
+    if(freeze > 0) return;
+    puck.x += puck.vx * dt; puck.y += puck.vy * dt;
+    puck.vx *= .997; puck.vy *= .997;
+    var sp = Math.hypot(puck.vx, puck.vy);
+    if(sp > 950){ puck.vx *= 950 / sp; puck.vy *= 950 / sp; }
+    var goalL = 180 - GOAL_W / 2, goalR = 180 + GOAL_W / 2;
+    if(puck.x - puck.r < LX){ puck.x = LX + puck.r; puck.vx = Math.abs(puck.vx) * .93; DS.sfx.tap(); }
+    if(puck.x + puck.r > RX){ puck.x = RX - puck.r; puck.vx = -Math.abs(puck.vx) * .93; DS.sfx.tap(); }
+    // top / bottom walls, with goal openings
+    if(puck.y - puck.r < T){
+      if(puck.x > goalL && puck.x < goalR){
+        if(puck.y < T - 4){ score[1]++; hud(); DS.sfx.coin(); flash = 1; serve(-1); return; }
+      } else { puck.y = T + puck.r; puck.vy = Math.abs(puck.vy) * .93; DS.sfx.tap(); }
+    }
+    if(puck.y + puck.r > B){
+      if(puck.x > goalL && puck.x < goalR){
+        if(puck.y > B + 4){ score[0]++; hud(); DS.sfx.coin(); flash = 1; serve(1); return; }
+      } else { puck.y = B - puck.r; puck.vy = -Math.abs(puck.vy) * .93; DS.sfx.tap(); }
+    }
+    collidePaddle(P[0]); collidePaddle(P[1]);
+    if(score[0] >= winTo) finish(0);
+    else if(score[1] >= winTo) finish(1);
+  }
+
+  function aiMove(dt){
+    var p = P[1];
+    var targetX = puck.x, targetY = 170;
+    if(puck.y < 320){
+      targetY = Math.min(300, puck.y + 14);
+      targetX = puck.x + puck.vx * .12;
+    }
+    p.tx += (targetX - p.tx) * Math.min(1, dt * 3.4);
+    p.ty += (targetY - p.ty) * Math.min(1, dt * 3.4);
+  }
+
+  function draw(){
+    V.begin('#070711');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(50,20,80,.5)'); g.addColorStop(.5, 'rgba(12,10,28,.7)'); g.addColorStop(1, 'rgba(20,60,70,.35)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    // rink
+    c.strokeStyle = 'rgba(176,107,255,.55)'; c.lineWidth = 4;
+    c.strokeRect(LX, T, RX - LX, B - T);
+    c.strokeStyle = 'rgba(150,150,230,.35)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(LX, 335); c.lineTo(RX, 335); c.stroke();
+    c.beginPath(); c.arc(180, 335, 56, 0, 6.2832); c.stroke();
+    // goals
+    c.fillStyle = 'rgba(255,93,115,.25)';
+    c.fillRect(180 - GOAL_W / 2, T - 8, GOAL_W, 8);
+    c.fillStyle = 'rgba(62,240,221,.25)';
+    c.fillRect(180 - GOAL_W / 2, B, GOAL_W, 8);
+    c.strokeStyle = '#ff5d73'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(180 - GOAL_W / 2, T); c.lineTo(180 + GOAL_W / 2, T); c.stroke();
+    c.strokeStyle = '#3ef0dd';
+    c.beginPath(); c.moveTo(180 - GOAL_W / 2, B); c.lineTo(180 + GOAL_W / 2, B); c.stroke();
+
+    if(flash > 0){ c.fillStyle = 'rgba(255,255,255,' + (flash * .25) + ')'; c.fillRect(0, 0, W, H); }
+
+    // puck trail
+    c.beginPath(); c.arc(puck.x, puck.y, puck.r, 0, 6.2832);
+    c.fillStyle = '#fff'; c.shadowColor = '#fff'; c.shadowBlur = 18; c.fill(); c.shadowBlur = 0;
+    for(var i = 0; i < 2; i++){
+      var p = P[i];
+      c.beginPath(); c.arc(p.x, p.y, p.r, 0, 6.2832);
+      c.fillStyle = 'rgba(10,10,20,.9)'; c.fill();
+      c.strokeStyle = p.col; c.lineWidth = 4; c.shadowColor = p.col; c.shadowBlur = 16; c.stroke(); c.shadowBlur = 0;
+      c.beginPath(); c.arc(p.x, p.y, p.r * .42, 0, 6.2832); c.fillStyle = p.col; c.globalAlpha = .7; c.fill(); c.globalAlpha = 1;
+    }
+    if(freeze > 0){
+      c.fillStyle = '#ffd23f'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center';
+      c.fillText('준비…', 180, 335 - 34);
+    }
+  }
+
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.04, (t - last) / 1000); last = t;
+    if(!twoP) aiMove(dt);
+    for(var i = 0; i < 3; i++) physics(dt / 3);
+    if(freeze > 0) freeze -= dt;
+    flash = Math.max(0, flash - dt * 3);
+    draw();
+    if(playing) requestAnimationFrame(loop);
+  }
+
+  function setPaddle(e){
+    var p = V.pt(e), half = p.y < 335 ? 1 : 0;
+    if(!twoP && half === 1) return;
+    P[half].tx = DS.clamp(p.x, LX + 26, RX - 26);
+    P[half].ty = DS.clamp(p.y, half === 0 ? 350 : T + 26, half === 0 ? B - 26 : 320);
+  }
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); if(!playing) return; pointers[e.pointerId] = true; setPaddle(e); });
+  cv.addEventListener('pointermove', function(e){ if(!playing) return; if(e.buttons || e.pointerType === 'touch') setPaddle(e); });
+  cv.addEventListener('pointerup', function(e){ delete pointers[e.pointerId]; });
+
+  window.__hockey = {
+    start: start, state: function(){ return { playing: playing, score: score.slice(), puck: { x: puck.x, y: puck.y }, twoP: twoP }; },
+    shoot: function(vx, vy){ puck.vx = vx; puck.vy = vy; },
+    winTo: function(n){ winTo = n; }
+  };
+  menu();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

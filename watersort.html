@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 워터 소트</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 0}
+  .tubes{display:flex;flex-wrap:wrap;gap:14px 12px;justify-content:center;align-content:center;width:100%;max-width:420px}
+  .tube{position:relative;width:clamp(46px,13vw,62px);height:clamp(150px,30vh,250px);border:2px solid rgba(160,160,230,.4);
+    border-top:0;border-radius:0 0 18px 18px;background:rgba(255,255,255,.04);display:flex;flex-direction:column-reverse;
+    padding:4px;gap:2px;cursor:pointer;transition:transform .12s,border-color .15s,box-shadow .15s;overflow:hidden}
+  .tube::before{content:"";position:absolute;top:0;left:-2px;right:-2px;height:3px;background:rgba(160,160,230,.4);border-radius:2px}
+  .tube.sel{transform:translateY(-14px);border-color:var(--neon);box-shadow:0 0 18px rgba(62,240,221,.5)}
+  .tube.done{border-color:rgba(93,240,138,.75);box-shadow:0 0 14px rgba(93,240,138,.35)}
+  .unit{flex:0 0 auto;height:calc((100% - 16px) / 4 - 2px);border-radius:4px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -2px 4px rgba(0,0,0,.35)}
+  .tube.sel .unit:last-child{animation:pop .5s ease}
+  @keyframes pop{50%{transform:scaleX(1.1)}}
+  .badge{flex:0 0 auto;text-align:center;font:700 11px var(--mono);color:var(--dim)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 워터 소트</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>레벨</small><b id="lv" class="neon">1</b></div>
+    <div class="ds-st"><small>색</small><b id="cn">4</b></div>
+    <div class="ds-st"><small>옮긴 횟수</small><b id="mv">0</b></div>
+    <div class="ds-st"><small>완성</small><b id="dn" class="gold">0/4</b></div>
+  </div>
+  <div class="wrap"><div class="tubes" id="tubes"></div></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="undo" type="button">되돌리기</button>
+    <button class="ds-btn ghost" id="restart" type="button">다시</button>
+    <button class="ds-btn" id="next" type="button">새 레벨</button>
+  </div>
+  <div class="ds-hint">시험관을 눌러 고르고, 다른 시험관을 눌러 부어요 · 같은 색은 한 번에 쏟아져요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var CAP = 4;
+  var PALETTE = ['#ff5d73', '#3ef0dd', '#ffd23f', '#b06bff', '#5df08a', '#5b8cff', '#ff9f45', '#ff8ad8'];
+  var level = 0, colors = 4, tubes = [], start = [], sel = -1, moves = 0, history = [], locked = false;
+  var box = DS.$('#tubes'), ov = DS.$('#ov'), ovc = DS.$('#ovc');
+
+  function solved(t){
+    return t.every(function(tube){ return tube.length === 0 || (tube.length === CAP && tube.every(function(v){ return v === tube[0]; })); });
+  }
+  function mixed(t, k){
+    var bad = 0;
+    t.forEach(function(tube){ if(tube.length && !(tube.length === CAP && tube.every(function(v){ return v === tube[0]; }))) bad += tube.length; });
+    return bad;
+  }
+  function deal(k){
+    var pool = [], c, n;
+    for(c = 0; c < k; c++) for(n = 0; n < CAP; n++) pool.push(c);
+    DS.shuffle(pool);
+    var t = [];
+    for(n = 0; n < k; n++) t.push(pool.slice(n * CAP, (n + 1) * CAP));
+    t.push([], []);
+    return t;
+  }
+  function solvable(t0){
+    var seen = {}, nodes = 0, LIMIT = 90000;
+    function key(state){
+      return state.map(function(tb){ return tb.join('.'); }).sort().join('|');
+    }
+    function dfs(state, depth){
+      if(nodes++ > LIMIT || depth > 34) return false;
+      var done = state.every(function(tb){
+        return tb.length === 0 || (tb.length === CAP && tb.every(function(v){ return v === tb[0]; }));
+      });
+      if(done) return true;
+      var kk = key(state);
+      if(seen[kk]) return false;
+      seen[kk] = 1;
+      for(var a = 0; a < state.length; a++){
+        var A = state[a];
+        if(!A.length) continue;
+        var col = A[A.length - 1];
+        if(A.length === CAP && A.every(function(v){ return v === col; })) continue; // 이미 완성된 통은 건드리지 않음
+        for(var b = 0; b < state.length; b++){
+          if(a === b) continue;
+          var B = state[b];
+          if(B.length >= CAP) continue;
+          if(B.length && B[B.length - 1] !== col) continue;
+          if(!B.length && A.every(function(v){ return v === col; })) continue; // 통째로 옮기는 무의미한 수
+          var run = 1;
+          for(var q = A.length - 2; q >= 0 && A[q] === col && run < CAP; q--) run++;
+          var move = Math.min(run, CAP - B.length);
+          var ns = state.map(function(tb){ return tb.slice(); });
+          for(var m = 0; m < move; m++) ns[b].push(ns[a].pop());
+          if(dfs(ns, depth + 1)) return true;
+        }
+      }
+      return false;
+    }
+    return dfs(t0, 0);
+  }
+  function generate(k){
+    var fallback = null, i;
+    for(i = 0; i < 40; i++){
+      var t = deal(k);
+      if(solved(t)) continue;
+      var fulls = t.filter(function(tb){ return tb.length === CAP && tb.every(function(v){ return v === tb[0]; }); }).length;
+      if(fulls > 0) continue;
+      if(!fallback) fallback = t;
+      if(solvable(t)) return t;
+    }
+    return fallback || deal(k);
+  }
+  function load(k, n){
+    colors = n || colors; level = k;
+    tubes = generate(colors);
+    start = tubes.map(function(t){ return t.slice(); });
+    sel = -1; moves = 0; history = []; locked = false;
+    DS.$('#lv').textContent = (level + 1);
+    DS.$('#cn').textContent = colors;
+    ov.classList.remove('show');
+    render();
+  }
+  function hud(){
+    var done = tubes.filter(function(t){ return t.length === CAP && t.every(function(v){ return v === t[0]; }); }).length;
+    DS.$('#dn').textContent = done + '/' + colors;
+    DS.$('#mv').textContent = moves;
+  }
+  function render(){
+    var html = '';
+    tubes.forEach(function(t, i){
+      var full = t.length === CAP && t.every(function(v){ return v === t[0]; });
+      html += '<div class="tube' + (i === sel ? ' sel' : '') + (full ? ' done' : '') + '" data-i="' + i + '">';
+      t.forEach(function(ci){ html += '<div class="unit" style="background:' + PALETTE[ci] + '"></div>'; });
+      html += '</div>';
+    });
+    box.innerHTML = html;
+    hud();
+  }
+  function pick(i){
+    if(locked) return;
+    if(sel < 0){
+      if(!tubes[i].length){ DS.sfx.bad(); return; }
+      sel = i; DS.sfx.click(); render(); return;
+    }
+    if(sel === i){ sel = -1; DS.sfx.tap(); render(); return; }
+    var a = tubes[sel], b = tubes[i];
+    var col = a[a.length - 1];
+    if(b.length && b[b.length - 1] !== col){ DS.sfx.bad(); DS.toast('같은 색 위에만 부을 수 있어요', 900); sel = -1; render(); return; }
+    var run = 1, j;
+    for(j = a.length - 2; j >= 0 && a[j] === col; j--) run++;
+    var space = CAP - b.length;
+    if(space <= 0){ DS.sfx.bad(); sel = -1; render(); return; }
+    var move = Math.min(run, space);
+    history.push({ from: sel, to: i, n: move });
+    for(j = 0; j < move; j++) b.push(a.pop());
+    moves++; sel = -1; DS.sfx.pop(); DS.vibrate(8); render();
+    if(solved(tubes)) win();
+  }
+  function win(){
+    locked = true; DS.sfx.win();
+    ovc.innerHTML = '<h2>🧪 정리 완료!</h2><p>' + colors + '가지 색을 모두 맞췄어요.</p>' +
+      '<p>옮긴 횟수 <b>' + moves + '</b></p>' +
+      '<button class="ds-btn" id="again" type="button">다음 레벨</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    DS.$('#again').onclick = function(){
+      var nextColors = colors < PALETTE.length && (level + 1) % 3 === 2 ? colors + 1 : colors;
+      load(level + 1, nextColors);
+    };
+    DS.$('#home').onclick = DS.home;
+  }
+
+  box.addEventListener('pointerdown', function(e){
+    var t = e.target.closest('.tube'); if(!t) return;
+    pick(+t.dataset.i);
+  });
+  DS.$('#undo').onclick = function(){
+    if(locked) return;
+    var h = history.pop(); if(!h) return;
+    for(var i = 0; i < h.n; i++) tubes[h.from].push(tubes[h.to].pop());
+    moves = Math.max(0, moves - 1); sel = -1; DS.sfx.tap(); render();
+  };
+  DS.$('#restart').onclick = function(){
+    if(locked) return;
+    tubes = start.map(function(t){ return t.slice(); });
+    moves = 0; history = []; sel = -1; DS.sfx.bad(); render();
+  };
+  DS.$('#next').onclick = function(){ load(level + 1, colors); };
+
+  window.__water = {
+    load: load, pick: pick,
+    state: function(){ return { level: level, colors: colors, tubes: tubes.map(function(t){ return t.slice(); }), moves: moves, solved: solved(tubes), sel: sel }; },
+    pour: function(a, b){ sel = a; pick(b); },
+    solveAll: function(){ tubes = start.map(function(t){ return t.slice(); }); }
+  };
+  load(0, 4);
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

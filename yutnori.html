@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 윷놀이</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 윷놀이</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>내 말</small><b id="n1" class="neon">0/4</b></div>
+    <div class="ds-st"><small id="l2">AI 말</small><b id="n2" class="red">0/4</b></div>
+    <div class="ds-st"><small>던진 결과</small><b id="res" class="gold" style="font-size:14px">-</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-bar">
+    <button class="ds-btn wide" id="roll" type="button">윷 던지기</button>
+    <button class="ds-btn ghost" id="rules" type="button">규칙</button>
+    <button class="ds-btn ghost" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint" id="hint">윷을 던진 뒤 움직일 말을 고르세요 · 윷·모·잡기는 한 번 더!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 600), c = V.ctx;
+  var W = 360, H = 600, PAD = 36, STEP = 70, TOPS = 88;
+  var NODES = {
+    O0: [4, 4], O1: [4, 3], O2: [4, 2], O3: [4, 1], O4: [4, 0],
+    O5: [3, 0], O6: [2, 0], O7: [1, 0], O8: [0, 0],
+    O9: [0, 1], O10: [0, 2], O11: [0, 3], O12: [0, 4],
+    O13: [1, 4], O14: [2, 4], O15: [3, 4],
+    A1: [3, 3], A2: [2, 2], A3: [1, 1],
+    B1: [3, 1], B2: [2, 2], B3: [1, 3]
+  };
+  var NEXT = {
+    O0: 'O1', O1: 'O2', O2: 'O3', O3: 'O4', O4: 'O5', O5: 'O6', O6: 'O7', O7: 'O8',
+    O8: 'O9', O9: 'O10', O10: 'O11', O11: 'O12', O12: 'O13', O13: 'O14', O14: 'O15', O15: null,
+    A1: 'A2', A2: 'A3', A3: 'O8', B1: 'B2', B2: 'B3', B3: 'O12'
+  };
+  var BACK = { O1: 'O0', O2: 'O1', O3: 'O2', O4: 'O3', O5: 'O4', O6: 'O5', O7: 'O6', O8: 'O7',
+    O9: 'O8', O10: 'O9', O11: 'O10', O12: 'O11', O13: 'O12', O14: 'O13', O15: 'O14', O0: 'O0',
+    A1: 'O0', A2: 'A1', A3: 'A2', B1: 'O4', B2: 'B1', B3: 'B2' };
+  var pieces = [], team = 'me', phase = 'roll', rollVal = 0, rollName = '', extra = false, over = false, lastSticks = [true, false, true, false];
+  var sel = -1, hintTxt = '', aiTimer = 0;
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+
+  function newGame(){
+    pieces = [];
+    var i;
+    for(i = 0; i < 4; i++){ pieces.push({ team: 'me', pos: 'HOME' }); pieces.push({ team: 'ai', pos: 'HOME' }); }
+    team = 'me'; phase = 'roll'; rollVal = 0; rollName = ''; extra = false; over = false; sel = -1;
+    ov.classList.remove('show'); hud(); DS.sfx.ok();
+  }
+  function hud(){
+    DS.$('#n1').textContent = pieces.filter(function(p){ return p.team === 'me' && p.pos === 'DONE'; }).length + '/4';
+    DS.$('#n2').textContent = pieces.filter(function(p){ return p.team === 'ai' && p.pos === 'DONE'; }).length + '/4';
+    DS.$('#res').textContent = rollName || '-';
+    DS.$('#l2').textContent = 'AI 말';
+    DS.$('#hint').textContent = over ? '한 판 끝났어요' : team === 'me' ? (phase === 'roll' ? '윷을 던져 주세요' : '움직일 말을 고르세요') : 'AI가 던지는 중…';
+  }
+  function pt(id){ var n = NODES[id]; return { x: PAD + n[0] * STEP, y: TOPS + n[1] * STEP }; }
+  function homePt(i){ return { x: 250 + (i % 2) * 32, y: 418 + Math.floor(i / 2) * 32 }; }
+  function homePtAI(i){ return { x: 78 + (i % 2) * 32, y: 418 + Math.floor(i / 2) * 32 }; }
+
+  function advance(node, steps){
+    if(steps <= 0) return { node: node };
+    if(node === 'HOME'){ node = 'O0'; steps--; if(steps === 0) return { node: 'O0' }; }
+    while(steps > 0){
+      if(node === 'O0' && steps >= 4){ node = 'A1'; steps--; continue; }   // 출발점 지름길
+      if(node === 'O4' && steps >= 4){ node = 'B1'; steps--; continue; }   // 오른쪽 위 모서리 지름길
+      var nx = NEXT[node];
+      if(nx == null) return { done: true };
+      node = nx; steps--;
+    }
+    return { node: node };
+  }
+  function back(node){
+    if(node === 'HOME' || node === 'DONE') return 'HOME';
+    return BACK[node] || 'HOME';
+  }
+  function progress(pos){
+    if(pos === 'DONE') return 30;
+    if(pos === 'HOME') return 0;
+    if(pos[0] === 'O') return +pos.slice(1);
+    return 4 + (+pos.slice(1));
+  }
+  function groupAt(pos, t){
+    if(pos === 'HOME' || pos === 'DONE') return [];
+    return pieces.filter(function(p){ return p.team === t && p.pos === pos; });
+  }
+  function movable(t, val){
+    if(val === -1) return pieces.filter(function(p){ return p.team === t && p.pos !== 'HOME' && p.pos !== 'DONE'; });
+    return pieces.filter(function(p){ return p.team === t && p.pos !== 'DONE'; });
+  }
+
+  function rollYut(forceVal){
+    if(over || phase !== 'roll') return 0;
+    var flats = 0, i, sticks = [];
+    for(i = 0; i < 4; i++){ var up = Math.random() < .5; sticks.push(up); if(up) flats++; }
+    lastSticks = sticks.slice();
+    var val, name;
+    if(forceVal != null){ val = forceVal; name = ['빽도', '도', '개', '걸', '윷', '모'][val + 1]; }
+    else if(Math.random() < 1 / 16){ val = -1; name = '빽도'; }
+    else { val = [5, 1, 2, 3, 4][flats]; name = ['모', '도', '개', '걸', '윷'][flats]; }
+    rollVal = val; rollName = name + (val > 0 ? ' (' + val + ')' : '');
+    extra = (val === 4 || val === 5);
+    phase = 'move'; sel = -1;
+    DS.sfx.click(); hud();
+    var mv = movable(team, val);
+    if(!mv.length){
+      setTimeout(function(){ DS.toast('움직일 말이 없어요', 900); passTurn(true); }, 500);
+      return val;
+    }
+    if(mv.length === 1 || (val > 0 && mv.every(function(p){ return p.pos === 'HOME'; }))){
+      // only one kind of choice: move automatically
+      setTimeout(function(){
+        if(phase === 'move') doMove(mv[0], val);
+      }, 380);
+    }
+    return val;
+  }
+
+  function doMove(p, val){
+    if(phase !== 'move' || over) return;
+    var t = p.team, dest, done = false, group;
+    if(p.pos === 'HOME'){
+      var a = advance('HOME', val);
+      dest = a.node; done = !!a.done; group = [p];
+    } else {
+      var b = advance(p.pos, val);
+      dest = b.node; done = !!b.done;
+      group = groupAt(p.pos, t);
+      if(!group.length) group = [p];
+    }
+    if(done){ group.forEach(function(g){ g.pos = 'DONE'; }); dest = 'DONE'; }
+    else { group.forEach(function(g){ g.pos = dest; }); }
+
+    var captured = 0;
+    if(dest !== 'DONE'){
+      pieces.forEach(function(o){ if(o.team !== t && o.pos === dest){ o.pos = 'HOME'; captured++; } });
+    }
+    phase = 'roll'; sel = -1;
+    if(captured){
+      DS.sfx.coin(); DS.toast('잡았다! ' + captured + '개 · 한 번 더', 1100); DS.vibrate(30);
+    } else if(done){
+      DS.sfx.win();
+    } else DS.sfx.pop();
+
+    var finished = pieces.filter(function(x){ return x.team === t && x.pos === 'DONE'; }).length;
+    hud();
+    if(finished === 4){ win(t); return; }
+
+    var again = extra || captured > 0;
+    if(again){
+      if(t === 'me'){ hintTxt = '한 번 더!'; }
+      if(t === 'ai') scheduleAI();
+      hud();
+    } else passTurn(false);
+  }
+
+  function passTurn(quick){
+    team = team === 'me' ? 'ai' : 'me';
+    phase = 'roll'; sel = -1; rollName = ''; extra = false;
+    hud();
+    if(team === 'ai') scheduleAI(quick ? 300 : 600);
+  }
+  function scheduleAI(delay){
+    clearTimeout(aiTimer);
+    aiTimer = setTimeout(function(){
+      if(over || team !== 'ai' || phase !== 'roll') return;
+      var v = rollYut();
+      if(phase !== 'move') return;
+      setTimeout(function(){
+        if(over || phase !== 'move' || team !== 'ai') return;
+        var mv = movable('ai', v);
+        if(!mv.length){ passTurn(true); return; }
+        var best = null, bs = -1e9;
+        mv.forEach(function(p){
+          var a = p.pos === 'HOME' ? advance('HOME', v) : advance(p.pos, v);
+          var dest = a.done ? 'DONE' : a.node;
+          var caps = 0;
+          if(dest !== 'DONE') pieces.forEach(function(o){ if(o.team !== 'ai' && o.pos === dest) caps++; });
+          var s = caps * 120 + (a.done ? 90 : 0) + progress(dest) + (p.pos !== 'HOME' && groupAt(p.pos, 'ai').length > 1 ? 8 : 0);
+          if(s > bs){ bs = s; best = p; }
+        });
+        doMove(best, v);
+      }, 520);
+    }, delay || 600);
+  }
+
+  function win(t){
+    over = true; phase = 'roll'; hud();
+    ovc.innerHTML = '<h2>' + (t === 'me' ? '🏆 내가 이겼어요!' : '🤖 AI 승리') + '</h2>' +
+      '<p>말 4개를 모두 먼저 완주했어요.</p>' +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    if(t === 'me') DS.sfx.win(); else DS.sfx.lose();
+    DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+  }
+
+  /* ---------- drawing ---------- */
+  function tokensAt(pos){
+    if(pos === 'HOME') return [];
+    var list = pieces.filter(function(p){ return p.pos === pos; });
+    return list;
+  }
+  function drawToken(x, y, t, hi, n){
+    c.beginPath(); c.arc(x, y, 11, 0, 6.2832);
+    var col = t === 'me' ? '#3ef0dd' : '#ff5d73';
+    var g = c.createRadialGradient(x - 3, y - 4, 2, x, y, 11);
+    g.addColorStop(0, '#fff'); g.addColorStop(.5, col); g.addColorStop(1, t === 'me' ? '#0f6a68' : '#7a1424');
+    c.fillStyle = g; c.shadowColor = col; c.shadowBlur = hi ? 18 : 8; c.fill(); c.shadowBlur = 0;
+    if(hi){ c.strokeStyle = '#ffd23f'; c.lineWidth = 3; c.stroke(); }
+    if(n > 1){
+      c.fillStyle = '#0a0a14'; c.font = '900 10px ui-monospace,Consolas,monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(n, x, y + .5); c.textBaseline = 'alphabetic';
+    }
+  }
+
+  function draw(){
+    V.begin('#0a0710');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(50,26,20,.5)'); g.addColorStop(1, 'rgba(8,8,16,.92)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    // board lines
+    var p0 = pt('O0'), p4 = pt('O4'), p8 = pt('O8'), p12 = pt('O12'), cen = pt('A2');
+    c.strokeStyle = 'rgba(255,210,63,.55)'; c.lineWidth = 3; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p4.x, p4.y); c.lineTo(p8.x, p8.y); c.lineTo(p12.x, p12.y); c.closePath(); c.stroke();
+    c.strokeStyle = 'rgba(255,210,63,.32)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p8.x, p8.y); c.moveTo(p4.x, p4.y); c.lineTo(p12.x, p12.y); c.stroke();
+    c.beginPath(); c.moveTo(pt('O6').x, pt('O6').y); c.lineTo(pt('O14').x, pt('O14').y);
+    c.moveTo(pt('O2').x, pt('O2').y); c.lineTo(pt('O10').x, pt('O10').y); c.stroke();
+
+    // node dots
+    Object.keys(NODES).forEach(function(id){
+      if(id === 'A2' || id === 'B2') return;
+      var q = pt(id);
+      c.beginPath(); c.arc(q.x, q.y, 3.4, 0, 6.2832); c.fillStyle = 'rgba(255,240,200,.5)'; c.fill();
+    });
+
+    // finish / start labels
+    c.fillStyle = '#8f8db8'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+    c.fillText('출발', p0.x, p0.y + 24);
+    c.fillStyle = '#ffd23f';
+    c.fillText('완주', p8.x + 2, p8.y - 14);
+
+    // home pads
+    var meHome = pieces.filter(function(p){ return p.team === 'me' && p.pos === 'HOME'; });
+    var aiHome = pieces.filter(function(p){ return p.team === 'ai' && p.pos === 'HOME'; });
+    c.fillStyle = 'rgba(62,240,221,.07)'; c.strokeStyle = 'rgba(62,240,221,.32)'; c.lineWidth = 1;
+    roundRect(232, 398, 92, 74, 12); c.fill(); c.stroke();
+    c.fillStyle = 'rgba(255,93,115,.06)'; c.strokeStyle = 'rgba(255,93,115,.32)';
+    roundRect(36, 398, 92, 74, 12); c.fill(); c.stroke();
+    c.fillStyle = '#8f8db8'; c.font = 'bold 10px sans-serif';
+    c.fillText('내 대기', 278, 392);
+    c.fillText('AI 대기', 82, 392);
+
+    // tokens by node
+    var placed = {};
+    pieces.forEach(function(p){
+      if(p.pos === 'HOME' || p.pos === 'DONE') return;
+      placed[p.pos] = (placed[p.pos] || 0) + 1;
+    });
+    Object.keys(placed).forEach(function(pos){
+      var q = pt(pos), here = pieces.filter(function(p){ return p.pos === pos; });
+      here.forEach(function(p, i){
+        var ang = here.length > 1 ? (i / here.length) * 6.2832 : 0;
+        var off = here.length > 1 ? 7 : 0;
+        drawToken(q.x + Math.cos(ang) * off, q.y + Math.sin(ang) * off, p.team, false, 0);
+      });
+    });
+
+    meHome.forEach(function(p, i){
+      var q = homePt(i);
+      drawToken(q.x, q.y, 'me', phase === 'move' && team === 'me', 0);
+    });
+    aiHome.forEach(function(p, i){
+      var q = homePtAI(i);
+      drawToken(q.x, q.y, 'ai', false, 0);
+    });
+
+    // current selection ring on movable piece
+    if(sel >= 0){
+      var sp = pieces[sel];
+      if(sp && sp.pos !== 'HOME' && sp.pos !== 'DONE'){
+        var q2 = pt(sp.pos);
+        c.beginPath(); c.arc(q2.x, q2.y, 18, 0, 6.2832);
+        c.strokeStyle = 'rgba(255,210,63,' + (.5 + .4 * Math.sin(performance.now() / 180)) + ')'; c.lineWidth = 3; c.stroke();
+      }
+    }
+    // yut sticks
+    c.fillStyle = '#8f8db8'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+    c.fillText('윷가락', W / 2, 505);
+    lastSticks.forEach(function(up, i){
+      var x = W / 2 - 96 + i * 50, y = 540;
+      c.save(); c.translate(x, y); c.rotate((i % 2 ? 1 : -1) * .12);
+      c.fillStyle = up ? '#ffd23f' : '#2a2440';
+      c.strokeStyle = up ? '#fff1b0' : 'rgba(150,150,230,.45)'; c.lineWidth = 2;
+      c.beginPath();
+      if(c.roundRect) c.roundRect(-22, -9, 44, 18, 9); else c.rect(-22, -9, 44, 18);
+      c.fill(); c.stroke();
+      if(up){ c.fillStyle = 'rgba(120,70,0,.7)'; c.beginPath(); c.arc(0, 0, 3, 0, 6.2832); c.fill(); }
+      c.restore();
+    });
+    if(hintTxt){
+      c.fillStyle = '#ffd23f'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center';
+      c.fillText(hintTxt, W / 2, 44);
+    }
+  }
+  function roundRect(x, y, w, h, r){ c.beginPath(); if(c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+
+  function tap(x, y){
+    if(over || team !== 'me' || phase !== 'move') return;
+    // choose among movable pieces
+    var mv = movable('me', rollVal), best = null, bd = 1e9;
+    mv.forEach(function(p){
+      var q = p.pos === 'HOME' ? null : pt(p.pos);
+      if(p.pos === 'HOME'){
+        // home slots
+        var idx = pieces.filter(function(z){ return z.team === 'me' && z.pos === 'HOME'; }).indexOf(p);
+        q = homePt(idx);
+      }
+      var d = Math.hypot(x - q.x, y - q.y);
+      if(d < bd && d < 34){ bd = d; best = p; }
+    });
+    if(best){ doMove(best, rollVal); }
+  }
+
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); var p = V.pt(e); tap(p.x, p.y); });
+  DS.$('#roll').onclick = function(){ if(team === 'me') rollYut(); };
+  DS.$('#newg').onclick = newGame;
+  DS.$('#rules').onclick = function(){
+    ovc.innerHTML = '<h2>🪵 윷놀이 규칙</h2>' +
+      '<p style="text-align:left">· 윷가락 4개의 앞면 수로 <b>도(1)·개(2)·걸(3)·윷(4)·모(5)</b>, 가끔 <b>빽도</b>가 나와요.<br>' +
+      '· 윷이나 모가 나오면 한 번 더 던져요.<br>' +
+      '· 상대 말을 잡으면 상대 말은 출발점으로 돌아가고, 한 번 더 던져요.<br>' +
+      '· 내 말이 있는 자리에 오면 업어서 함께 움직여요.<br>' +
+      '· 출발점과 오른쪽 위 모서리에서 4칸 이상 가면 <b>지름길</b>로 건너뛰어요.<br>' +
+      '· 말 4개를 모두 먼저 완주하면 승리!</p>' +
+      '<button class="ds-btn" id="close" type="button">알겠어요</button>';
+    ov.classList.add('show');
+    DS.$('#close').onclick = function(){ ov.classList.remove('show'); };
+  };
+
+  (function loop(){
+    draw();
+    if(phase === 'roll' && team === 'ai' && !over && !aiTimer){ scheduleAI(500); }
+    requestAnimationFrame(loop);
+  })();
+
+  window.__yut = {
+    newGame: newGame, roll: rollYut,
+    tap: tap,
+    state: function(){ return { team: team, phase: phase, roll: rollVal, over: over, extra: extra,
+      pieces: pieces.map(function(p){ return { team: p.team, pos: p.pos }; }) }; },
+    setPiece: function(i, pos){ pieces[i].pos = pos; },
+    aiStep: function(){ scheduleAI(1); }
+  };
+  newGame();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

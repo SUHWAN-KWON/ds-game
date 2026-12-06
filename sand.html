@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 모래 실험실</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .brushes{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;flex:0 0 auto}
+  .br{border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.05);color:#cfcdf0;
+    font:800 11px var(--kor);padding:7px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .br i{width:12px;height:12px;border-radius:4px;display:block}
+  .br.on{border-color:#fff;background:rgba(255,255,255,.14);box-shadow:0 0 12px rgba(62,240,221,.35)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 모래 실험실</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>붓</small><b id="bn" class="neon" style="font-size:14px">모래</b></div>
+    <div class="ds-st"><small>입자</small><b id="pc">0</b></div>
+    <div class="ds-st"><small>프레임</small><b id="fps" class="gold">60</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="brushes" id="brushes"></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="clear" type="button">비우기</button>
+    <button class="ds-btn ghost" id="rain" type="button">비 뿌리기</button>
+    <button class="ds-btn" id="rocket" type="button">불꽃놀이</button>
+  </div>
+  <div class="ds-hint">손가락으로 그려 넣으세요 · 모래·물은 흐르고, 불은 나무를 태우고 얼음을 녹여요</div>
+</div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 480), c = V.ctx;
+  var GW = 90, GH = 120, CW = 360, CH = 480;
+  var grid = new Uint8Array(GW * GH), life = new Uint8Array(GW * GH);
+  var off = document.createElement('canvas'); off.width = GW; off.height = GH;
+  var octx = off.getContext('2d'), img = octx.createImageData(GW, GH), buf = new Uint32Array(img.data.buffer);
+  var EMPTY = 0, SAND = 1, WATER = 2, FIRE = 3, WOOD = 4, ICE = 5, WALL = 6, STEAM = 7, SMOKE = 8;
+  var COLORS = {};
+  COLORS[EMPTY] = 0x00000000;
+  COLORS[SAND] = 0xff52b8e8; COLORS[WATER] = 0xffff7a35; COLORS[FIRE] = 0xff2f54ff;
+  COLORS[WOOD] = 0xff2c5f8c; COLORS[ICE] = 0xffeeeeff; COLORS[WALL] = 0xff8a7392;
+  COLORS[STEAM] = 0xffdcd0bf; COLORS[SMOKE] = 0xff5a5a66;
+  var NAMES = ['', '모래', '물', '불', '나무', '얼음', '벽', '', ''];
+  var brush = SAND, brushNames = { 1: '모래', 2: '물', 3: '불', 4: '나무', 5: '얼음', 6: '벽', 7: '지우개' };
+  var paint = { on: false, x: 0, y: 0 };
+  var frames = 0, fpsT = 0, count = 0;
+
+  function idx(x, y){ return y * GW + x; }
+  function set(i, v, l){ grid[i] = v; life[i] = l || 0; }
+  function paintAt(px, py, rad){
+    var cx = Math.floor(px / CW * GW), cy = Math.floor(py / CH * GH);
+    for(var y = cy - rad; y <= cy + rad; y++) for(var x = cx - rad; x <= cx + rad; x++){
+      if(x < 0 || y < 0 || x >= GW || y >= GH) continue;
+      var dx = x - cx, dy = y - cy;
+      if(dx * dx + dy * dy > rad * rad) continue;
+      if(Math.random() < .82) set(idx(x, y), brush === 7 ? EMPTY : brush, brush === FIRE ? 40 + Math.random() * 30 : 0);
+    }
+  }
+
+  function update(){
+    var moved = false, y, x, i, dir = Math.random() < .5 ? 1 : -1;
+    for(y = GH - 2; y >= 0; y--){
+      for(var k = 0; k < GW; k++){
+        x = dir > 0 ? k : GW - 1 - k;
+        i = idx(x, y);
+        var t = grid[i];
+        if(t === EMPTY) continue;
+        var below = y + 1 < GH ? idx(x, y + 1) : -1;
+        if(t === SAND){
+          if(below >= 0 && (grid[below] === EMPTY || grid[below] === WATER || grid[below] === STEAM)){ set(below, SAND); set(i, grid[below] === 0 ? EMPTY : WATER); set(i, EMPTY); moved = true; continue; }
+          var dd = Math.random() < .5 ? -1 : 1;
+          var d1 = (x + dd >= 0 && x + dd < GW && below >= 0) ? idx(x + dd, y + 1) : -1;
+          if(d1 >= 0 && grid[d1] === EMPTY){ set(d1, SAND); set(i, EMPTY); moved = true; continue; }
+          var d2 = (x - dd >= 0 && x - dd < GW && below >= 0) ? idx(x - dd, y + 1) : -1;
+          if(d2 >= 0 && grid[d2] === EMPTY){ set(d2, SAND); set(i, EMPTY); moved = true; }
+        } else if(t === WATER){
+          if(below >= 0 && grid[below] === EMPTY){ set(below, WATER); set(i, EMPTY); moved = true; continue; }
+          var w = Math.random() < .5 ? -1 : 1;
+          var w1 = x + w >= 0 && x + w < GW ? idx(x + w, y) : -1;
+          if(w1 >= 0 && grid[w1] === EMPTY){ set(w1, WATER); set(i, EMPTY); moved = true; continue; }
+          // put out fire next to it
+          for(var f = 0; f < 4; f++){
+            var fx = x + [1, -1, 0, 0][f], fy = y + [0, 0, 1, -1][f];
+            if(fx < 0 || fy < 0 || fx >= GW || fy >= GH) continue;
+            var fi = idx(fx, fy);
+            if(grid[fi] === FIRE){ set(fi, STEAM, 40); set(i, EMPTY); moved = true; }
+            else if(grid[fi] === ICE && Math.random() < .04){ set(fi, WATER); }
+          }
+        } else if(t === FIRE){
+          life[i]--;
+          if(life[i] <= 0){ set(i, Math.random() < .35 ? SMOKE : EMPTY, 50); moved = true; continue; }
+          for(var q = 0; q < 4; q++){
+            var ax = x + [1, -1, 0, 0][q], ay = y + [0, 0, 1, -1][q];
+            if(ax < 0 || ay < 0 || ax >= GW || ay >= GH) continue;
+            var ai = idx(ax, ay);
+            if(grid[ai] === WOOD && Math.random() < .12) set(ai, FIRE, 45 + Math.random() * 30);
+            else if(grid[ai] === ICE) set(ai, WATER);
+            else if(grid[ai] === WATER) { set(ai, STEAM, 40); set(i, EMPTY, 0); break; }
+          }
+          if(Math.random() < .05 && y > 0){ var up = idx(x, y - 1); if(grid[up] === EMPTY) set(up, SMOKE, 40); }
+        } else if(t === ICE){
+          for(var e = 0; e < 4; e++){
+            var ex = x + [1, -1, 0, 0][e], ey = y + [0, 0, 1, -1][e];
+            if(ex < 0 || ey < 0 || ex >= GW || ey >= GH) continue;
+            if(grid[idx(ex, ey)] === FIRE && Math.random() < .06){ set(i, WATER); moved = true; break; }
+          }
+        } else if(t === STEAM || t === SMOKE){
+          life[i]--;
+          if(life[i] <= 0){ set(i, EMPTY); continue; }
+          if(y > 0 && Math.random() < .7){
+            var ui = idx(x, y - 1);
+            if(grid[ui] === EMPTY){ set(ui, t, life[i]); set(i, EMPTY); moved = true; }
+          }
+        }
+      }
+    }
+    return moved;
+  }
+
+  function render(){
+    var n = 0;
+    for(var i = 0; i < GW * GH; i++){
+      var t = grid[i];
+      buf[i] = COLORS[t];
+      if(t) n++;
+      if(t === FIRE) buf[i] = (Math.random() < .3 ? 0xffd0a0ff : COLORS[FIRE]);
+    }
+    count = n;
+    octx.putImageData(img, 0, 0);
+    V.begin('#080810');
+    var g = c.createLinearGradient(0, 0, 0, CH);
+    g.addColorStop(0, 'rgba(30,20,60,.55)'); g.addColorStop(1, 'rgba(6,6,14,.95)');
+    c.fillStyle = g; c.fillRect(0, 0, CW, CH);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(off, 0, 0, CW, CH);
+    // brush cursor
+    if(paint.on){
+      c.beginPath(); c.arc(paint.x, paint.y, 12, 0, 6.2832);
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.stroke();
+    }
+    var fps = Math.round(frames);
+    DS.$('#pc').textContent = DS.fmt(count);
+    DS.$('#fps').textContent = fps;
+  }
+
+  var last = 0, acc = 0, tick = 0;
+  function loop(t){
+    if(!last) last = t;
+    var dt = Math.min(.06, (t - last) / 1000); last = t;
+    acc += dt; tick++;
+    var steps = 0;
+    while(acc > 1 / 45 && steps < 3){ update(); acc -= 1 / 45; steps++; }
+    if(t - fpsT > 500){ frames = frames * .5 + (tick / ((t - fpsT) / 1000)) * .5; tick = 0; fpsT = t; }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  /* controls */
+  var list = [
+    { t: SAND, n: '모래', c: '#e8b852' }, { t: WATER, n: '물', c: '#357aff' }, { t: FIRE, n: '불', c: '#ff542f' },
+    { t: WOOD, n: '나무', c: '#8c5f2c' }, { t: ICE, n: '얼음', c: '#dff2ff' }, { t: WALL, n: '벽', c: '#928073' },
+    { t: 7, n: '지우개', c: '#3a3a4a' }
+  ];
+  DS.$('#brushes').innerHTML = list.map(function(b, i){
+    return '<button class="br' + (i === 0 ? ' on' : '') + '" type="button" data-t="' + b.t + '"><i style="background:' + b.c + '"></i>' + b.n + '</button>';
+  }).join('');
+  DS.$('#brushes').addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.br'); if(!b) return;
+    brush = +b.dataset.t;
+    DS.$$('.br', DS.$('#brushes')).forEach(function(x){ x.classList.toggle('on', x === b); });
+    DS.$('#bn').textContent = brushNames[brush] || '지우개';
+    DS.sfx.tap();
+  });
+
+  function pos(e){ var p = V.pt(e); return { x: DS.clamp(p.x, 0, CW - 1), y: DS.clamp(p.y, 0, CH - 1) }; }
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); paint.on = true; var p = pos(e); paint.x = p.x; paint.y = p.y; paintAt(p.x, p.y, 2); });
+  cv.addEventListener('pointermove', function(e){
+    var p = pos(e); paint.x = p.x; paint.y = p.y;
+    if(e.pointerType === 'touch' && e.buttons === 0) return;
+    if(paint.on) paintAt(p.x, p.y, 2);
+  });
+  cv.addEventListener('pointerup', function(){ paint.on = false; });
+  cv.addEventListener('pointercancel', function(){ paint.on = false; });
+  cv.addEventListener('pointerleave', function(){ paint.on = false; });
+
+  DS.$('#clear').onclick = function(){ grid.fill(0); life.fill(0); DS.sfx.bad(); };
+  DS.$('#rain').onclick = function(){
+    for(var i = 0; i < 260; i++){ var x = Math.floor(Math.random() * GW); set(idx(x, 0), WATER); }
+    DS.sfx.pop();
+  };
+  DS.$('#rocket').onclick = function(){
+    var cx = Math.floor(GW * (0.3 + Math.random() * .4)), cy = GH - 6;
+    for(var i = 0; i < 40; i++) paintAt(cx / GW * CW, cy / GH * CH, 3);
+    for(var j = 0; j < 26; j++){ var x = DS.ri(0, GW - 1), y = DS.ri(0, 30); set(idx(x, y), FIRE, 50 + Math.random() * 30); }
+    DS.sfx.boom();
+  };
+
+  // a friendly starting scene
+  (function seed(){
+    for(var x = 6; x < 30; x++) set(idx(x, GH - 12), SAND);
+    for(var y = GH - 24; y < GH - 12; y++) for(var x2 = 6; x2 < 30; x2++) if(Math.random() < .9) set(idx(x2, y), SAND);
+    for(var w = 34; w < 58; w++) set(idx(w, GH - 10), WATER);
+    for(var t = GH - 30; t < GH - 10; t++){ set(idx(80, t), WOOD); }
+    for(var i = 0; i < 8; i++) set(idx(74 + i, GH - 30), WOOD);
+  })();
+
+  window.__sand = {
+    setCell: function(x, y, t){ set(idx(x, y), t); },
+    state: function(){ var n = 0; for(var i = 0; i < grid.length; i++) if(grid[i]) n++; return { count: n, brush: brush }; },
+    step: function(n){ for(var i = 0; i < (n || 1); i++) update(); render(); }
+  };
+  setInterval(function(){}, 1000);
+  requestAnimationFrame(loop);
+  DS.$('#pc').textContent = '0';
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

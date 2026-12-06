@@ -8,12 +8,14 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
+<link rel="icon" href="data:,">
 <title>DS GAMES</title>
 <style>
   :root{
     --bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);
-    --ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;
+    --ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--green:#5df08a;--violet:#b06bff;
     --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;
+    --mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;min-height:100%;background:var(--bg)}
@@ -30,125 +32,92 @@
     background:repeating-linear-gradient(180deg,rgba(255,255,255,.03) 0 1px,rgba(0,0,0,0) 1px 3px);opacity:.5;
   }
   main{
-    max-width:560px;margin:0 auto;
-    padding:calc(34px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+    position:relative;max-width:600px;margin:0 auto;
+    padding:calc(30px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
   }
-  .logo{display:grid;grid-template-columns:repeat(2,12px);gap:3px;margin:0 auto 14px;width:max-content}
+  .logo{display:grid;grid-template-columns:repeat(2,12px);gap:3px;margin:0 auto 12px;width:max-content}
   .logo i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 8px currentColor}
   .logo i:nth-child(1){background:#3ef0dd;color:#3ef0dd}
   .logo i:nth-child(2){background:#b06bff;color:#b06bff}
   .logo i:nth-child(3){background:#ffd23f;color:#ffd23f}
   .logo i:nth-child(4){background:#ff5d73;color:#ff5d73}
   h1{
-    margin:0;text-align:center;font-size:clamp(40px,12vw,58px);font-weight:900;letter-spacing:.08em;
+    margin:0;text-align:center;font-size:clamp(38px,11vw,56px);font-weight:900;letter-spacing:.08em;
     color:#f4f2ff;text-shadow:0 0 14px rgba(62,240,221,.6),0 0 34px rgba(176,107,255,.45);
   }
-  .tag{text-align:center;margin:10px 0 0;font-size:16px;font-weight:800;letter-spacing:.02em;color:#ffd23f;text-shadow:0 0 12px rgba(255,210,63,.45)}
+  .tag{text-align:center;margin:9px 0 0;font-size:15px;font-weight:800;letter-spacing:.02em;color:#ffd23f;text-shadow:0 0 12px rgba(255,210,63,.45)}
   .tag small{display:block;margin-top:3px;font-size:12px;font-weight:600;color:#b9b6e8;text-shadow:none}
-  .sub{text-align:center;color:var(--dim);font-size:14px;margin:8px 0 28px}
-  .games{display:flex;flex-direction:column;gap:14px}
+  .sub{text-align:center;color:var(--dim);font-size:13px;margin:7px 0 16px}
+  .sub b{color:#fff}
+
+  /* genre tabs */
+  .tabs{
+    position:sticky;top:0;z-index:30;display:flex;gap:7px;overflow-x:auto;padding:9px 2px 10px;margin:0 -14px 6px;
+    padding-left:14px;padding-right:14px;scrollbar-width:none;
+    background:linear-gradient(180deg,rgba(8,8,15,.97),rgba(8,8,15,.86) 70%,rgba(8,8,15,0));
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    flex:0 0 auto;display:flex;align-items:center;gap:5px;height:36px;padding:0 13px;border-radius:999px;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:#cfcdf0;
+    font-family:var(--kor);font-size:13px;font-weight:800;white-space:nowrap;
+    transition:border-color .15s,background .15s,color .15s;
+  }
+  .tab .n{font:800 10.5px var(--mono);padding:1px 5px;border-radius:999px;background:rgba(255,255,255,.1);color:#b9b6e8}
+  .tab.on{color:#07070d;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 0 16px rgba(62,240,221,.45)}
+  .tab.on .n{background:rgba(4,18,15,.22);color:#04120f}
+  .tab[data-g="arcade"]{--g:#3ef0dd}
+  .tab[data-g="puzzle"]{--g:#b06bff}
+  .tab[data-g="board"]{--g:#ffd23f}
+  .tab[data-g="create"]{--g:#5df08a}
+  .tab[data-g="party"]{--g:#ff5d73}
+  .tab[data-g]:not(.on):hover{border-color:var(--g);color:#fff}
+
+  section.sec{margin:0 0 22px}
+  .sec-h{display:flex;align-items:center;gap:9px;margin:14px 2px 10px}
+  .sec-h .em{font-size:19px;line-height:1;filter:drop-shadow(0 0 8px var(--g))}
+  .sec-h h2{margin:0;font-size:16px;font-weight:900;letter-spacing:.02em;color:#fff;white-space:nowrap}
+  .sec-h .c{font:800 11px var(--mono);color:var(--g);padding:2px 7px;border-radius:999px;border:1px solid var(--g);opacity:.9}
+  .sec-h .ln{flex:1;height:1px;background:linear-gradient(90deg,var(--g),rgba(255,255,255,0))}
+  .sec-h .kk{font-size:11px;color:var(--dim);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  @media (max-width:520px){.sec-h .kk{display:none}}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:10px}
   .card{
-    display:flex;align-items:center;gap:16px;padding:16px;border-radius:18px;text-decoration:none;color:inherit;
+    display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:16px;text-decoration:none;color:inherit;
     background:linear-gradient(180deg,rgba(36,34,70,.9),rgba(16,15,32,.92));border:1px solid var(--line);
-    box-shadow:0 4px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
+    box-shadow:0 3px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);
     transition:transform .08s ease,border-color .15s ease,box-shadow .15s ease;
   }
-  .card:hover{border-color:rgba(62,240,221,.55);box-shadow:0 4px 0 rgba(0,0,0,.5),0 0 24px rgba(62,240,221,.18)}
+  .card:hover{border-color:var(--g);box-shadow:0 3px 0 rgba(0,0,0,.45),0 0 22px -4px var(--g)}
   .card:active{transform:translateY(2px)}
   .icon{
-    width:72px;height:72px;border-radius:16px;flex:0 0 auto;display:grid;place-items:center;
-    background:#0b0b18;border:1px solid rgba(255,255,255,.08);
+    width:54px;height:54px;border-radius:14px;flex:0 0 auto;display:grid;place-items:center;font-size:26px;line-height:1;
+    background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.1),rgba(8,8,18,.9) 75%);
+    border:1px solid var(--g);box-shadow:0 0 12px -3px var(--g),inset 0 0 16px rgba(255,255,255,.04);
   }
-  .txt b{display:block;font-size:20px;letter-spacing:.02em}
-  .txt span{display:block;font-size:13px;color:var(--dim);margin-top:5px;line-height:1.45}
-  .go{margin-left:auto;font-size:22px;color:var(--neon);opacity:.8}
+  .txt{min-width:0}
+  .txt b{display:block;font-size:16.5px;font-weight:900;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .txt span{display:block;font-size:12px;color:var(--dim);margin-top:3px;line-height:1.4}
+  .txt span i{font-style:normal;color:var(--g);opacity:.85}
+  .go{margin-left:auto;font-size:20px;color:var(--g);opacity:.8;flex:0 0 auto}
+  .empty{padding:40px 0;text-align:center;color:var(--dim);font-size:14px}
+  footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:24px;line-height:1.7}
+  footer b{color:#8f8db8}
 
-  /* icons drawn in CSS */
-  .tet{display:grid;grid-template-columns:repeat(3,14px);grid-template-rows:repeat(2,14px);gap:2px}
-  .tet i{border-radius:3px}
-  .tet i:nth-child(2),.tet i:nth-child(4),.tet i:nth-child(5),.tet i:nth-child(6){background:#ffd23f;box-shadow:0 0 6px #ffd23f}
-  .wheel{width:52px;height:52px;border-radius:50%;position:relative;
-    background:conic-gradient(#ff5d73 0 60deg,#ffd23f 0 120deg,#3ef0dd 0 180deg,#b06bff 0 240deg,#4d8bff 0 300deg,#5df08a 0 360deg);
-    box-shadow:0 0 12px rgba(62,240,221,.35)}
-  .wheel::after{content:"";position:absolute;left:50%;top:-6px;transform:translateX(-50%);
-    border-left:6px solid transparent;border-right:6px solid transparent;border-top:11px solid #fff}
-  .sw{font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:19px;color:#ffd23f;
-      text-shadow:0 0 10px rgba(255,210,63,.7)}
-  .nc{display:flex;gap:3px}
-  .nc i{width:13px;height:22px;border-radius:3px;display:grid;place-items:center;font:800 11px ui-monospace,Consolas,monospace;font-style:normal}
-  .nc i.b{background:#1c1c24;color:#fff;border:1px solid #6a6a7a}
-  .nc i.w{background:#f2f2f8;color:#14141c}
-  .nc i.q{background:repeating-linear-gradient(45deg,#2c2654 0 3px,#221e44 3px 6px);border:1px solid #b06bff;color:#cbb8ff;box-shadow:0 0 6px rgba(176,107,255,.7)}
-  .om{width:52px;height:52px;border-radius:8px;position:relative;background:linear-gradient(135deg,#e9c27a,#c9944a);
-      background-image:linear-gradient(rgba(60,35,10,.7) 1px,transparent 1px),linear-gradient(90deg,rgba(60,35,10,.7) 1px,transparent 1px),linear-gradient(135deg,#e9c27a,#c9944a);
-      background-size:13px 13px,13px 13px,100% 100%;background-position:6px 6px,6px 6px,0 0;box-shadow:0 0 10px rgba(255,190,80,.3)}
-  .om i{position:absolute;width:11px;height:11px;border-radius:50%;margin:-5.5px 0 0 -5.5px}
-  .om i.k{background:radial-gradient(circle at 35% 30%,#666,#000 70%)}
-  .om i.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb 90%)}
-  .bb{display:flex;gap:3px}
-  .bb i{width:15px;height:22px;border-radius:4px;display:grid;place-items:center;font:800 13px ui-monospace,Consolas,monospace;font-style:normal;color:#fff;background:#1d1a3c;border:1px solid #5df08a}
-  .bb i:nth-child(2){border-color:#ffd23f}
-  .sdk{display:grid;grid-template-columns:repeat(3,15px);grid-template-rows:repeat(3,15px);gap:1px;padding:2px;border:2px solid #b9b6ff;border-radius:5px;background:#141228}
-  .sdk i{display:grid;place-items:center;font:700 10px ui-monospace,Consolas,monospace;font-style:normal;color:#7fe9ff;background:rgba(120,110,255,.12)}
-  .sdk i.g{color:#fff}
-  .rt{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#7dff9e,#14a84c);box-shadow:0 0 14px rgba(93,240,138,.6);display:grid;place-items:center;font:800 11px ui-monospace,Consolas,monospace;color:#04220f}
-  .bgo{display:grid;grid-template-columns:repeat(3,15px);gap:2px}
-  .bgo i{height:15px;border-radius:3px;display:grid;place-items:center;font:800 9px ui-monospace,Consolas,monospace;font-style:normal;background:rgba(255,255,255,.1);color:#cfcdf0}
-  .bgo i.h{background:#3ef0dd;color:#04120f;box-shadow:0 0 5px rgba(62,240,221,.7)}
-  .mn{display:grid;grid-template-columns:repeat(3,16px);gap:2px}
-  .mn i{height:16px;border-radius:3px;display:grid;place-items:center;font:800 10px ui-monospace,Consolas,monospace;font-style:normal;background:linear-gradient(180deg,#3c3880,#2a2760)}
-  .mn i.o{background:rgba(255,255,255,.06);color:#5ab0ff}
-  .mn i.t{background:rgba(255,255,255,.06);color:#5df08a}
-  .stk{display:flex;flex-direction:column;align-items:center;gap:2px}
-  .stk i{height:8px;border-radius:2px;display:block}
-  .stk i:nth-child(1){width:26px;background:#ff8ad8;margin-left:8px}
-  .stk i:nth-child(2){width:34px;background:#a98bff}
-  .stk i:nth-child(3){width:36px;background:#6bb6ff}
-  .stk i:nth-child(4){width:40px;background:#3ef0dd}
-  .smn{display:grid;grid-template-columns:repeat(2,20px);gap:3px}
-  .smn i{height:20px;opacity:.5}
-  .smn i:nth-child(1){background:#3ef0dd;border-radius:100% 4px 4px 4px;opacity:1;box-shadow:0 0 8px #3ef0dd}
-  .smn i:nth-child(2){background:#ff5d73;border-radius:4px 100% 4px 4px}
-  .smn i:nth-child(3){background:#ffd23f;border-radius:4px 4px 4px 100%}
-  .smn i:nth-child(4){background:#6b8bff;border-radius:4px 4px 100% 4px}
-  .rv{display:grid;grid-template-columns:repeat(3,16px);gap:2px;padding:3px;border-radius:6px;background:#1c7a5a}
-  .rv i{height:16px;border-radius:50%}
-  .rv i.k{background:radial-gradient(circle at 35% 30%,#666,#000 70%)}
-  .rv i.w{background:radial-gradient(circle at 35% 30%,#fff,#bbb 90%)}
-  .ldr{width:46px;height:46px;position:relative}
-  .ldr i{position:absolute;top:2px;bottom:2px;width:3px;background:#b9b6ff;border-radius:2px}
-  .ldr i:nth-child(1){left:6px}.ldr i:nth-child(2){left:21px}.ldr i:nth-child(3){left:36px}
-  .ldr b{position:absolute;height:3px;width:15px;background:#3ef0dd;border-radius:2px;box-shadow:0 0 6px #3ef0dd}
-  .bmb{font-size:38px;line-height:1;filter:drop-shadow(0 0 8px rgba(255,93,115,.6))}
-  .bko{position:relative;width:54px;height:52px}
-  .bko .rw{display:flex;gap:3px;justify-content:center;margin-bottom:3px}
-  .bko .rw i{width:14px;height:7px;border-radius:2px}
-  .bko .rw:first-child i{background:#ff5d73;box-shadow:0 0 5px rgba(255,93,115,.8)}
-  .bko .rw:nth-child(2) i{background:#b06bff;box-shadow:0 0 5px rgba(176,107,255,.8)}
-  .bko .bl{position:absolute;left:24px;top:22px;width:7px;height:7px;border-radius:50%;background:#eaffff;box-shadow:0 0 8px #3ef0dd}
-  .bko .pd{position:absolute;left:7px;bottom:0;width:40px;height:6px;border-radius:3px;background:linear-gradient(180deg,#8dfff2,#1fb9a6);box-shadow:0 0 9px rgba(62,240,221,.7)}
-  .mg{display:grid;grid-template-columns:repeat(2,17px);gap:3px}
-  .mg i{width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font:800 9.5px ui-monospace,Consolas,monospace;font-style:normal;
-    background:linear-gradient(180deg,#3a3670,#2c2958);color:#dedaff;border:1px solid rgba(180,170,255,.25)}
-  .mg i.b{background:linear-gradient(180deg,#7a3aa0,#572a78);color:#ffdca8;border-color:rgba(255,190,120,.4)}
-  .mg i.c{background:linear-gradient(180deg,#ffd23f,#d99b00);color:#2a1c00;border-color:rgba(255,240,180,.7);box-shadow:0 0 9px rgba(255,210,63,.7)}
-  .frt{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:25px;line-height:1;
-    background:radial-gradient(circle at 34% 30%,#a63a5e,#3a1030);border:2px solid rgba(255,140,175,.65);box-shadow:0 0 14px rgba(255,93,115,.5)}
-  .snk{position:relative;width:50px;height:50px}
-  .snk i{position:absolute;width:12px;height:12px;border-radius:4px;background:linear-gradient(180deg,#b6ffd0,#3fd97a);box-shadow:0 0 7px rgba(93,240,138,.75)}
-  .snk b{position:absolute;width:9px;height:9px;border-radius:50%;background:#ffd23f;box-shadow:0 0 9px rgba(255,210,63,.9)}
-  .jmp{position:relative;width:54px;height:48px}
-  .jmp i{position:absolute;top:0;bottom:0;width:5px;border-radius:3px;background:linear-gradient(180deg,#ff8ae4,#8c1f8c);box-shadow:0 0 8px rgba(255,79,216,.8)}
-  .jmp i.l{left:3px}.jmp i.r{right:3px}
-  .jmp b{position:absolute;left:50%;top:50%;width:18px;height:12px;margin:-6px 0 0 -9px;border-radius:50% 50% 42% 42%;
-    background:linear-gradient(180deg,#e9ffff,#3ef0dd);box-shadow:0 0 11px rgba(62,240,221,.9)}
-  .brg{position:relative;width:54px;height:48px}
-  .brg i{position:absolute;bottom:0;width:11px;height:40px;border-radius:2px;background:linear-gradient(180deg,#3a4370,#1a2040);border-top:1px solid rgba(150,200,255,.4)}
-  .brg i.l{left:0}.brg i.r{right:0}
-  .brg b{position:absolute;left:9px;right:9px;top:14px;height:4px;border-radius:2px;background:linear-gradient(90deg,#3ef0dd,#7f9bff);box-shadow:0 0 9px rgba(62,240,221,.8)}
-  .brg u{position:absolute;left:9px;right:9px;top:6px;height:2px;text-decoration:none;background:rgba(255,210,63,.85);box-shadow:0 0 6px rgba(255,210,63,.8)}
-  .brg s{position:absolute;left:26px;top:8px;width:2px;height:8px;text-decoration:none;background:rgba(255,210,63,.85)}
-  footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
+  @media (min-width:720px){
+    main{max-width:1040px;padding-left:22px;padding-right:22px}
+    .tabs{margin:0 -22px 4px;padding-left:22px;padding-right:22px}
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .card{padding:13px 14px}
+    .icon{width:58px;height:58px;font-size:28px}
+  }
+  @media (min-width:1060px){
+    main{max-width:1180px}
+    .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+    h1{font-size:60px}
+  }
 </style>
 </head>
 <body>
@@ -156,129 +125,136 @@
   <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <h1>DS GAMES</h1>
   <p class="tag">🕹️ 대성이네 오락실 · 입장료 0원!<small>숙제는 잠깐 미뤄 두고… 딱 한 판만 하는 거예요 😉</small></p>
-  <p class="sub">하고 싶은 게임을 골라 주세요</p>
+  <p class="sub">장르를 골라 보세요 · 모두 <b id="total">49</b>개 게임</p>
 
-  <nav class="games">
-    <a class="card" data-href="blocks.html" href="blocks.html">
-      <div class="icon"><div class="tet"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
-      <div class="txt"><b>DS 블록 퍼즐</b><span>끌어서 옮기고 톡 누르면 낙하<br>한 줄 꽉 채우면 펑!</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="roulette.html" href="roulette.html">
-      <div class="icon"><div class="wheel"></div></div>
-      <div class="txt"><b>DS 회전판</b><span>0점부터 100점까지 돌려서<br>점수판에 점수를 쌓아요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="stopwatch.html" href="stopwatch.html">
-      <div class="icon"><div class="sw">10.00</div></div>
-      <div class="txt"><b>10초 멈추기</b><span>시계를 보면서<br>정확히 10.00초에 멈춰 보세요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="numcode.html" href="numcode.html">
-      <div class="icon"><div class="nc"><i class="b">2</i><i class="q">?</i><i class="w">7</i></div></div>
-      <div class="txt"><b>DS 넘버 코드</b><span>AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="omok.html" href="omok.html">
-      <div class="icon"><div class="om"><i class="k" style="left:19px;top:19px"></i><i class="w" style="left:32px;top:19px"></i><i class="k" style="left:32px;top:32px"></i><i class="w" style="left:19px;top:32px"></i><i class="k" style="left:45px;top:45px"></i></div></div>
-      <div class="txt"><b>DS 오목</b><span>AI와 오목 한 판!<br>난이도는 직접 또는 자동 조절</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="baseball.html" href="baseball.html">
-      <div class="icon"><div class="bb"><i>3</i><i>?</i><i>7</i></div></div>
-      <div class="txt"><b>DS 숫자 야구</b><span>스트라이크·볼 힌트로<br>숨은 숫자를 10번 안에 맞혀요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="sudoku.html" href="sudoku.html">
-      <div class="icon"><div class="sdk"><i class="g">5</i><i></i><i>3</i><i></i><i class="g">9</i><i></i><i>1</i><i></i><i class="g">7</i></div></div>
-      <div class="txt"><b>DS 스도쿠</b><span>가로·세로·3×3 칸에 1~9를<br>채우는 퍼즐 (쉬움~어려움)</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="reaction.html" href="reaction.html">
-      <div class="icon"><div class="rt">ms</div></div>
-      <div class="txt"><b>DS 반응속도</b><span>초록색으로 바뀌는 순간 톡!<br>내 반응 시간을 재요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="bingo.html" href="bingo.html">
-      <div class="icon"><div class="bgo"><i class="h">7</i><i>2</i><i>9</i><i>4</i><i class="h">1</i><i>8</i><i>5</i><i>6</i><i class="h">3</i></div></div>
-      <div class="txt"><b>DS 빙고</b><span>AI와 번갈아 숫자를 불러<br>먼저 줄을 완성하면 승리 (1·3·5줄)</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="mines.html" href="mines.html">
-      <div class="icon"><div class="mn"><i class="o">1</i><i class="t">2</i><i></i><i class="o"></i><i class="o">1</i><i>🚩</i><i class="o"></i><i class="o">1</i><i></i></div></div>
-      <div class="txt"><b>DS 폭탄 찾기</b><span>숫자 힌트로 폭탄을 피해<br>칸을 모두 열어요 (3가지 크기)</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="stack.html" href="stack.html">
-      <div class="icon"><div class="stk"><i></i><i></i><i></i><i></i></div></div>
-      <div class="txt"><b>DS 블록 쌓기</b><span>움직이는 블록을 딱 맞춰 톡!<br>얼마나 높이 쌓을 수 있을까요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="memory.html" href="memory.html">
-      <div class="icon"><div class="smn"><i></i><i></i><i></i><i></i></div></div>
-      <div class="txt"><b>DS 순서 기억하기</b><span>켜지는 색 순서를 기억해서<br>그대로 따라 눌러요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="reversi.html" href="reversi.html">
-      <div class="icon"><div class="rv"><i class="w"></i><i class="k"></i><i class="w"></i><i class="k"></i><i class="k"></i><i class="k"></i><i class="w"></i><i class="k"></i><i class="w"></i></div></div>
-      <div class="txt"><b>DS 돌 뒤집기</b><span>AI 또는 친구와 한 폰으로!<br>상대 돌을 끼워서 뒤집어요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="ladder.html" href="ladder.html">
-      <div class="icon"><div class="ldr"><i></i><i></i><i></i><b style="left:7px;top:12px"></b><b style="left:22px;top:24px"></b><b style="left:7px;top:34px"></b></div></div>
-      <div class="txt"><b>DS 사다리 타기</b><span>당첨·꽝, 계산할 사람, 순서 정하기<br>친구들과 내기할 때 딱!</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="bomb.html" href="bomb.html">
-      <div class="icon"><div class="bmb">💣</div></div>
-      <div class="txt"><b>DS 폭탄 돌리기</b><span>째깍째깍… 폭탄을 옆 사람에게!<br>터질 때 들고 있으면 벌칙</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="breakout.html" href="breakout.html">
-      <div class="icon"><div class="bko"><span class="rw"><i></i><i></i><i></i></span><span class="rw"><i></i><i></i><i></i></span><span class="bl"></span><span class="pd"></span></div></div>
-      <div class="txt"><b>DS 벽돌깨기</b><span>패들로 공을 튕겨 벽돌을 모두 깨요<br>벽돌이 깨지면 떨어지는 아이템도 받아 보세요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="merge2048.html" href="merge2048.html">
-      <div class="icon"><div class="mg"><i>2</i><i class="b">4</i><i class="b">8</i><i class="c">16</i></div></div>
-      <div class="txt"><b>DS 숫자 합치기</b><span>같은 숫자를 밀어서 합쳐요<br>2048까지 만들어 보세요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="fruit.html" href="fruit.html">
-      <div class="icon"><div class="frt">🍒</div></div>
-      <div class="txt"><b>DS 과일 합치기</b><span>같은 과일이 닿으면 한 단계 커져요<br>굴러가는 과일을 쌓아 올려요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="snake.html" href="snake.html">
-      <div class="icon"><div class="snk"><i style="left:5px;top:5px"></i><i style="left:17px;top:5px"></i><i style="left:29px;top:5px"></i><i style="left:29px;top:17px"></i><i style="left:17px;top:17px"></i><i style="left:17px;top:29px"></i><b style="left:6px;top:32px"></b></div></div>
-      <div class="txt"><b>DS 스네이크</b><span>먹이를 먹고 꼬리를 길게!<br>스와이프·방향 버튼으로 조종해요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="jump.html" href="jump.html">
-      <div class="icon"><div class="jmp"><i class="l"></i><i class="r"></i><b></b></div></div>
-      <div class="txt"><b>DS 원터치 점프</b><span>드론을 부스트해 레이저 게이트를 통과!<br>60초 동안 최대한 많이 넘어요</span></div>
-      <div class="go">›</div>
-    </a>
-    <a class="card" data-href="bridge.html" href="bridge.html">
-      <div class="icon"><div class="brg"><i class="l"></i><i class="r"></i><u></u><s></s><b></b></div></div>
-      <div class="txt"><b>DS 다리 짓기</b><span>예산 안에서 다리를 설계하고<br>트럭이 건너가면 성공! (5단계)</span></div>
-      <div class="go">›</div>
-    </a>
-  </nav>
+  <nav class="tabs" id="tabs" aria-label="장르 필터"></nav>
+  <div id="sections"></div>
 
   <footer id="ver">DS GAMES</footer>
 </main>
 <script>
-  // The shared link stays fixed (…/ds-game/). This page asks version.json (never cached) for the
-  // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
-  // so phones / KakaoTalk can't show an old cached game.
+(function(){
+  'use strict';
+  var GENRES = [
+    {id:'arcade', em:'⚡', name:'순발력 · 아케이드', kk:'손이 먼저 나가는 게임', color:'#3ef0dd'},
+    {id:'puzzle', em:'🧩', name:'퍼즐 · 두뇌',      kk:'머리로 푸는 게임',     color:'#b06bff'},
+    {id:'board',  em:'♟️', name:'보드 · 전략',      kk:'한 수 한 수 겨루는 게임', color:'#ffd23f'},
+    {id:'create', em:'🔬', name:'창의 · 샌드박스',  kk:'직접 만들고 실험하는 게임', color:'#5df08a'},
+    {id:'party',  em:'🎯', name:'파티 · 한판 승부', kk:'여럿이 모여 한 판', color:'#ff5d73'}
+  ];
+
+  var GAMES = [
+    /* ⚡ 순발력 · 아케이드 */
+    {f:'blocks.html',     g:'arcade', i:'🧱', t:'DS 블록 퍼즐',   d:'끌어서 옮기고 톡 누르면 낙하<br>한 줄 꽉 채우면 펑!'},
+    {f:'stopwatch.html',  g:'arcade', i:'⏱️', t:'10초 멈추기',    d:'시계를 보며 정확히 10.00초에<br>멈춰 보세요'},
+    {f:'reaction.html',   g:'arcade', i:'🟢', t:'DS 반응속도',    d:'초록색으로 바뀌는 순간 톡!<br>내 반응 시간을 재요'},
+    {f:'stack.html',      g:'arcade', i:'🏗️', t:'DS 블록 쌓기',   d:'움직이는 블록을 딱 맞춰 톡!<br>얼마나 높이 쌓을 수 있을까요'},
+    {f:'breakout.html',   g:'arcade', i:'🏓', t:'DS 벽돌깨기',    d:'패들로 공을 튕겨 벽돌을 모두 깨요<br>떨어지는 아이템도 받아 보세요'},
+    {f:'snake.html',      g:'arcade', i:'🐍', t:'DS 스네이크',    d:'먹이를 먹고 꼬리를 길게!<br>스와이프·방향 버튼으로 조종해요'},
+    {f:'jump.html',       g:'arcade', i:'🦘', t:'DS 원터치 점프', d:'드론을 부스트해 레이저 게이트 통과!<br>60초 동안 최대한 많이 넘어요'},
+    {f:'mole.html',       g:'arcade', i:'🐹', t:'DS 두더지 잡기', d:'구멍에서 튀어나오는 두더지를 톡!<br>콤보를 쌓으면 피버타임'},
+    {f:'dodge.html',      g:'arcade', i:'🛸', t:'DS 탄막 피하기', d:'드래그로 기체를 조종해<br>운석·레이저를 피하고 오래 살아남기'},
+    {f:'rhythm.html',     g:'arcade', i:'🎵', t:'DS 리듬 탭',     d:'4레인으로 떨어지는 노트를 박자에 맞춰<br>Perfect · Good · Miss'},
+    {f:'pinball.html',    g:'arcade', i:'🎳', t:'DS 핀볼',        d:'좌우 플리퍼로 공을 쳐 올려<br>범퍼·타겟 점수 쌓기'},
+    {f:'airhockey.html',  g:'arcade', i:'🏒', t:'DS 에어 하키',   d:'손가락으로 패들을 밀어 슛!<br>AI전 또는 한 화면 2인 대전'},
+    {f:'balloon.html',    g:'arcade', i:'🎈', t:'DS 풍선 터트리기', d:'목표 색 풍선만 골라 터트려요<br>엉뚱한 풍선은 감점!'},
+
+    /* 🧩 퍼즐 · 두뇌 */
+    {f:'baseball.html',   g:'puzzle', i:'⚾', t:'DS 숫자 야구',   d:'스트라이크·볼 힌트로<br>숨은 숫자를 10번 안에 맞혀요'},
+    {f:'sudoku.html',     g:'puzzle', i:'🧮', t:'DS 스도쿠',      d:'가로·세로·3×3 칸에 1~9를<br>채우는 퍼즐 (쉬움~어려움)'},
+    {f:'mines.html',      g:'puzzle', i:'🚩', t:'DS 폭탄 찾기',   d:'숫자 힌트로 폭탄을 피해<br>칸을 모두 열어요 (3가지 크기)'},
+    {f:'memory.html',     g:'puzzle', i:'🌈', t:'DS 순서 기억하기', d:'켜지는 색 순서를 기억해서<br>그대로 따라 눌러요'},
+    {f:'merge2048.html',  g:'puzzle', i:'🔟', t:'DS 숫자 합치기', d:'같은 숫자를 밀어서 합쳐요<br>2048까지 만들어 보세요'},
+    {f:'fruit.html',      g:'puzzle', i:'🍒', t:'DS 과일 합치기', d:'같은 과일이 닿으면 한 단계 커져요<br>굴러가는 과일을 쌓아 올려요'},
+    {f:'nonogram.html',   g:'puzzle', i:'🔳', t:'DS 노노그램',    d:'가로·세로 숫자 힌트만 보고<br>칸을 칠해 그림을 완성해요'},
+    {f:'pipes.html',      g:'puzzle', i:'🔧', t:'DS 파이프 연결', d:'타일을 돌려 시작점에서 끝점까지<br>물길을 이어요'},
+    {f:'puzzle15.html',   g:'puzzle', i:'🔢', t:'DS 15퍼즐',      d:'숫자를 밀어 순서대로!<br>3×3 · 4×4 선택'},
+    {f:'oneline.html',    g:'puzzle', i:'✏️', t:'DS 한붓그리기',  d:'모든 선을 한 번씩만 지나<br>도형을 완성해요'},
+    {f:'watersort.html',  g:'puzzle', i:'🧪', t:'DS 워터 소트',   d:'시험관 색 물감을 옮겨<br>같은 색끼리 모아요'},
+    {f:'stroop.html',     g:'puzzle', i:'🎨', t:'DS 색깔 착시',   d:'글자 뜻이 아니라 글자 색을<br>빠르게 고르는 두뇌 테스트'},
+
+    /* ♟️ 보드 · 전략 */
+    {f:'numcode.html',    g:'board', i:'🃏', t:'DS 넘버 코드',    d:'AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)'},
+    {f:'omok.html',       g:'board', i:'⚫', t:'DS 오목',         d:'AI와 오목 한 판!<br>난이도는 직접 또는 자동 조절'},
+    {f:'reversi.html',    g:'board', i:'🔄', t:'DS 돌 뒤집기',    d:'AI 또는 친구와 한 폰으로!<br>상대 돌을 끼워서 뒤집어요'},
+    {f:'minichess.html',  g:'board', i:'♟️', t:'DS 미니 체스',    d:'5×6 미니 체스로 AI와 대국<br>합법 수를 표시해 줘요'},
+    {f:'tictactoe.html',  g:'board', i:'⭕', t:'DS 무한 틱택토',  d:'기본 3×3 + 4번째 수부터<br>가장 오래된 돌이 사라지는 무한 모드'},
+    {f:'connect4.html',   g:'board', i:'🔴', t:'DS 4목',          d:'7×6 판에 돌을 떨어뜨려<br>네 개를 먼저 이어요'},
+    {f:'alkkagi.html',    g:'board', i:'⚪', t:'DS 알까기',       d:'당겨서 쏘는 물리 바둑알!<br>상대 알을 판 밖으로 밀어내요'},
+    {f:'yutnori.html',    g:'board', i:'🪵', t:'DS 윷놀이',       d:'도개걸윷모 · 업기 · 잡기<br>지름길까지, AI와 한 판'},
+    {f:'colormind.html',  g:'board', i:'🕵️', t:'DS 컬러 추리',    d:'숨은 4색 조합을<br>스트라이크·볼 힌트로 맞혀요'},
+
+    /* 🔬 창의 · 샌드박스 */
+    {f:'bridge.html',     g:'create', i:'🌉', t:'DS 다리 짓기',   d:'예산 안에서 다리를 설계하고<br>트럭이 건너가면 성공! (5단계)'},
+    {f:'sand.html',       g:'create', i:'🏖️', t:'DS 모래 실험실', d:'모래·물·불·나무·얼음을 뿌려<br>서로 반응하는 걸 지켜봐요'},
+    {f:'beatmaker.html',  g:'create', i:'🥁', t:'DS 비트 메이커', d:'16스텝 드럼·신스 패드로<br>나만의 비트를 만들어요'},
+    {f:'pixelart.html',   g:'create', i:'🖼️', t:'DS 도트 스튜디오', d:'16×16 도트 그림을 그리고<br>PNG로 저장·움직여 봐요'},
+    {f:'paperplane.html', g:'create', i:'✈️', t:'DS 종이비행기',  d:'각도·파워·바람을 계산해<br>목표 지점에 착지시켜요'},
+
+    /* 🎯 파티 · 한판 승부 */
+    {f:'roulette.html',   g:'party', i:'🎡', t:'DS 회전판',       d:'0점부터 100점까지 돌려서<br>점수판에 점수를 쌓아요'},
+    {f:'bingo.html',      g:'party', i:'🎫', t:'DS 빙고',         d:'AI와 번갈아 숫자를 불러<br>먼저 줄을 완성하면 승리 (1·3·5줄)'},
+    {f:'ladder.html',     g:'party', i:'🪜', t:'DS 사다리 타기',  d:'당첨·꽝, 계산할 사람, 순서 정하기<br>친구들과 내기할 때 딱!'},
+    {f:'bomb.html',       g:'party', i:'💣', t:'DS 폭탄 돌리기',  d:'째깍째깍… 폭탄을 옆 사람에게!<br>터질 때 들고 있으면 벌칙'},
+    {f:'croc.html',       g:'party', i:'🐊', t:'DS 악어 이빨',    d:'이빨을 하나씩 눌러 보세요<br>함정을 누른 사람이 벌칙 (2~4인)'},
+    {f:'archery.html',    g:'party', i:'🏹', t:'DS 바람 양궁',    d:'바람과 조준 흔들림을 읽고<br>타이밍 맞춰 과녁을 쏴요'},
+    {f:'yacht.html',      g:'party', i:'🎲', t:'DS 주사위 야추',  d:'주사위 5개·최대 3번 굴리기<br>족보 점수판으로 승부 (1P·2P)'},
+    {f:'chosung.html',    g:'party', i:'🔤', t:'DS 초성 퀴즈',    d:'초성만 보고 단어를 맞혀요<br>힌트·건너뛰기·연속 정답 보너스'},
+    {f:'eyetest.html',    g:'party', i:'👁️', t:'DS 동체시력',     d:'순간 지나가는 숫자·도형의<br>순서를 기억해 맞혀요'},
+    {f:'fishing.html',    g:'party', i:'🎣', t:'DS 타이밍 낚시',  d:'찌가 푹 잠기는 순간 낚아채기!<br>물고기 도감을 모아요'}
+  ];
+
+  var tabs = document.getElementById('tabs'), box = document.getElementById('sections');
+  document.getElementById('total').textContent = GAMES.length;
+
+  function tab(id, em, name, n){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'tab'; b.dataset.g = id;
+    b.innerHTML = (em ? '<span>' + em + '</span>' : '') + name + '<span class="n">' + n + '</span>';
+    b.addEventListener('click', function(){ setFilter(id); });
+    return b;
+  }
+  var allTab = tab('all', '🕹️', '전체', GAMES.length);
+  allTab.classList.add('on');
+  tabs.appendChild(allTab);
+  GENRES.forEach(function(g){
+    var n = GAMES.filter(function(x){ return x.g === g.id; }).length;
+    tabs.appendChild(tab(g.id, g.em, g.name, n));
+  });
+
+  GENRES.forEach(function(g){
+    var list = GAMES.filter(function(x){ return x.g === g.id; });
+    var sec = document.createElement('section');
+    sec.className = 'sec'; sec.id = 'g-' + g.id; sec.dataset.g = g.id;
+    sec.style.setProperty('--g', g.color);
+    sec.innerHTML = '<div class="sec-h"><span class="em">' + g.em + '</span><h2>' + g.name + '</h2>' +
+      '<span class="c">' + list.length + '</span><span class="ln"></span><span class="kk">' + g.kk + '</span></div>' +
+      '<div class="grid">' + list.map(function(x){
+        return '<a class="card" data-href="' + x.f + '" href="' + x.f + '">' +
+          '<div class="icon">' + x.i + '</div>' +
+          '<div class="txt"><b>' + x.t + '</b><span>' + x.d + '</span></div>' +
+          '<div class="go">›</div></a>';
+      }).join('') + '</div>';
+    box.appendChild(sec);
+  });
+
+  function setFilter(id){
+    Array.prototype.forEach.call(tabs.children, function(t){ t.classList.toggle('on', t.dataset.g === id); });
+    Array.prototype.forEach.call(box.children, function(sec){ sec.style.display = (id === 'all' || sec.dataset.g === id) ? '' : 'none'; });
+    try { history.replaceState(null, '', id === 'all' ? location.pathname + location.search : '#' + id); } catch(e){}
+    var a = tabs.querySelector('.tab.on'); if (a && a.scrollIntoView) a.scrollIntoView({ block:'nearest', inline:'center', behavior:'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  var h = (location.hash || '').replace('#', '');
+  if (h && GENRES.some(function(g){ return g.id === h; })) setFilter(h);
+
+  /* ---- version guard: shared link stays …/ds-game/ , links carry ?v=build ---- */
   (function(){
-    var B = '41';
+    var B = '43';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
       });
-
     }
     setLinks(B);
     try{
@@ -288,10 +264,12 @@
           var v = String(j.v), m = /[?&]v=([^&]+)/.exec(location.search);
           if(v !== B && (!m || m[1] !== v)){ location.replace(location.pathname + '?v=' + encodeURIComponent(v)); return; }
           setLinks(v);
+          document.getElementById('ver').innerHTML = 'DS GAMES · <b>v' + v + '</b> · ' + GAMES.length + '개 게임 · 대성이네 오락실';
         })
         .catch(function(){});
     }catch(e){}
   })();
+})();
 </script>
 </body>
 </html>

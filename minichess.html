@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 미니 체스</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+  .board{display:grid;grid-template-columns:repeat(5,1fr);width:min(100%,360px);aspect-ratio:5/6;border-radius:14px;overflow:hidden;
+    border:1px solid rgba(150,150,230,.3);box-shadow:0 0 30px rgba(0,0,0,.6)}
+  .sq{position:relative;display:grid;place-items:center;font-size:clamp(22px,7vw,32px);line-height:1;cursor:pointer;border:0;padding:0;
+    background:#211c3c;color:#fff}
+  .sq.l{background:#2c2650}
+  .sq.sel{box-shadow:inset 0 0 0 3px #3ef0dd}
+  .sq.mv::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(62,240,221,.65);box-shadow:0 0 10px #3ef0dd}
+  .sq.cap{box-shadow:inset 0 0 0 3px #ff5d73}
+  .sq.cap::after{content:"";position:absolute;inset:12%;border:3px solid rgba(255,93,115,.8);border-radius:50%}
+  .sq .w{color:#fff;text-shadow:0 0 2px #000,0 0 9px rgba(255,255,255,.55)}
+  .sq .b{color:#0a0714;text-shadow:0 0 1px rgba(255,255,255,.95),0 0 5px rgba(255,255,255,.6)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 미니 체스</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>나(백)</small><b id="me" class="neon">16</b></div>
+    <div class="ds-st"><small>AI(흑)</small><b id="ai" class="red">16</b></div>
+    <div class="ds-st"><small>상태</small><b id="st" style="font-size:13px">내 차례</b></div>
+  </div>
+  <div class="wrap"><div class="board" id="board"></div></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="undo" type="button">무르기</button>
+    <button class="ds-btn" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint">기물을 눌러 이동할 칸을 고르세요 · 5×6 미니 체스, 폰은 두 칸 전진도 돼요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var GLYPH = {
+    w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
+    b: { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }
+  };
+  var VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  var board = [], sel = -1, moves = [], turn = 'w', busy = false, history = [], over = false;
+  var box = DS.$('#board'), ov = DS.$('#ov'), ovc = DS.$('#ovc');
+
+  function initial(){
+    board = new Array(30).fill(null);
+    ['r', 'n', 'b', 'q', 'k'].forEach(function(t, f){ board[f] = { t: t, c: 'b' }; });
+    for(var f = 0; f < 5; f++){ board[5 + f] = { t: 'p', c: 'b' }; board[20 + f] = { t: 'p', c: 'w' }; }
+    ['k', 'q', 'b', 'n', 'r'].forEach(function(t, f){ board[25 + f] = { t: t, c: 'w' }; });
+  }
+  function clone(b){ return b.map(function(p){ return p ? { t: p.t, c: p.c } : null; }); }
+  function rc(i){ return [Math.floor(i / 5), i % 5]; }
+  function idx(r, f){ return r * 5 + f; }
+  function inside(r, f){ return r >= 0 && r < 6 && f >= 0 && f < 5; }
+
+  function attacked(b, sq, by){
+    var r = Math.floor(sq / 5), f = sq % 5, i, rr, ff;
+    // pawns
+    var pd = by === 'w' ? 1 : -1;
+    for(i = -1; i <= 1; i += 2){ rr = r + pd; ff = f + i; if(inside(rr, ff)){ var p = b[idx(rr, ff)]; if(p && p.c === by && p.t === 'p') return true; } }
+    // knights
+    [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]].forEach(function(d){
+      rr = r + d[0]; ff = f + d[1];
+      if(inside(rr, ff)){ var q = b[idx(rr, ff)]; if(q && q.c === by && q.t === 'n') return true; }
+    });
+    // king
+    for(var dr = -1; dr <= 1; dr++) for(var df = -1; df <= 1; df++){
+      if(!dr && !df) continue; rr = r + dr; ff = f + df;
+      if(inside(rr, ff)){ var k = b[idx(rr, ff)]; if(k && k.c === by && k.t === 'k') return true; }
+    }
+    // sliders
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+      var rr2 = r + d[0], ff2 = f + d[1];
+      while(inside(rr2, ff2)){ var s = b[idx(rr2, ff2)];
+        if(s){ if(s.c === by && (s.t === 'r' || s.t === 'q')) return true; break; }
+        rr2 += d[0]; ff2 += d[1]; }
+    });
+    [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){
+      var rr2 = r + d[0], ff2 = f + d[1];
+      while(inside(rr2, ff2)){ var s = b[idx(rr2, ff2)];
+        if(s){ if(s.c === by && (s.t === 'b' || s.t === 'q')) return true; break; }
+        rr2 += d[0]; ff2 += d[1]; }
+    });
+    return false;
+  }
+  function kingSq(b, c){ for(var i = 0; i < 30; i++){ var p = b[i]; if(p && p.c === c && p.t === 'k') return i; } return -1; }
+
+  function pseudo(b, team){
+    var out = [];
+    for(var i = 0; i < 30; i++){
+      var p = b[i]; if(!p || p.c !== team) continue;
+      var r = Math.floor(i / 5), f = i % 5, d, rr, ff, j, q;
+      if(p.t === 'p'){
+        d = team === 'w' ? -1 : 1;
+        rr = r + d;
+        if(inside(rr, f) && !b[idx(rr, f)]) out.push({ from: i, to: idx(rr, f) });
+        var startRow = team === 'w' ? 4 : 1;
+        if(r === startRow && !b[idx(r + d, f)] && !b[idx(r + 2 * d, f)]) out.push({ from: i, to: idx(r + 2 * d, f) });
+        [-1, 1].forEach(function(x){
+          var ff2 = f + x;
+          if(inside(rr, ff2)){ q = b[idx(rr, ff2)]; if(q && q.c !== team) out.push({ from: i, to: idx(rr, ff2) }); }
+        });
+      } else if(p.t === 'n' || p.t === 'k'){
+        var set = p.t === 'n' ? [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]] : [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        set.forEach(function(dd){
+          var r2 = r + dd[0], f2 = f + dd[1];
+          if(inside(r2, f2)){ var q2 = b[idx(r2, f2)]; if(!q2 || q2.c !== team) out.push({ from: i, to: idx(r2, f2) }); }
+        });
+      } else {
+        var dirs = p.t === 'r' ? [[1,0],[-1,0],[0,1],[0,-1]] : p.t === 'b' ? [[1,1],[1,-1],[-1,1],[-1,-1]] : [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        dirs.forEach(function(dd){
+          var r2 = r + dd[0], f2 = f + dd[1];
+          while(inside(r2, f2)){
+            var q2 = b[idx(r2, f2)];
+            if(!q2) out.push({ from: i, to: idx(r2, f2) });
+            else { if(q2.c !== team) out.push({ from: i, to: idx(r2, f2) }); break; }
+            r2 += dd[0]; f2 += dd[1];
+          }
+        });
+      }
+    }
+    return out;
+  }
+  function legal(b, team){
+    return pseudo(b, team).filter(function(m){
+      var nb = clone(b), p = nb[m.from];
+      nb[m.to] = p; nb[m.from] = null;
+      if(p.t === 'p' && (m.to < 5 || m.to >= 25)) nb[m.to] = { t: 'q', c: p.c };
+      var ks = kingSq(nb, team);
+      return ks >= 0 && !attacked(nb, ks, team === 'w' ? 'b' : 'w');
+    });
+  }
+  function inCheck(b, team){ var ks = kingSq(b, team); return ks >= 0 && attacked(b, ks, team === 'w' ? 'b' : 'w'); }
+
+  function evaluate(b){
+    var s = 0;
+    for(var i = 0; i < 30; i++){
+      var p = b[i]; if(!p) continue;
+      var v = VAL[p.t], r = Math.floor(i / 5), f = i % 5;
+      v += (2 - Math.abs(2 - f)) * 3 - Math.abs(r - 2.5) * 2;
+      s += p.c === 'b' ? v : -v;
+    }
+    return s;
+  }
+  function search(b, depth, alpha, beta, team){
+    if(depth === 0) return evaluate(b);
+    var ms = legal(b, team);
+    if(!ms.length) return inCheck(b, team) ? (team === 'b' ? -99999 : 99999) : 0;
+    if(team === 'b'){
+      var best = -1e9;
+      ms.sort(function(x, y){ return scoreMove(b, y) - scoreMove(b, x); });
+      for(var i = 0; i < ms.length; i++){
+        var nb = clone(b), p = nb[ms[i].from];
+        nb[ms[i].to] = p; nb[ms[i].from] = null;
+        if(p.t === 'p' && ms[i].to >= 25) nb[ms[i].to] = { t: 'q', c: 'b' };
+        best = Math.max(best, search(nb, depth - 1, alpha, beta, 'w'));
+        alpha = Math.max(alpha, best);
+        if(beta <= alpha) break;
+      }
+      return best;
+    }
+    var worst = 1e9;
+    ms.sort(function(x, y){ return scoreMove(b, y) - scoreMove(b, x); });
+    for(var j = 0; j < ms.length; j++){
+      var nb2 = clone(b), p2 = nb2[ms[j].from];
+      nb2[ms[j].to] = p2; nb2[ms[j].from] = null;
+      if(p2.t === 'p' && ms[j].to < 5) nb2[ms[j].to] = { t: 'q', c: 'w' };
+      worst = Math.min(worst, search(nb2, depth - 1, alpha, beta, 'b'));
+      beta = Math.min(beta, worst);
+      if(beta <= alpha) break;
+    }
+    return worst;
+  }
+  function scoreMove(b, m){ var q = b[m.to]; return q ? VAL[q.t] * 10 : 0; }
+
+  function applyMove(m){
+    history.push({ b: clone(board), turn: turn });
+    var p = board[m.from];
+    board[m.to] = p; board[m.from] = null;
+    if(p.t === 'p' && (m.to < 5 || m.to >= 25)) board[m.to] = { t: 'q', c: p.c };
+    DS.sfx.click();
+  }
+  function aiMove(){
+    busy = true; status('AI 생각 중…');
+    setTimeout(function(){
+      var ms = legal(board, 'b'); if(!ms.length){ endCheck(); return; }
+      var best = null, bs = -1e9;
+      ms.forEach(function(m){
+        var nb = clone(board), p = nb[m.from];
+        nb[m.to] = p; nb[m.from] = null;
+        if(p.t === 'p' && m.to >= 25) nb[m.to] = { t: 'q', c: 'b' };
+        var v = search(nb, 2, -1e9, 1e9, 'w') + Math.random() * 6;
+        if(v > bs){ bs = v; best = m; }
+      });
+      if(best){ applyMove(best); }
+      turn = 'w'; busy = false; sel = -1; moves = [];
+      render();
+      if(!legal(board, 'w').length) endCheck(); else status('내 차례');
+    }, 260);
+  }
+  function endCheck(){
+    over = true;
+    var me = inCheck(board, 'w'), ai = inCheck(board, 'b');
+    var ms = legal(board, turn);
+    var st = turn === 'w' ? (me ? '체크메이트! AI 승리' : '스테일메이트 — 무승부') : (ai ? '체크메이트! 내 승리' : '스테일메이트 — 무승부');
+    ovc.innerHTML = '<h2>' + (st.indexOf('내 승리') >= 0 ? '🏆 ' : '') + st + '</h2>' +
+      '<p>5×6 미니 체스 한 판이 끝났어요.</p>' +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    if(st.indexOf('내 승리') >= 0) DS.sfx.win(); else DS.sfx.lose();
+    DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+  }
+  function status(t){ DS.$('#st').textContent = t; }
+  function count(){
+    var w = 0, b = 0; board.forEach(function(p){ if(p) p.c === 'w' ? w++ : b++; });
+    DS.$('#me').textContent = w; DS.$('#ai').textContent = b;
+  }
+  function render(){
+    var html = '';
+    for(var i = 0; i < 30; i++){
+      var p = board[i], r = Math.floor(i / 5), f = i % 5;
+      var cls = 'sq' + ((r + f) % 2 ? ' l' : '');
+      if(i === sel) cls += ' sel';
+      var mv = null;
+      moves.forEach(function(m){ if(m.to === i) mv = m; });
+      if(mv) cls += p ? ' cap' : ' mv';
+      html += '<button class="' + cls + '" type="button" data-i="' + i + '">' +
+        (p ? '<span class="' + p.c + '">' + GLYPH[p.c][p.t] + '</span>' : '') + '</button>';
+    }
+    box.innerHTML = html; count();
+  }
+  function newGame(){
+    initial(); sel = -1; moves = []; turn = 'w'; busy = false; over = false; history = [];
+    ov.classList.remove('show'); render(); status('내 차례');
+  }
+  function tap(i){
+    if(busy || over || turn !== 'w') return;
+    var p = board[i];
+    if(sel >= 0){
+      var m = null;
+      moves.forEach(function(x){ if(x.to === i) m = x; });
+      if(m){ applyMove(m); sel = -1; moves = []; turn = 'b'; render(); status('AI 차례'); aiMove(); return; }
+    }
+    if(p && p.c === 'w'){
+      sel = i; moves = legal(board, 'w').filter(function(m){ return m.from === i; });
+      DS.sfx.tap(); render();
+    } else { sel = -1; moves = []; render(); }
+  }
+
+  box.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.sq'); if(!b) return;
+    tap(+b.dataset.i);
+  });
+  DS.$('#newg').onclick = newGame;
+  DS.$('#undo').onclick = function(){
+    if(busy || !history.length) return;
+    var h = history.pop(); board = h.b; turn = h.turn; over = false; sel = -1; moves = [];
+    if(turn === 'b' && history.length){ var h2 = history.pop(); board = h2.b; turn = 'w'; }
+    DS.sfx.tap(); render(); status('내 차례');
+  };
+
+  window.__chess = {
+    newGame: newGame, tap: tap,
+    state: function(){ return { board: board.map(function(p){ return p ? p.t + p.c : null; }), turn: turn, over: over, busy: busy }; },
+    legal: function(){ return legal(board, turn).length; },
+    aiPlay: function(){ aiMove(); }
+  };
+  newGame();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 컬러 추리</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:auto}
+  .history{display:flex;flex-direction:column;gap:5px}
+  .row{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(150,150,230,.12)}
+  .row.now{border-color:var(--neon);background:rgba(62,240,221,.07)}
+  .row .no{width:16px;text-align:right;font:700 11px var(--mono);color:var(--dim);flex:0 0 auto}
+  .pegs{display:flex;gap:5px;flex:1 1 auto}
+  .peg{width:clamp(24px,7vw,30px);height:clamp(24px,7vw,30px);border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.15);cursor:pointer}
+  .peg.on{border-color:rgba(255,255,255,.6)}
+  .fb{display:flex;gap:3px;flex-wrap:wrap;width:52px;flex:0 0 auto}
+  .fb i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.12)}
+  .fb i.s{background:#ff5d73;box-shadow:0 0 6px rgba(255,93,115,.8)}
+  .fb i.b{background:#ffd23f;box-shadow:0 0 6px rgba(255,210,63,.7)}
+  .fb .txt{font:700 11px var(--mono);color:var(--dim)}
+  .palette{display:flex;gap:10px;justify-content:center;padding:6px 0}
+  .sw{width:clamp(38px,11vw,46px);height:clamp(38px,11vw,46px);border-radius:50%;border:2px solid rgba(255,255,255,.2);cursor:pointer;box-shadow:inset 0 2px 4px rgba(255,255,255,.35)}
+  .sw.sel{border-color:#fff;box-shadow:0 0 14px currentColor,inset 0 2px 4px rgba(255,255,255,.4);transform:scale(1.08)}
+  .hintline{text-align:center;font-size:12px;color:var(--dim)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 컬러 추리</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>도전</small><b id="try" class="neon">1/10</b></div>
+    <div class="ds-st"><small>자리 맞음</small><b id="ex" class="red">0</b></div>
+    <div class="ds-st"><small>색 맞음</small><b id="col" class="gold">0</b></div>
+  </div>
+  <div class="wrap">
+    <div class="history" id="hist"></div>
+  </div>
+  <div class="palette" id="pal"></div>
+  <div class="ds-bar"><button class="ds-btn ghost" id="undo" type="button">지우기</button><button class="ds-btn" id="go" type="button">확인</button></div>
+  <div class="ds-hint">색 4개를 골라 확인! <b style="color:#ff5d73">●</b> 자리와 색 모두 맞음 · <b style="color:#ffd23f">●</b> 색만 맞음</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var COLORS = [
+    { n: '빨강', c: '#ff5d73' }, { n: '파랑', c: '#5b8cff' }, { n: '초록', c: '#5df08a' },
+    { n: '노랑', c: '#ffd23f' }, { n: '보라', c: '#b06bff' }, { n: '하늘', c: '#3ef0dd' }
+  ];
+  var answer = [], guesses = [], cur = [null, null, null, null], sel = 0, over = false, win = false;
+  var hist = DS.$('#hist'), pal = DS.$('#pal'), ov = DS.$('#ov'), ovc = DS.$('#ovc');
+
+  function newGame(){
+    answer = []; for(var i = 0; i < 4; i++) answer.push(DS.ri(0, COLORS.length - 1));
+    guesses = []; cur = [null, null, null, null]; sel = 0; over = false; win = false;
+    ov.classList.remove('show'); render(); hud();
+  }
+  function hud(){
+    DS.$('#try').textContent = Math.min(10, guesses.length + 1) + '/10';
+  }
+  function feedback(g){
+    var a = answer.slice(), b = g.slice(), s = 0, bl = 0;
+    for(var i = 0; i < 4; i++) if(a[i] === b[i]){ s++; a[i] = -1; b[i] = -2; }
+    for(var j = 0; j < 4; j++){
+      if(b[j] < 0) continue;
+      var k = a.indexOf(b[j]);
+      if(k >= 0){ bl++; a[k] = -1; }
+    }
+    return { s: s, b: bl };
+  }
+  function render(){
+    var html = '';
+    var total = Math.max(10, guesses.length + 1);
+    for(var r = 0; r < total; r++){
+      var g = guesses[r];
+      var isNow = r === guesses.length && !over;
+      html += '<div class="row' + (isNow ? ' now' : '') + '"><div class="no">' + (r + 1) + '</div><div class="pegs">';
+      for(var i = 0; i < 4; i++){
+        var ci = isNow ? cur[i] : g ? g.cols[i] : null;
+        html += '<div class="peg' + (ci != null ? ' on' : '') + '" data-r="' + r + '" data-i="' + i + '"' +
+          (ci != null ? ' style="background:' + COLORS[ci].c + ';box-shadow:0 0 10px ' + COLORS[ci].c + '"' : '') + '></div>';
+      }
+      html += '</div><div class="fb">';
+      if(g){
+        var f = g.fb;
+        for(var x = 0; x < f.s; x++) html += '<i class="s"></i>';
+        for(var y = 0; y < f.b; y++) html += '<i class="b"></i>';
+        if(!f.s && !f.b) html += '<span class="txt">없음</span>';
+      }
+      html += '</div></div>';
+    }
+    hist.innerHTML = html;
+
+    html = '';
+    COLORS.forEach(function(c, i){
+      html += '<button class="sw' + (i === sel ? ' sel' : '') + '" type="button" data-c="' + i + '" style="background:' + c.c + ';color:' + c.c + '"></button>';
+    });
+    pal.innerHTML = html;
+
+    var last = guesses.length ? guesses[guesses.length - 1].fb : null;
+    DS.$('#ex').textContent = last ? last.s : 0;
+    DS.$('#col').textContent = last ? last.b : 0;
+  }
+  function fill(i){
+    if(over) return;
+    cur[sel] = i;
+    sel = (sel + 1) % 4;
+    DS.sfx.tap(); render();
+  }
+  function submit(){
+    if(over) return;
+    if(cur.some(function(v){ return v == null; })){ DS.sfx.bad(); DS.toast('색 4개를 모두 골라 주세요', 900); return; }
+    var fb = feedback(cur);
+    guesses.push({ cols: cur.slice(), fb: fb });
+    DS.sfx.click();
+    if(fb.s === 4){
+      over = true; win = true; render(); DS.sfx.win();
+      ovc.innerHTML = '<h2>🎯 정답!</h2><div class="big">' + guesses.length + '번</div>' +
+        '<p>' + answer.map(function(i){ return '<span style="color:' + COLORS[i].c + '">●</span>'; }).join(' ') + '</p>' +
+        '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+        '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+      ov.classList.add('show');
+      DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+      return;
+    }
+    if(guesses.length >= 10){
+      over = true; render(); DS.sfx.lose();
+      ovc.innerHTML = '<h2>아쉬워요!</h2><p>정답은</p><div class="big" style="font-size:34px">' +
+        answer.map(function(i){ return '<span style="color:' + COLORS[i].c + '">●</span>'; }).join(' ') + '</div>' +
+        '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+        '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+      ov.classList.add('show');
+      DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+      return;
+    }
+    cur = [null, null, null, null]; sel = 0; render(); hud();
+  }
+
+  hist.addEventListener('pointerdown', function(e){
+    var p = e.target.closest('.peg'); if(!p || over) return;
+    var r = +p.dataset.r, i = +p.dataset.i;
+    if(r !== guesses.length) return;
+    if(cur[i] != null){ cur[i] = null; sel = i; DS.sfx.bad(); render(); }
+    else { sel = i; render(); }
+  });
+  pal.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.sw'); if(!b || over) return;
+    fill(+b.dataset.c);
+  });
+  DS.$('#go').onclick = submit;
+  DS.$('#undo').onclick = function(){ if(over) return; cur = [null, null, null, null]; sel = 0; DS.sfx.bad(); render(); };
+
+  window.__cms = {
+    newGame: newGame, submit: submit,
+    state: function(){ return { answer: answer.slice(), guesses: guesses.map(function(g){ return { cols: g.cols.slice(), fb: g.fb }; }), cur: cur.slice(), over: over, win: win }; },
+    setGuess: function(arr){ cur = arr.slice(); sel = 0; render(); }
+  };
+  newGame();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

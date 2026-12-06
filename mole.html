@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 두더지 잡기</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 두더지 잡기</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc">0</b></div>
+    <div class="ds-st"><small>콤보</small><b id="cb" class="neon">0</b></div>
+    <div class="ds-st"><small>남은 시간</small><b id="tm" class="gold">45</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-hint">두더지가 올라오면 톡 누르세요 · 콤보 8부터 피버타임 ×2</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 640), c = V.ctx;
+  var HOLES = [], i, r, k;
+  for(r = 0; r < 3; r++) for(k = 0; k < 3; k++) HOLES.push({ x: 62 + k * 118, y: 190 + r * 180 });
+  var moles = [], pops = [], stars = [];
+  for(i = 0; i < 34; i++) stars.push({ x: DS.rand(0, 360), y: DS.rand(0, 640), r: DS.rand(.4, 1.6), a: DS.rand(.15, .6) });
+  var playing = false, score = 0, combo = 0, bestCombo = 0, timeLeft = 45, elapsed = 0, spawnT = .4, last = 0, fever = 0;
+  var best = DS.best('dsMoleBest');
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  DS.$('#bs').textContent = best;
+
+  function hud(){
+    DS.$('#sc').textContent = score;
+    DS.$('#cb').textContent = combo;
+    DS.$('#tm').textContent = Math.max(0, Math.ceil(timeLeft));
+  }
+  function start(){
+    playing = true; score = 0; combo = 0; bestCombo = 0; timeLeft = 45; elapsed = 0; spawnT = .45;
+    moles = []; pops = []; fever = 0; last = 0;
+    ov.classList.remove('show'); hud();
+    requestAnimationFrame(loop);
+  }
+  function intro(){
+    ovc.innerHTML = '<h2>🐹 두더지 잡기</h2>' +
+      '<p>구멍에서 올라오는 두더지를 <b>45초</b> 동안 톡톡 눌러 잡으세요.</p>' +
+      '<p>연속으로 잡으면 <b>콤보 보너스</b>, 콤보 8부터는 <b>피버타임 ×2</b>!<br>황금 두더지는 3배 점수예요.</p>' +
+      '<p style="color:#8f8db8;font-size:12px">놓치면 콤보가 끊깁니다</p>' +
+      '<button class="ds-btn" id="go" type="button">시작!</button>';
+    ov.classList.add('show');
+    DS.$('#go').onclick = function(){ DS.sfx.ok(); start(); };
+  }
+  function finish(){
+    playing = false;
+    var rec = Math.max(best, score); if(score > best){ best = score; DS.store.set('dsMoleBest', best); }
+    DS.$('#bs').textContent = best;
+    ovc.innerHTML = '<h2>⏰ 끝!</h2><div class="big">' + score + '</div>' +
+      '<p>최고 콤보 <b>' + bestCombo + '</b> · 최고 점수 <b>' + best + '</b></p>' +
+      (score >= best && score > 0 ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    DS.sfx.win();
+    DS.$('#again').onclick = start;
+    DS.$('#home').onclick = DS.home;
+  }
+
+  function spawn(){
+    var free = [], up = 0, j;
+    for(j = 0; j < HOLES.length; j++){
+      var busy = false;
+      for(var m = 0; m < moles.length; m++) if(moles[m].h === j) busy = true;
+      if(busy) up++; else free.push(j);
+    }
+    var maxUp = 1 + Math.min(2, Math.floor(elapsed / 14));
+    if(up >= maxUp || !free.length) return;
+    var h = DS.pick(free);
+    var gold = Math.random() < .1;
+    moles.push({ h: h, t0: elapsed, life: DS.rand(.95, 1.5) * (gold ? .8 : 1) - Math.min(.35, elapsed * .008), gold: gold, hit: false, hitAt: 0 });
+  }
+
+  function tap(p){
+    if(!playing) return;
+    var best = -1, bd = 1e9;
+    for(var j = 0; j < HOLES.length; j++){
+      var dx = p.x - HOLES[j].x, dy = p.y - (HOLES[j].y - 14), d = dx * dx + dy * dy;
+      if(d < 58 * 58 && d < bd){ bd = d; best = j; }
+    }
+    if(best < 0) return;
+    var mole = null;
+    for(var m = 0; m < moles.length; m++) if(moles[m].h === best && !moles[m].hit && moles[m].t0 < elapsed) mole = moles[m];
+    if(!mole){ combo = 0; hud(); DS.sfx.bad(); return; }
+    mole.hit = true; mole.hitAt = elapsed;
+    combo++; bestCombo = Math.max(bestCombo, combo);
+    if(combo >= 8) fever = 1;
+    var base = mole.gold ? 30 : 10;
+    var gain = (base + Math.min(combo, 10) * 2) * (fever ? 2 : 1);
+    score += gain;
+    pops.push({ x: HOLES[best].x, y: HOLES[best].y - 58, txt: '+' + gain + (mole.gold ? ' ★' : ''), t: 0, col: mole.gold ? '#ffd23f' : '#3ef0dd' });
+    for(var q = 0; q < 8; q++) pops.push({ x: HOLES[best].x, y: HOLES[best].y - 20, txt: '✳', t: 0, col: mole.gold ? '#ffd23f' : '#ff5d73', sp: DS.rand(40, 120), ang: DS.rand(0, 6.28) });
+    DS.sfx.coin(); DS.vibrate(12);
+    if(mole.gold) DS.toast('황금 두더지! ★', 700);
+    hud();
+  }
+
+  function drawHole(h, front){
+    c.save();
+    c.beginPath();
+    c.ellipse(h.x, h.y, 48, 19, 0, 0, 6.2832);
+    if(!front){
+      c.fillStyle = '#1a2a1c'; c.fill();
+      c.strokeStyle = 'rgba(93,240,138,.22)'; c.lineWidth = 2; c.stroke();
+    } else {
+      c.fillStyle = '#0d1a10'; c.fill();
+      c.strokeStyle = 'rgba(93,240,138,.35)'; c.lineWidth = 2; c.stroke();
+    }
+    c.restore();
+  }
+  function drawMole(m){
+    var h = HOLES[m.h], age = elapsed - m.t0, rise = Math.min(1, age / .12);
+    if(m.hit) rise = Math.max(0, 1 - (elapsed - m.hitAt) / .16);
+    var x = h.x, y = h.y + 6 - rise * 46;
+    var body = m.gold ? '#f5c542' : '#9a6a45', belly = m.gold ? '#fff0a8' : '#c99a72';
+    c.save();
+    c.beginPath(); c.arc(x, y, 25, 0, 6.2832);
+    c.fillStyle = body; c.shadowColor = m.gold ? 'rgba(255,210,63,.9)' : 'rgba(154,106,69,.55)'; c.shadowBlur = 14; c.fill();
+    c.shadowBlur = 0;
+    c.beginPath(); c.ellipse(x, y + 8, 14, 11, 0, 0, 6.2832); c.fillStyle = belly; c.fill();
+    c.beginPath(); c.arc(x - 20, y - 20, 8, 0, 6.2832); c.arc(x + 20, y - 20, 8, 0, 6.2832); c.fillStyle = body; c.fill();
+    c.beginPath(); c.arc(x - 9, y - 4, 2.4, 0, 6.2832); c.arc(x + 9, y - 4, 2.4, 0, 6.2832); c.fillStyle = '#141020'; c.fill();
+    c.beginPath(); c.arc(x, y + 4, 4, 0, 6.2832); c.fillStyle = '#ff8a9c'; c.fill();
+    if(m.gold){ c.fillStyle = '#fff6c2'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.fillText('★', x - 26, y - 26); }
+    c.restore();
+  }
+
+  function draw(){
+    V.begin('#0a1410');
+    var g = c.createLinearGradient(0, 0, 0, 640);
+    g.addColorStop(0, fever ? 'rgba(120,20,50,.55)' : 'rgba(20,60,40,.35)');
+    g.addColorStop(1, 'rgba(6,10,14,.9)');
+    c.fillStyle = g; c.fillRect(0, 0, 360, 640);
+    for(var s = 0; s < stars.length; s++){
+      c.globalAlpha = stars[s].a * (.6 + .4 * Math.sin(elapsed * 2 + s));
+      c.fillStyle = '#bfffe0';
+      c.beginPath(); c.arc(stars[s].x, stars[s].y, stars[s].r, 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+    // ground mounds
+    for(var j = 0; j < HOLES.length; j++){
+      var h = HOLES[j];
+      c.beginPath(); c.ellipse(h.x, h.y + 26, 54, 24, 0, 0, 6.2832);
+      c.fillStyle = 'rgba(93,240,138,.06)'; c.fill();
+      drawHole(h, false);
+    }
+    for(var m = 0; m < moles.length; m++) if(!moles[m].hit || elapsed - moles[m].hitAt < .2) drawMole(moles[m]);
+    for(var q = 0; q < moles.length; q++) drawHole(HOLES[moles[q].h], true);
+
+    for(var p = pops.length - 1; p >= 0; p--){
+      var o = pops[p];
+      c.globalAlpha = Math.max(0, 1 - o.t / .8);
+      c.fillStyle = o.col; c.textAlign = 'center';
+      if(o.sp){
+        c.font = 'bold 12px sans-serif';
+        c.fillText(o.txt, o.x + Math.cos(o.ang) * o.sp * o.t, o.y + Math.sin(o.ang) * o.sp * o.t);
+      } else {
+        c.font = 'bold 20px ui-monospace,Consolas,monospace';
+        c.fillText(o.txt, o.x, o.y - o.t * 34);
+      }
+    }
+    c.globalAlpha = 1;
+
+    if(fever && playing){
+      c.strokeStyle = 'rgba(255,210,63,' + (.45 + .35 * Math.sin(elapsed * 10)) + ')';
+      c.lineWidth = 5; c.strokeRect(3, 3, 354, 634);
+      c.fillStyle = '#ffd23f'; c.font = 'bold 15px sans-serif'; c.textAlign = 'center';
+      c.fillText('FEVER ×2', 180, 30);
+    }
+  }
+
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.05, (t - last) / 1000); last = t;
+    elapsed += dt; timeLeft -= dt; spawnT -= dt;
+    if(spawnT <= 0){ spawn(); spawnT = Math.max(.34, .8 - elapsed * .012); }
+    for(var j = moles.length - 1; j >= 0; j--){
+      var m = moles[j];
+      if(m.hit && elapsed - m.hitAt > .22) moles.splice(j, 1);
+      else if(!m.hit && elapsed - m.t0 > m.life){ moles.splice(j, 1); if(combo > 0){ combo = 0; hud(); } }
+    }
+    for(var p = pops.length - 1; p >= 0; p--){ pops[p].t += dt; if(pops[p].t > .8) pops.splice(p, 1); }
+    if(combo < 8) fever = 0;
+    hud();
+    draw();
+    if(timeLeft <= 0){ finish(); return; }
+    requestAnimationFrame(loop);
+  }
+
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); tap(V.pt(e)); });
+  window.__mole = {
+    start: start, state: function(){ return { playing: playing, score: score, combo: combo, left: timeLeft, moles: moles.length }; },
+    tapHole: function(i){ tap({ x: HOLES[i].x, y: HOLES[i].y - 14 }); }, holes: HOLES
+  };
+  intro();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

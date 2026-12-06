@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 도트 스튜디오</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .palette{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;flex:0 0 auto}
+  .sw{aspect-ratio:1;border-radius:6px;border:2px solid rgba(255,255,255,.16);cursor:pointer;padding:0}
+  .sw.on{border-color:#fff;box-shadow:0 0 10px currentColor;transform:scale(1.08)}
+  .tools{display:flex;gap:6px;flex:0 0 auto}
+  .tools .ds-btn{flex:1;height:38px;font-size:13px;padding:0 8px}
+  .frames{display:flex;gap:7px;align-items:center;flex:0 0 auto;justify-content:center}
+  .fr{width:46px;height:32px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#b9b6e8;font:800 12px var(--mono);cursor:pointer}
+  .fr.on{border-color:var(--neon);color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 도트 스튜디오</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>도구</small><b id="tool" class="neon" style="font-size:14px">펜</b></div>
+    <div class="ds-st"><small>프레임</small><b id="frv" class="gold">1/4</b></div>
+    <div class="ds-st"><small>칸</small><b id="pxv">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="tools">
+    <button class="ds-btn" id="tPen" type="button">✏️ 펜</button>
+    <button class="ds-btn ghost" id="tErase" type="button">🧽 지우개</button>
+    <button class="ds-btn ghost" id="tFill" type="button">🪣 채우기</button>
+  </div>
+  <div class="palette" id="pal"></div>
+  <div class="frames" id="frames"></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="undo" type="button">되돌리기</button>
+    <button class="ds-btn ghost" id="play" type="button">▶ 움직이기</button>
+    <button class="ds-btn" id="save" type="button">PNG 저장</button>
+  </div>
+  <div class="ds-hint">16×16 도트를 찍어 보세요 · 프레임을 4개까지 만들어 움직일 수 있어요</div>
+</div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 360), c = V.ctx;
+  var N = 16, CELL = 360 / N, LW = 360, LH = 360;
+  var COLORS = ['#000000', '#ffffff', '#ff5d73', '#ff9f45', '#ffd23f', '#5df08a', '#3ef0dd', '#5b8cff', '#b06bff',
+    '#8a5a2a', '#f2b98a', '#5a5a6e'];
+  var frames = [], cur = 0, color = 2, tool = 'pen', undoStack = [], playing = false, playT = 0;
+  var KEY = 'dsPixelFrames';
+
+  function blank(){ return new Array(N * N).fill(-1); }
+  function load(){
+    var saved = DS.store.get(KEY, null);
+    if(saved && saved.length === 4 && saved[0].length === N * N) frames = saved.map(function(f){ return f.slice(); });
+    else frames = [blank(), blank(), blank(), blank()];
+  }
+  function saveLocal(){ DS.store.set(KEY, frames); }
+
+  function renderFrameButtons(){
+    DS.$('#frames').innerHTML = frames.map(function(f, i){
+      return '<button class="fr' + (i === cur ? ' on' : '') + '" type="button" data-f="' + i + '">' + (i + 1) + '</button>';
+    }).join('') + '<span style="font:700 11px var(--mono);color:#8f8db8">' + (playing ? '재생 중' : '') + '</span>';
+  }
+  function countPx(){ return frames[cur].filter(function(v){ return v >= 0; }).length; }
+  function hud(){
+    DS.$('#frv').textContent = (cur + 1) + '/4';
+    DS.$('#pxv').textContent = count_px_safe();
+    DS.$('#tool').textContent = tool === 'pen' ? '펜' : tool === 'erase' ? '지우개' : '채우기';
+  }
+  function count_px_safe(){ return countPx(); }
+
+  function draw(fi){
+    var f = frames[fi == null ? cur : fi];
+    V.begin('#0b0b14');
+    c.fillStyle = '#141422'; c.fillRect(0, 0, LW, LH);
+    for(var y = 0; y < N; y++) for(var x = 0; x < N; x++){
+      var v = f[y * N + x];
+      c.fillStyle = v >= 0 ? COLORS[v] : ((x + y) % 2 ? '#171728' : '#141422');
+      c.fillRect(x * CELL, y * CELL, CELL, CELL);
+    }
+    c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 1;
+    for(var i = 1; i < N; i++){
+      c.beginPath(); c.moveTo(i * CELL, 0); c.lineTo(i * CELL, LH); c.stroke();
+      c.beginPath(); c.moveTo(0, i * CELL); c.lineTo(LW, i * CELL); c.stroke();
+    }
+    // frame border
+    c.strokeStyle = 'rgba(62,240,221,.5)'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, LW - 3, LH - 3);
+  }
+  function cell(e){ var p = V.pt(e); return { x: Math.floor(p.x / CELL), y: Math.floor(p.y / CELL) }; }
+  function inb(x, y){ return x >= 0 && y >= 0 && x < N && y < N; }
+
+  function put(x, y, v, snap){
+    if(!inb(x, y)) return;
+    if(snap) undoStack.push(frames[cur].slice());
+    if(undoStack.length > 40) undoStack.shift();
+    frames[cur][y * N + x] = v;
+  }
+  function flood(x, y, v){
+    var target = frames[cur][y * N + x];
+    if(target === v) return;
+    undoStack.push(frames[cur].slice());
+    var q = [[x, y]];
+    while(q.length){
+      var p = q.pop(), px = p[0], py = p[1];
+      if(!inb(px, py) || frames[cur][py * N + px] !== target) continue;
+      frames[cur][py * N + px] = v;
+      q.push([px + 1, py], [px - 1, py], [px, py + 1], [px, py - 1]);
+    }
+  }
+
+  var drawing = false, didUndoSnap = false;
+  function apply(e){
+    var p = cell(e);
+    if(!inb(p.x, p.y)) return;
+    if(tool === 'fill'){ flood(p.x, p.y, color); }
+    else put(p.x, p.y, tool === 'erase' ? -1 : color, !didUndoSnap);
+    didUndoSnap = true;
+    draw(); hud();
+  }
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); drawing = true; didUndoSnap = false; apply(e); DS.sfx.tap(); });
+  cv.addEventListener('pointermove', function(e){ if(!drawing) return; apply(e); });
+  cv.addEventListener('pointerup', function(){ drawing = false; saveLocal(); });
+  cv.addEventListener('pointercancel', function(){ drawing = false; saveLocal(); });
+
+  DS.$('#pal').innerHTML = COLORS.map(function(col, i){
+    return '<button class="sw' + (i === color ? ' on' : '') + '" type="button" data-c="' + i + '" style="background:' + col + ';color:' + col + '"></button>';
+  }).join('');
+  DS.$('#pal').addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.sw'); if(!b) return;
+    color = +b.dataset.c;
+    DS.$$('.sw', DS.$('#pal')).forEach(function(x){ x.classList.toggle('on', +x.dataset.c === color); });
+    if(tool !== 'pen'){ tool = 'pen'; DS.$('#tPen').className = 'ds-btn'; DS.$('#tErase').className = 'ds-btn ghost'; DS.$('#tFill').className = 'ds-btn ghost'; }
+    DS.sfx.tap(); hud();
+  });
+  DS.$('#tPen').onclick = function(){ tool = 'pen'; DS.$('#tPen').className = 'ds-btn'; DS.$('#tErase').className = 'ds-btn ghost'; DS.$('#tFill').className = 'ds-btn ghost'; hud(); };
+  DS.$('#tErase').onclick = function(){ tool = 'erase'; DS.$('#tPen').className = 'ds-btn ghost'; DS.$('#tErase').className = 'ds-btn'; DS.$('#tFill').className = 'ds-btn ghost'; hud(); };
+  DS.$('#tFill').onclick = function(){ tool = 'fill'; DS.$('#tPen').className = 'ds-btn ghost'; DS.$('#tErase').className = 'ds-btn ghost'; DS.$('#tFill').className = 'ds-btn'; hud(); };
+
+  DS.$('#frames').addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.fr'); if(!b) return;
+    cur = +b.dataset.f; playing = false; undoStack = [];
+    renderFrameButtons(); draw(); hud(); DS.sfx.tap();
+  });
+  DS.$('#undo').onclick = function(){
+    var s = undoStack.pop(); if(!s) return;
+    frames[cur] = s; draw(); hud(); saveLocal(); DS.sfx.bad();
+  };
+  DS.$('#play').onclick = function(){
+    playing = !playing; renderFrameButtons();
+    if(playing) DS.sfx.ok();
+    if(!playing){ draw(); return; }
+    var i = cur;
+    playT = setInterval(function(){
+      i = (i + 1) % 4; draw(i); DS.$('#frv').textContent = (i + 1) + '/4';
+    }, 220);
+    playing = true;
+    window.__pixPlay = playT;
+  };
+  DS.$('#save').onclick = function(){
+    var out = document.createElement('canvas'); out.width = 512; out.height = 512;
+    var o = out.getContext('2d'), s = 512 / N;
+    for(var y = 0; y < N; y++) for(var x = 0; x < N; x++){
+      var v = frames[cur][y * N + x];
+      if(v >= 0){ o.fillStyle = COLORS[v]; o.fillRect(x * s, y * s, s, s); }
+    }
+    var a = document.createElement('a');
+    a.download = 'ds-pixel-' + (cur + 1) + '.png';
+    a.href = out.toDataURL('image/png');
+    document.body.appendChild(a); a.click(); a.remove();
+    DS.sfx.coin(); DS.toast('PNG 파일로 저장했어요', 1200);
+  };
+
+  // stop animation when leaving play via frame select handled above
+  var origSetPlaying = DS.$('#play').onclick;
+
+  window.__pixel = {
+    draw: function(fi){ draw(fi); },
+    set: function(x, y, v){ frames[cur][y * N + x] = v; draw(); },
+    fillAll: function(v){ frames[cur] = new Array(N * N).fill(v); draw(); },
+    state: function(){ return { cur: cur, frames: frames.map(function(f){ return f.slice(); }), color: color, tool: tool, playing: playing }; },
+    png: function(fi){ var f = frames[fi == null ? cur : fi]; return f.slice(); }
+  };
+  load(); renderFrameButtons(); draw(); hud();
+  clearInterval(playT);
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

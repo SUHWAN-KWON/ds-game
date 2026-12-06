@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 알까기</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 알까기</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>내 알</small><b id="n1" class="neon">5</b></div>
+    <div class="ds-st"><small id="l2">AI 알</small><b id="n2" class="red">5</b></div>
+    <div class="ds-st"><small>상태</small><b id="st" style="font-size:13px">내 차례</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-bar"><button class="ds-btn" id="newg" type="button">새 게임</button><button class="ds-btn ghost" id="o2" type="button">2인 대전</button></div>
+  <div class="ds-hint">내 알을 잡아 뒤로 당겼다 놓으면 튕겨 나가요 · 상대 알을 판 밖으로 밀어내면 승리!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 460), c = V.ctx;
+  var W = 360, H = 460, LX = 16, RX = 344, TY = 16, BY = 444, R = 10;
+  var COL = { me: '#3ef0dd', ai: '#ff5d73' };
+  var marbles = [], turn = 'me', dragging = null, twoP = false, over = false, shots = [0, 0];
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var aiTimer = 0;
+
+  function newGame(){
+    marbles = [];
+    var i;
+    for(i = 0; i < 5; i++){
+      marbles.push({ x: 150 + (i % 3) * 30, y: 400 - Math.floor(i / 3) * 24, vx: 0, vy: 0, team: 'me', alive: true });
+      marbles.push({ x: 150 + (i % 3) * 30, y: 60 + Math.floor(i / 3) * 24, vx: 0, vy: 0, team: 'ai', alive: true });
+    }
+    turn = 'me'; dragging = null; over = false; shots = [0, 0];
+    ov.classList.remove('show'); hud(); DS.sfx.ok();
+  }
+  function hud(){
+    DS.$('#n1').textContent = marbles.filter(function(m){ return m.team === 'me' && m.alive; }).length;
+    DS.$('#n2').textContent = marbles.filter(function(m){ return m.team === 'ai' && m.alive; }).length;
+    DS.$('#l2').textContent = twoP ? '친구 알' : 'AI 알';
+    DS.$('#st').textContent = over ? '끝' : turn === 'me' ? (twoP ? '내 차례' : '내 차례') : (twoP ? '친구 차례' : 'AI 차례');
+  }
+  function moving(){
+    return marbles.some(function(m){ return m.alive && (Math.abs(m.vx) + Math.abs(m.vy) > 6); });
+  }
+
+  function step(dt){
+    var i, j, m;
+    for(i = 0; i < marbles.length; i++){
+      m = marbles[i]; if(!m.alive) continue;
+      m.x += m.vx * dt; m.y += m.vy * dt;
+      var damp = Math.pow(.22, dt);
+      m.vx *= damp; m.vy *= damp;
+      if(Math.abs(m.vx) < 4) m.vx = 0;
+      if(Math.abs(m.vy) < 4) m.vy = 0;
+      if(m.x < LX - 30 || m.x > RX + 30 || m.y < TY - 30 || m.y > BY + 30){ m.alive = false; DS.sfx.bad(); }
+      if(m.x < LX && m.x > LX - 30){}
+    }
+    // wall bounces
+    marbles.forEach(function(a){
+      if(!a.alive) return;
+      if(a.x < LX + R){ a.x = LX + R; a.vx = Math.abs(a.vx) * .72; }
+      if(a.x > RX - R){ a.x = RX - R; a.vx = -Math.abs(a.vx) * .72; }
+      if(a.y < TY + R){ a.y = TY + R; a.vy = Math.abs(a.vy) * .72; }
+      if(a.y > BY - R){ a.y = BY - R; a.vy = -Math.abs(a.vy) * .72; }
+    });
+    // collisions
+    for(i = 0; i < marbles.length; i++){
+      if(!marbles[i].alive) continue;
+      for(j = i + 1; j < marbles.length; j++){
+        if(!marbles[j].alive) continue;
+        var a = marbles[i], b = marbles[j];
+        var dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = R * 2;
+        if(d < min && d > .01){
+          var nx = dx / d, ny = dy / d;
+          var overlap = min - d;
+          a.x -= nx * overlap / 2; a.y -= ny * overlap / 2;
+          b.x += nx * overlap / 2; b.y += ny * overlap / 2;
+          var dvx = b.vx - a.vx, dvy = b.vy - a.vy;
+          var p = dvx * nx + dvy * ny;
+          if(p < 0){
+            var imp = -p * .92;
+            a.vx -= imp * nx; a.vy -= imp * ny;
+            b.vx += imp * nx; b.vy += imp * ny;
+            if(Math.abs(p) > 60) DS.sfx.pop();
+          }
+        }
+      }
+    }
+  }
+
+  function draw(){
+    V.begin('#07070f');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(70,20,40,.45)'); g.addColorStop(.5, 'rgba(10,10,24,.8)'); g.addColorStop(1, 'rgba(18,60,60,.45)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // board
+    c.strokeStyle = 'rgba(150,150,230,.45)'; c.lineWidth = 3;
+    c.strokeRect(LX, TY, RX - LX, BY - TY);
+    c.strokeStyle = 'rgba(150,150,230,.2)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(LX, (TY + BY) / 2); c.lineTo(RX, (TY + BY) / 2); c.stroke();
+    c.beginPath(); c.arc(W / 2, H / 2, 60, 0, 6.2832); c.stroke();
+
+    marbles.forEach(function(m){
+      if(!m.alive) return;
+      c.beginPath(); c.arc(m.x, m.y, R, 0, 6.2832);
+      var gg = c.createRadialGradient(m.x - 3, m.y - 4, 2, m.x, m.y, R);
+      gg.addColorStop(0, '#fff'); gg.addColorStop(.35, COL[m.team]); gg.addColorStop(1, m.team === 'me' ? '#0d5c5c' : '#6a1220');
+      c.fillStyle = gg; c.shadowColor = COL[m.team]; c.shadowBlur = 12; c.fill(); c.shadowBlur = 0;
+      if(dragging && dragging.m === m){
+        c.beginPath(); c.arc(m.x, m.y, R + 4, 0, 6.2832);
+        c.strokeStyle = '#ffd23f'; c.lineWidth = 3; c.stroke();
+      }
+    });
+    if(dragging){
+      c.strokeStyle = 'rgba(255,210,63,.85)'; c.lineWidth = 3; c.setLineDash([6, 5]);
+      c.beginPath(); c.moveTo(dragging.m.x, dragging.m.y); c.lineTo(dragging.cx, dragging.cy); c.stroke();
+      c.setLineDash([]);
+      var dx = dragging.m.x - dragging.cx, dy = dragging.m.y - dragging.cy, len = Math.min(110, Math.hypot(dx, dy));
+      if(len > 4){
+        c.fillStyle = 'rgba(255,210,63,.75)';
+        c.beginPath(); c.arc(dragging.m.x, dragging.m.y, R + len * .16, 0, 6.2832); c.fill();
+        c.fillStyle = '#fff'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
+        c.fillText(Math.round(Math.min(100, len)) + '%', dragging.m.x, dragging.m.y - R - 10);
+      }
+    }
+    if(!over && !moving()){
+      c.fillStyle = 'rgba(255,255,255,.65)'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center';
+      c.fillText(turn === 'me' ? '내 알을 끌어서 쏘세요' : (twoP ? '친구 차례' : 'AI가 조준 중…'), W / 2, (TY + BY) / 2);
+    }
+  }
+
+  function flick(m, dx, dy, power){
+    var len = Math.hypot(dx, dy) || 1;
+    var p = Math.min(1, power / 110) * 780;
+    m.vx = dx / len * p; m.vy = dy / len * p;
+    shots[turn === 'me' ? 0 : 1]++;
+    DS.sfx.click(); DS.vibrate(12);
+  }
+  function endTurn(){
+    turn = turn === 'me' ? 'ai' : 'me';
+    hud();
+    if(turn === 'ai' && !twoP) scheduleAI();
+    if(!over) checkWin();
+  }
+  function checkWin(){
+    var me = marbles.filter(function(m){ return m.team === 'me' && m.alive; }).length;
+    var ai = marbles.filter(function(m){ return m.team === 'ai' && m.alive; }).length;
+    if(me === 0 || ai === 0){
+      over = true; hud();
+      var meWin = ai === 0 && me > 0;
+      ovc.innerHTML = '<h2>' + (meWin ? '🏆 내가 이겼어요!' : (twoP ? '친구 승리!' : '🤖 AI 승리')) + '</h2>' +
+        '<p>남은 알 — 나 ' + me + ' : ' + (twoP ? '친구 ' : 'AI ') + ai + '</p>' +
+        '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+        '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+      ov.classList.add('show');
+      if(meWin) DS.sfx.win(); else DS.sfx.lose();
+      DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+    }
+  }
+
+  function scheduleAI(){
+    clearTimeout(aiTimer);
+    aiTimer = setTimeout(function(){
+      if(over || turn !== 'ai') return;
+      var mine = marbles.filter(function(m){ return m.team === 'ai' && m.alive; });
+      var foes = marbles.filter(function(m){ return m.team === 'me' && m.alive; });
+      if(!mine.length || !foes.length) return;
+      var pick = null, target = null, bd = 1e9;
+      mine.forEach(function(m){
+        foes.forEach(function(f){
+          var d = Math.hypot(f.x - m.x, f.y - m.y);
+          if(d < bd){ bd = d; pick = m; target = f; }
+        });
+      });
+      var dx = target.x - pick.x + DS.rand(-6, 6), dy = target.y - pick.y + DS.rand(-6, 6);
+      flick(pick, dx, dy, 62 + Math.min(38, bd / 6));
+      setTimeout(function(){ /* wait until it stops, handled by loop */ }, 50);
+    }, 620);
+  }
+
+  var last = 0, turnWait = 0;
+  function loop(t){
+    if(!last) last = t;
+    var dt = Math.min(.03, (t - last) / 1000); last = t;
+    if(!over) step(dt);
+    draw();
+    if(!moving() && !over && turnWait === 0 && shots[0] + shots[1] > 0){ turnWait = 1; }
+    requestAnimationFrame(loop);
+  }
+  // detect "all stopped" between turns
+  var stoppedFrames = 0, wasMoving = false;
+  setInterval(function(){
+    if(over) return;
+    var mv = moving();
+    if(mv){ wasMoving = true; stoppedFrames = 0; return; }
+    if(wasMoving){
+      stoppedFrames++;
+      if(stoppedFrames === 6){
+        wasMoving = false;
+        // count removed marbles via checkWin, then hand over the turn
+        var me = marbles.filter(function(m){ return m.team === 'me' && m.alive; }).length;
+        var ai = marbles.filter(function(m){ return m.team === 'ai' && m.alive; }).length;
+        if(me === 0 || ai === 0){ checkWin(); return; }
+        endTurn();
+      }
+    }
+  }, 80);
+
+  cv.addEventListener('pointerdown', function(e){
+    if(over || turn !== 'me' || moving()) return;
+    var p = V.pt(e), bd = 1e9, m = null;
+    marbles.forEach(function(q){ if(q.team !== 'me' || !q.alive) return; var d = Math.hypot(p.x - q.x, p.y - q.y); if(d < bd && d < 34){ bd = d; m = q; } });
+    if(m){ dragging = { m: m, cx: p.x, cy: p.y }; DS.sfx.tap(); }
+  });
+  cv.addEventListener('pointermove', function(e){
+    if(!dragging) return;
+    var p = V.pt(e); dragging.cx = p.x; dragging.cy = p.y;
+  });
+  cv.addEventListener('pointerup', function(e){
+    if(!dragging) return;
+    var p = V.pt(e), dx = dragging.m.x - dragging.cx, dy = dragging.m.y - dragging.cy;
+    var len = Math.hypot(dx, dy);
+    if(len > 8){ flick(dragging.m, dx, dy, len); }
+    dragging = null;
+  });
+  cv.addEventListener('pointercancel', function(){ dragging = null; });
+  DS.$('#newg').onclick = newGame;
+  DS.$('#o2').onclick = function(){ twoP = !twoP; newGame(); };
+
+  window.__alkkagi = {
+    newGame: newGame, state: function(){ return { turn: turn, over: over, moving: moving(), marbles: marbles.map(function(m){ return { x: m.x, y: m.y, team: m.team, alive: m.alive }; }) }; },
+    flick: function(i, dx, dy, power){ flick(marbles[i], dx, dy, power); },
+    playerCount: function(){ return marbles.filter(function(m){ return m.team === 'me' && m.alive; }).length; }
+  };
+  newGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

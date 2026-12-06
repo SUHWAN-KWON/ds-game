@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 핀볼</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 핀볼</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc">0</b></div>
+    <div class="ds-st"><small>공</small><b id="bl" class="neon">3</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs" class="gold">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-hint">화면 왼쪽을 누르면 왼쪽 플리퍼, 오른쪽은 오른쪽 플리퍼 · ←→ 키도 돼요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 320, 540), c = V.ctx;
+  var W = 320, H = 540, GRAV = 900;
+  var ball = { x: 290, y: 470, vx: 0, vy: 0, r: 7, live: false };
+  var balls = 3, score = 0, playing = false, last = 0, launched = false;
+  var bumpers = [
+    { x: 70, y: 190, r: 20, hit: 0, col: '#b06bff' },
+    { x: 160, y: 130, r: 23, hit: 0, col: '#ff5d73' },
+    { x: 250, y: 190, r: 20, hit: 0, col: '#ffd23f' },
+    { x: 160, y: 265, r: 18, hit: 0, col: '#3ef0dd' }
+  ];
+  var targets = [
+    { x: 34, y: 300, w: 8, h: 46, hit: 0, on: true },
+    { x: 262, y: 300, w: 8, h: 46, hit: 0, on: true }
+  ];
+  var FL = { L: { px: 100, py: 462, len: 62, ang: .38, target: .38, on: false }, R: { px: 220, py: 462, len: 62, ang: .38, target: .38, on: false } };
+  var pops = [], parts = [];
+  var best = +(DS.store.get('dsPinballBest', 0) || 0);
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  DS.$('#bs').textContent = DS.fmt(best);
+
+  function hud(){ DS.$('#sc').textContent = DS.fmt(score); DS.$('#bl').textContent = balls; }
+
+  function start(){
+    score = 0; balls = 3; pops = []; parts = []; playing = true; launched = false;
+    bumpers.forEach(function(b){ b.hit = 0; });
+    targets.forEach(function(t){ t.on = true; t.hit = 0; });
+    resetBall(); hud(); ov.classList.remove('show'); last = 0;
+    requestAnimationFrame(loop);
+  }
+  function resetBall(){
+    ball.x = 292; ball.y = 468; ball.vx = 0; ball.vy = 0; ball.live = false; launched = false; ball.r = 7;
+  }
+  function intro(){
+    ovc.innerHTML = '<h2>🎳 핀볼</h2>' +
+      '<p>화면을 눌러 공을 쏘고, <b>왼쪽/오른쪽 플리퍼</b>로 공을 쳐 올려요.</p>' +
+      '<p>범퍼 100점 · 사이드 타겟 250점 · 공은 3개!</p>' +
+      '<p style="color:#8f8db8;font-size:12px">왼쪽 절반 터치 = 왼쪽 플리퍼 · 오른쪽 절반 = 오른쪽<br>PC는 ← → 키</p>' +
+      '<button class="ds-btn" id="go" type="button">시작!</button>';
+    ov.classList.add('show');
+    DS.$('#go').onclick = function(){ DS.sfx.ok(); start(); };
+  }
+  function gameOver(){
+    playing = false;
+    if(score > best){ best = score; DS.store.set('dsPinballBest', best); }
+    DS.$('#bs').textContent = DS.fmt(best);
+    ovc.innerHTML = '<h2>게임 오버</h2><div class="big">' + DS.fmt(score) + '</div>' +
+      '<p>최고 점수 <b>' + DS.fmt(best) + '</b></p>' +
+      (score >= best && score > 0 ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.lose();
+    DS.$('#again').onclick = start; DS.$('#home').onclick = DS.home;
+  }
+
+  function addPts(x, y, v, col){
+    score += v;
+    pops.push({ x: x, y: y, txt: '+' + v, t: 0, col: col || '#fff' });
+    if(v >= 100) DS.sfx.coin(); else DS.sfx.tap();
+    hud();
+  }
+  function burst(x, y, col, n){
+    for(var i = 0; i < n; i++) parts.push({ x: x, y: y, vx: DS.rand(-180, 180), vy: DS.rand(-200, 60), t: 0, col: col });
+  }
+
+  function segHit(ax, ay, bx, by, rad){
+    var abx = bx - ax, aby = by - ay;
+    var t = ((ball.x - ax) * abx + (ball.y - ay) * aby) / (abx * abx + aby * aby || 1);
+    t = DS.clamp(t, 0, 1);
+    var px = ax + abx * t, py = ay + aby * t;
+    var dx = ball.x - px, dy = ball.y - py, d = Math.hypot(dx, dy), min = ball.r + rad;
+    if(d < min && d > .0001){
+      var nx = dx / d, ny = dy / d;
+      ball.x = px + nx * min; ball.y = py + ny * min;
+      var vn = ball.vx * nx + ball.vy * ny;
+      if(vn < 0){ ball.vx -= 1.55 * vn * nx; ball.vy -= 1.55 * vn * ny; }
+      return { nx: nx, ny: ny };
+    }
+    return null;
+  }
+  function flipperSeg(f){
+    var dir = f === FL.L ? 1 : -1;
+    return { ax: f.px, ay: f.py, bx: f.px + Math.cos(f.ang) * f.len * dir, by: f.py + Math.sin(f.ang) * f.len };
+  }
+
+  function physics(dt){
+    if(!ball.live) return;
+    ball.vy += GRAV * dt;
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+
+    // walls
+    if(ball.x < 12 + ball.r){ ball.x = 12 + ball.r; ball.vx = Math.abs(ball.vx) * .82; }
+    if(ball.x > W - 12 - ball.r){ ball.x = W - 12 - ball.r; ball.vx = -Math.abs(ball.vx) * .82; }
+    if(ball.y < 12 + ball.r){ ball.y = 12 + ball.r; ball.vy = Math.abs(ball.vy) * .82; }
+
+    // top arc guides
+    var arc = segHit(24, 60, 120, 22, 4) || segHit(120, 22, 200, 22, 4) || segHit(200, 22, 296, 60, 4);
+    if(arc) DS.sfx.tap();
+
+    // bumpers
+    for(var i = 0; i < bumpers.length; i++){
+      var b = bumpers[i], dx = ball.x - b.x, dy = ball.y - b.y, d = Math.hypot(dx, dy), min = b.r + ball.r;
+      if(d < min && d > .001){
+        var nx = dx / d, ny = dy / d;
+        ball.x = b.x + nx * min; ball.y = b.y + ny * min;
+        var vn = ball.vx * nx + ball.vy * ny;
+        ball.vx -= 1.9 * vn * nx; ball.vy -= 1.9 * vn * ny;
+        ball.vx += nx * 120; ball.vy += ny * 120;
+        b.hit = 1; addPts(b.x, b.y - 18, 100, b.col); burst(b.x, b.y, b.col, 8); DS.vibrate(8);
+      }
+    }
+    // side targets
+    for(var t = 0; t < targets.length; t++){
+      var tg = targets[t];
+      if(!tg.on) continue;
+      if(ball.x + ball.r > tg.x && ball.x - ball.r < tg.x + tg.w && ball.y + ball.r > tg.y && ball.y - ball.r < tg.y + tg.h){
+        tg.on = false; tg.hit = 1;
+        var side = ball.x < W / 2 ? 1 : -1;
+        ball.vx = side * Math.max(160, Math.abs(ball.vx)); ball.vy = -Math.abs(ball.vy) * .7;
+        addPts(tg.x + tg.w / 2, tg.y - 10, 250, '#5df08a'); burst(tg.x + tg.w / 2, tg.y + 20, '#5df08a', 14);
+      }
+    }
+    // slingshots (triangles above flippers)
+    var sl = segHit(40, 400, 92, 440, 5) || segHit(268, 404, 226, 444, 5);
+    if(sl){ ball.vx += sl.nx * 200; ball.vy += sl.ny * 200; DS.sfx.pop(); }
+
+    // flippers
+    [FL.L, FL.R].forEach(function(f){
+      var sg = flipperSeg(f);
+      var h = segHit(sg.ax, sg.ay, sg.bx, sg.by, 7);
+      if(h){
+        if(f.target < f.ang || f.on){
+          var push = 330;
+          ball.vx += h.nx * push; ball.vy += h.ny * push;
+          DS.sfx.click();
+        }
+      }
+    });
+
+    // drain
+    if(ball.y > H + 20){
+      ball.live = false; balls--; hud();
+      if(balls <= 0) gameOver(); else { DS.sfx.bad(); resetBall(); DS.toast('공 ' + balls + '개 남음', 900); }
+    }
+  }
+
+  function drawFlipper(f){
+    var sg = flipperSeg(f);
+    c.save();
+    c.lineCap = 'round';
+    c.strokeStyle = 'rgba(62,240,221,.9)'; c.lineWidth = 11;
+    c.shadowColor = '#3ef0dd'; c.shadowBlur = 14;
+    c.beginPath(); c.moveTo(sg.ax, sg.ay); c.lineTo(sg.bx, sg.by); c.stroke();
+    c.shadowBlur = 0;
+    c.strokeStyle = '#0a2a28'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(sg.ax, sg.ay); c.lineTo(sg.bx, sg.by); c.stroke();
+    c.restore();
+  }
+  function draw(){
+    V.begin('#0a0714');
+    var g = c.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, 'rgba(50,20,80,.55)'); g.addColorStop(1, 'rgba(10,6,20,.95)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    // table outline
+    c.strokeStyle = 'rgba(176,107,255,.5)'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(12, H); c.lineTo(12, 60); c.quadraticCurveTo(12, 12, 60, 12);
+    c.lineTo(260, 12); c.quadraticCurveTo(308, 12, 308, 60); c.lineTo(308, H); c.stroke();
+    c.strokeStyle = 'rgba(62,240,221,.35)'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(24, 60); c.lineTo(120, 22); c.lineTo(200, 22); c.lineTo(296, 60); c.stroke();
+
+    // targets
+    targets.forEach(function(t){
+      c.fillStyle = t.on ? '#5df08a' : 'rgba(93,240,138,.12)';
+      if(t.on){ c.shadowColor = '#5df08a'; c.shadowBlur = 12; }
+      c.fillRect(t.x, t.y, t.w, t.h); c.shadowBlur = 0;
+    });
+    // bumpers
+    bumpers.forEach(function(b){
+      var pul = b.hit > 0 ? b.hit : 0;
+      c.beginPath(); c.arc(b.x, b.y, b.r + pul * 5, 0, 6.2832);
+      c.fillStyle = b.col; c.globalAlpha = .2 + pul * .5; c.fill(); c.globalAlpha = 1;
+      c.beginPath(); c.arc(b.x, b.y, b.r, 0, 6.2832);
+      c.fillStyle = '#150f28'; c.fill();
+      c.strokeStyle = b.col; c.lineWidth = 3; c.shadowColor = b.col; c.shadowBlur = 14; c.stroke(); c.shadowBlur = 0;
+      c.fillStyle = b.col; c.globalAlpha = .8; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+      c.fillText('100', b.x, b.y + 3); c.globalAlpha = 1;
+    });
+    // slingshots
+    c.fillStyle = 'rgba(255,210,63,.55)';
+    c.beginPath(); c.moveTo(40, 400); c.lineTo(92, 440); c.lineTo(40, 440); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(268, 404); c.lineTo(226, 444); c.lineTo(268, 444); c.closePath(); c.fill();
+
+    drawFlipper(FL.L); drawFlipper(FL.R);
+
+    // plunger lane
+    c.strokeStyle = 'rgba(255,210,63,.3)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(278, 400); c.lineTo(278, H); c.stroke();
+
+    if(ball.live || !launched){
+      c.beginPath(); c.arc(ball.x, ball.y, ball.r, 0, 6.2832);
+      c.fillStyle = '#f6f4ff'; c.shadowColor = '#fff'; c.shadowBlur = 16; c.fill(); c.shadowBlur = 0;
+    }
+    if(!ball.live && balls > 0 && playing){
+      c.fillStyle = '#ffd23f'; c.font = 'bold 14px sans-serif'; c.textAlign = 'center';
+      c.fillText('아래를 누르면 공이 발사돼요', W / 2, 524);
+    }
+    for(var p = parts.length - 1; p >= 0; p--){
+      var o = parts[p];
+      c.globalAlpha = Math.max(0, 1 - o.t / .5); c.fillStyle = o.col;
+      c.fillRect(o.x, o.y, 3, 3);
+    }
+    c.globalAlpha = 1;
+    for(var q = 0; q < pops.length; q++){
+      var pp = pops[q];
+      c.globalAlpha = Math.max(0, 1 - pp.t / .7); c.fillStyle = pp.col; c.textAlign = 'center';
+      c.font = 'bold 14px ui-monospace,Consolas,monospace';
+      c.fillText(pp.txt, pp.x, pp.y - pp.t * 30);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.04, (t - last) / 1000); last = t;
+    // flippers move toward target
+    [FL.L, FL.R].forEach(function(f){
+      var sp = 16 * dt * (f.target < f.ang ? 1.35 : 1);
+      if(Math.abs(f.target - f.ang) < sp) f.ang = f.target; else f.ang += Math.sign(f.target - f.ang) * sp;
+    });
+    for(var i = 0; i < 4; i++) physics(dt / 4);
+    bumpers.forEach(function(b){ b.hit = Math.max(0, b.hit - dt * 4); });
+    for(var p = parts.length - 1; p >= 0; p--){
+      var o = parts[p]; o.x += o.vx * dt; o.y += o.vy * dt; o.vy += 500 * dt; o.t += dt;
+      if(o.t > .5) parts.splice(p, 1);
+    }
+    for(var q = pops.length - 1; q >= 0; q--){ pops[q].t += dt; if(pops[q].t > .7) pops.splice(q, 1); }
+    draw();
+    if(playing) requestAnimationFrame(loop);
+  }
+
+  function launch(){
+    if(!playing) return;
+    if(!ball.live){
+      ball.live = true; launched = true;
+      ball.vy = -900; ball.vx = -40;
+      DS.sfx.ok();
+    }
+  }
+  function press(left){
+    if(!ball.live){ launch(); return; }
+    if(left) FL.L.target = -.42; else FL.R.target = -.42;
+  }
+  function release(left){ if(left) FL.L.target = .38; else FL.R.target = .38; }
+  cv.addEventListener('pointerdown', function(e){
+    e.preventDefault(); var p = V.pt(e);
+    if(p.y > 460 && p.x > 275){ launch(); return; }
+    if(!ball.live){ launch(); return; }
+    press(p.x < W / 2);
+  });
+  cv.addEventListener('pointerup', function(e){ var p = V.pt(e); release(p.x < W / 2); });
+  cv.addEventListener('pointercancel', function(e){ var p = V.pt(e); release(p.x < W / 2); });
+  window.addEventListener('keydown', function(e){
+    if(e.code === 'ArrowLeft' || e.code === 'KeyA'){ e.preventDefault(); press(true); }
+    if(e.code === 'ArrowRight' || e.code === 'KeyD'){ e.preventDefault(); press(false); }
+    if(e.code === 'Space'){ e.preventDefault(); launch(); }
+  });
+  window.addEventListener('keyup', function(e){
+    if(e.code === 'ArrowLeft' || e.code === 'KeyA') release(true);
+    if(e.code === 'ArrowRight' || e.code === 'KeyD') release(false);
+  });
+
+  window.__pinball = {
+    start: start, launch: launch, press: press, release: release,
+    state: function(){ return { playing: playing, score: score, balls: balls, live: ball.live, bx: ball.x, by: ball.y }; }
+  };
+  intro();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

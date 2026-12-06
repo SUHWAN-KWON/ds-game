@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 탄막 피하기</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 탄막 피하기</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>생존</small><b id="tm" class="neon">0.0s</b></div>
+    <div class="ds-st"><small>점수</small><b id="sc">0</b></div>
+    <div class="ds-st"><small>목숨</small><b id="lf" class="red">♥♥♥</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs" class="gold">0.0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-hint">손가락으로 끌거나 방향키로 기체를 움직이세요 · 레이저 예고선을 조심!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 620), c = V.ctx;
+  var W = 360, H = 620;
+  var ship = { x: 180, y: 430, tx: 180, ty: 430, r: 11 };
+  var rocks = [], lasers = [], stars = [], pops = [];
+  var playing = false, elapsed = 0, last = 0, lives = 3, inv = 0, rockT = 0, laserT = 1.5, score = 0, hitFlash = 0;
+  var best = +(DS.store.get('dsDodgeBest', 0) || 0);
+  var keys = {};
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  for(var i = 0; i < 60; i++) stars.push({ x: DS.rand(0, W), y: DS.rand(0, H), r: DS.rand(.4, 1.8), v: DS.rand(8, 46), a: DS.rand(.2, .8) });
+  DS.$('#bs').textContent = best.toFixed(1);
+
+  function hud(){
+    DS.$('#tm').textContent = elapsed.toFixed(1) + 's';
+    DS.$('#sc').textContent = score;
+    DS.$('#lf').textContent = '♥♥♥'.slice(0, lives) || '—';
+  }
+  function start(){
+    ship.x = ship.tx = 180; ship.y = ship.ty = 430;
+    rocks = []; lasers = []; pops = [];
+    playing = true; elapsed = 0; last = 0; lives = 3; inv = 1; rockT = .4; laserT = 2.2; score = 0; hitFlash = 0;
+    ov.classList.remove('show'); hud(); requestAnimationFrame(loop);
+  }
+  function intro(){
+    ovc.innerHTML = '<h2>🛸 탄막 피하기</h2>' +
+      '<p>떨어지는 <b>운석</b>과 예고 뒤 쏘는 <b>레이저</b>를 피해<br>얼마나 오래 살아남는지 겨루는 게임이에요.</p>' +
+      '<p style="color:#8f8db8;font-size:12px">끌어서 조종 · PC는 ←→↑↓ 또는 WASD · 목숨 3개</p>' +
+      '<button class="ds-btn" id="go" type="button">출발!</button>';
+    ov.classList.add('show');
+    DS.$('#go').onclick = function(){ DS.sfx.ok(); start(); };
+  }
+  function finish(){
+    playing = false;
+    var rec = best;
+    if(elapsed > best){ best = elapsed; DS.store.set('dsDodgeBest', best); rec = best; }
+    DS.$('#bs').textContent = best.toFixed(1);
+    ovc.innerHTML = '<h2>💥 격추!</h2><div class="big">' + elapsed.toFixed(1) + '<span style="font-size:20px">s</span></div>' +
+      '<p>점수 <b>' + score + '</b> · 최고 생존 <b>' + rec.toFixed(1) + 's</b></p>' +
+      (elapsed >= rec && elapsed > 0 ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.lose();
+    DS.$('#again').onclick = start; DS.$('#home').onclick = DS.home;
+  }
+
+  function addPop(x, y, txt, col){ pops.push({ x: x, y: y, txt: txt, col: col, t: 0 }); }
+  function hitShip(){
+    if(inv > 0 || !playing) return;
+    lives--; inv = 1.6; hitFlash = .35;
+    DS.sfx.boom(); DS.vibrate(40); hud();
+    if(lives <= 0) finish();
+  }
+
+  function spawnRock(){
+    var side = Math.random();
+    var r = DS.rand(9, 20);
+    var o = { x: DS.rand(20, W - 20), y: -r - 4, r: r, vx: DS.rand(-50, 50), vy: DS.rand(70, 120) + elapsed * 3.2, rot: DS.rand(0, 6.2), vr: DS.rand(-2.4, 2.4), shape: [] };
+    for(var k = 0; k < 7; k++) o.shape.push(DS.rand(.75, 1.15));
+    rocks.push(o);
+  }
+  function spawnLaser(){
+    var x = DS.rand(40, W - 40), w = DS.rand(20, 34);
+    lasers.push({ x: x, w: w, t: 0, warn: .85, on: .38 });
+  }
+
+  function drawShip(){
+    if(inv > 0 && Math.floor(inv * 12) % 2 === 0) return;
+    c.save();
+    c.translate(ship.x, ship.y);
+    c.beginPath();
+    c.moveTo(0, -16); c.lineTo(11, 12); c.lineTo(0, 6); c.lineTo(-11, 12); c.closePath();
+    var g = c.createLinearGradient(0, -16, 0, 12);
+    g.addColorStop(0, '#eaffff'); g.addColorStop(.5, '#5dfbe8'); g.addColorStop(1, '#1c8f9a');
+    c.fillStyle = g; c.shadowColor = '#3ef0dd'; c.shadowBlur = 16; c.fill();
+    c.shadowBlur = 0;
+    c.beginPath(); c.moveTo(0, 8); c.lineTo(4, 20); c.lineTo(-4, 20); c.closePath();
+    c.fillStyle = 'rgba(255,210,63,' + (.5 + .5 * Math.random()) + ')'; c.fill();
+    c.restore();
+  }
+  function drawRock(o){
+    c.save(); c.translate(o.x, o.y); c.rotate(o.rot);
+    c.beginPath();
+    for(var k = 0; k < o.shape.length; k++){
+      var a = k / o.shape.length * 6.2832, rr = o.r * o.shape[k];
+      if(k === 0) c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); else c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    c.closePath();
+    c.fillStyle = '#3a3350'; c.strokeStyle = '#8f7fd8'; c.lineWidth = 1.6;
+    c.shadowColor = 'rgba(176,107,255,.7)'; c.shadowBlur = 10; c.fill(); c.shadowBlur = 0; c.stroke();
+    c.restore();
+  }
+
+  function draw(){
+    V.begin('#05050d');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(30,20,70,.5)'); g.addColorStop(1, 'rgba(4,4,12,.2)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    for(var s = 0; s < stars.length; s++){
+      var st = stars[s];
+      c.globalAlpha = st.a; c.fillStyle = '#cfe6ff';
+      c.beginPath(); c.arc(st.x, st.y, st.r, 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+    for(var L = 0; L < lasers.length; L++){
+      var l = lasers[L];
+      if(l.t < l.warn){
+        var k = l.t / l.warn;
+        c.fillStyle = 'rgba(255,93,115,' + (.1 + .35 * k) + ')';
+        c.fillRect(l.x - l.w / 2, 0, l.w, H);
+        c.strokeStyle = 'rgba(255,93,115,' + (.4 + .5 * Math.abs(Math.sin(l.t * 18))) + ')';
+        c.lineWidth = 2; c.setLineDash([8, 8]);
+        c.beginPath(); c.moveTo(l.x - l.w / 2, 0); c.lineTo(l.x - l.w / 2, H); c.lineTo(l.x + l.w / 2, H); c.lineTo(l.x + l.w / 2, 0); c.stroke();
+        c.setLineDash([]);
+      } else {
+        var gg = c.createLinearGradient(l.x - l.w / 2, 0, l.x + l.w / 2, 0);
+        gg.addColorStop(0, 'rgba(255,93,115,0)'); gg.addColorStop(.5, 'rgba(255,220,235,.95)'); gg.addColorStop(1, 'rgba(255,93,115,0)');
+        c.fillStyle = gg; c.fillRect(l.x - l.w / 2 - 4, 0, l.w + 8, H);
+        c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(l.x - 1, 0, 2, H);
+      }
+    }
+    for(var o = 0; o < rocks.length; o++) drawRock(rocks[o]);
+    drawShip();
+    // trusty pointer ring
+    c.globalAlpha = .35; c.strokeStyle = '#3ef0dd'; c.lineWidth = 1;
+    c.beginPath(); c.arc(ship.tx, ship.ty, 16, 0, 6.2832); c.stroke(); c.globalAlpha = 1;
+    for(var p = pops.length - 1; p >= 0; p--){
+      c.globalAlpha = Math.max(0, 1 - pops[p].t / .7); c.fillStyle = pops[p].col; c.font = 'bold 16px sans-serif'; c.textAlign = 'center';
+      c.fillText(pops[p].txt, pops[p].x, pops[p].y - pops[p].t * 40);
+    }
+    c.globalAlpha = 1;
+    if(hitFlash > 0){ c.fillStyle = 'rgba(255,60,90,' + (hitFlash * .6) + ')'; c.fillRect(0, 0, W, H); }
+  }
+
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.045, (t - last) / 1000); last = t;
+    elapsed += dt;
+    score = Math.floor(elapsed * 10);
+    inv = Math.max(0, inv - dt); hitFlash = Math.max(0, hitFlash - dt * 2);
+    if(elapsed > score / 10 + .1) {}
+    hud();
+
+    // keyboard
+    var kx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+    var ky = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+    if(kx || ky){ ship.tx = DS.clamp(ship.tx + kx * 300 * dt, 16, W - 16); ship.ty = DS.clamp(ship.ty + ky * 300 * dt, 30, H - 30); }
+    ship.x += (ship.tx - ship.x) * Math.min(1, dt * 16);
+    ship.y += (ship.ty - ship.y) * Math.min(1, dt * 16);
+    ship.x = DS.clamp(ship.x, 12, W - 12); ship.y = DS.clamp(ship.y, 24, H - 24);
+
+    rockT -= dt;
+    if(rockT <= 0){ spawnRock(); rockT = Math.max(.17, .62 - elapsed * .011); }
+    laserT -= dt;
+    if(laserT <= 0){ spawnLaser(); laserT = Math.max(1.9, 4.6 - elapsed * .06); }
+
+    for(var o = rocks.length - 1; o >= 0; o--){
+      var rk = rocks[o];
+      rk.x += rk.vx * dt; rk.y += rk.vy * dt; rk.rot += rk.vr * dt;
+      if(rk.y > H + 30 || rk.x < -40 || rk.x > W + 40){ rocks.splice(o, 1); continue; }
+      var dx = rk.x - ship.x, dy = rk.y - ship.y;
+      if(dx * dx + dy * dy < (rk.r + ship.r - 3) * (rk.r + ship.r - 3)){
+        rocks.splice(o, 1); addPop(ship.x, ship.y - 20, '💥', '#ff5d73'); hitShip();
+      }
+    }
+    for(var L = lasers.length - 1; L >= 0; L--){
+      var l = lasers[L];
+      l.t += dt;
+      if(l.t > l.warn && l.t < l.warn + l.on){
+        if(Math.abs(ship.x - l.x) < l.w / 2 + ship.r - 3){ addPop(ship.x, ship.y - 20, '⚡', '#ff5d73'); hitShip(); l.t = l.warn + l.on; }
+      }
+      if(l.t > l.warn + l.on + .12) lasers.splice(L, 1);
+    }
+    for(var p = pops.length - 1; p >= 0; p--){ pops[p].t += dt; if(pops[p].t > .7) pops.splice(p, 1); }
+    for(var s = 0; s < stars.length; s++){ stars[s].y += stars[s].v * dt; if(stars[s].y > H) { stars[s].y = -2; stars[s].x = DS.rand(0, W); } }
+
+    draw();
+    if(playing) requestAnimationFrame(loop);
+  }
+
+  function moveTo(e){ var p = V.pt(e); ship.tx = DS.clamp(p.x, 12, W - 12); ship.ty = DS.clamp(p.y, 24, H - 24); }
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); moveTo(e); });
+  cv.addEventListener('pointermove', function(e){ if(e.buttons || e.pointerType === 'touch') moveTo(e); });
+  window.addEventListener('keydown', function(e){ if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(e.key) >= 0) e.preventDefault(); keys[e.code] = true; });
+  window.addEventListener('keyup', function(e){ keys[e.code] = false; });
+
+  window.__dodge = {
+    start: start, state: function(){ return { playing: playing, time: elapsed, lives: lives, rocks: rocks.length, lasers: lasers.length }; },
+    move: function(x, y){ ship.tx = x; ship.ty = y; }
+  };
+  intro();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

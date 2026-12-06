@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 동체시력</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .flashbox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+    border:2px solid rgba(150,150,230,.25);border-radius:20px;background:rgba(255,255,255,.03);padding:14px;text-align:center}
+  .flash{font-size:clamp(64px,22vw,110px);font-weight:900;line-height:1;color:#3ef0dd;text-shadow:0 0 30px rgba(62,240,221,.7);min-height:1.1em}
+  .msg{font-size:15px;font-weight:800;color:#d6d4f2;min-height:22px}
+  .dots{display:flex;gap:8px;justify-content:center;min-height:20px}
+  .dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.14)}
+  .dots i.f{background:#3ef0dd;box-shadow:0 0 8px #3ef0dd}
+  .keypad{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;flex:0 0 auto}
+  .key{height:clamp(44px,12vw,52px);border-radius:11px;border:1px solid rgba(150,150,230,.3);background:rgba(255,255,255,.06);
+    color:#fff;font:900 20px var(--mono);cursor:pointer}
+  .key:active{transform:translateY(2px)}
+  .key.shape{font-size:24px}
+  .entered{display:flex;gap:6px;justify-content:center;min-height:34px}
+  .entered span{min-width:30px;height:34px;border-radius:8px;border-bottom:3px solid rgba(150,150,230,.5);display:grid;place-items:center;font:900 19px var(--kor);color:#ffd23f}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 동체시력</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>레벨</small><b id="lv" class="neon">1</b></div>
+    <div class="ds-st"><small>목숨</small><b id="lf" class="red">♥♥♥</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs" class="gold">1</b></div>
+  </div>
+  <div class="flashbox">
+    <div class="msg" id="msg">준비되면 시작!</div>
+    <div class="flash" id="flash">●</div>
+    <div class="dots" id="dots"></div>
+    <div class="entered" id="entered"></div>
+  </div>
+  <div class="keypad" id="pad"></div>
+  <div class="ds-bar">
+    <button class="ds-btn wide" id="go" type="button">시작</button>
+    <button class="ds-btn ghost" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint">숫자·도형이 하나씩 번쩍 지나가요 · 순서대로 눌러 맞히세요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var SHAPES = ['●', '▲', '■', '★'];
+  var level = 1, lives = 3, seq = [], shown = 0, input = [], phase = 'idle', useShape = false, flashTime = 650, gapTime = 180;
+  var timers = [], playing = false;
+  var best = +(DS.store.get('dsEyeBest', 1) || 1);
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc'), pad = DS.$('#pad');
+
+  function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
+  function hud(){
+    DS.$('#lv').textContent = level;
+    DS.$('#lf').textContent = '♥♥♥'.slice(0, lives) || '—';
+    DS.$('#bs').textContent = best;
+  }
+  function makePad(){
+    var html = '';
+    if(useShape){
+      SHAPES.forEach(function(s, i){ html += '<button class="key shape" type="button" data-v="' + s + '">' + s + '</button>'; });
+      pad.style.gridTemplateColumns = 'repeat(4,1fr)';
+    } else {
+      for(var i = 1; i <= 9; i++) html += '<button class="key" type="button" data-v="' + i + '">' + i + '</button>';
+      html += '<button class="key" type="button" data-v="0">0</button>';
+      pad.style.gridTemplateColumns = 'repeat(5,1fr)';
+    }
+    pad.innerHTML = html;
+    pad.style.display = 'none';
+  }
+  function start(){
+    level = 1; lives = 3; playing = true; clearTimers();
+    ov.classList.remove('show'); hud(); round();
+  }
+  function round(){
+    clearTimers();
+    useShape = level % 3 === 0;
+    var len = Math.min(9, 3 + Math.floor((level - 1) / 2));
+    flashTime = Math.max(320, 700 - level * 32);
+    gapTime = Math.max(90, 200 - level * 6);
+    seq = [];
+    for(var i = 0; i < len; i++) seq.push(useShape ? DS.pick(SHAPES) : DS.ri(0, 9));
+    input = []; shown = 0; phase = 'show';
+    makePad(); hud();
+    DS.$('#entered').innerHTML = '';
+    DS.$('#dots').innerHTML = seq.map(function(){ return '<i></i>'; }).join('');
+    DS.$('#msg').textContent = '잘 보세요…';
+    DS.$('#flash').textContent = '·';
+    DS.$('#flash').style.opacity = .35;
+    timers.push(setTimeout(step, 800));
+  }
+  function step(){
+    if(shown >= seq.length){ ask(); return; }
+    DS.$('#flash').style.opacity = 1;
+    DS.$('#flash').textContent = seq[shown];
+    DS.$('#flash').style.color = useShape ? '#ffd23f' : '#3ef0dd';
+    var dots = DS.$$('#dots i');
+    dots.forEach(function(d, i){ d.classList.toggle('f', i <= shown); });
+    DS.sfx.tap();
+    shown++;
+    timers.push(setTimeout(function(){
+      DS.$('#flash').style.opacity = .12;
+      timers.push(setTimeout(step, gapTime));
+    }, flashTime));
+  }
+  function ask(){
+    phase = 'input'; input = [];
+    DS.$('#msg').innerHTML = '<b>' + (useShape ? '도형' : '숫자') + '</b> 순서대로 눌러 보세요 (' + seq.length + '개)';
+    DS.$('#flash').textContent = '?';
+    DS.$('#flash').style.opacity = .5;
+    pad.style.display = 'grid';
+    renderEntered();
+  }
+  function renderEntered(){
+    DS.$('#entered').innerHTML = input.map(function(v){ return '<span>' + v + '</span>'; }).join('') +
+      seq.slice(input.length).map(function(){ return '<span style="color:#4a4870">·</span>'; }).join('');
+  }
+  function tap(v){
+    if(phase !== 'input') return;
+    input.push(v);
+    DS.sfx.click(); renderEntered();
+    if(input.length === seq.length) check();
+  }
+  function check(){
+    var ok = input.every(function(v, i){ return String(v) === String(seq[i]); });
+    pad.style.display = 'none';
+    DS.$('#msg').textContent = ok ? '정답! 다음 레벨 🎉' : '틀렸어요 — 정답: ' + seq.join(' ');
+    DS.$('#msg').style.color = ok ? '#5df08a' : '#ff5d73';
+    if(ok){ DS.sfx.win(); level++; hud(); }
+    else { lives--; DS.sfx.bad(); DS.vibrate(60); hud(); }
+    timers.push(setTimeout(function(){
+      DS.$('#msg').style.color = '';
+      if(lives <= 0){ finish(); return; }
+      round();
+    }, ok ? 900 : 1500));
+  }
+  function finish(){
+    playing = false; phase = 'idle'; clearTimers();
+    if(level > best){ best = level; DS.store.set('dsEyeBest', best); }
+    DS.$('#bs').textContent = best;
+    ovc.innerHTML = '<h2>👁️ 끝!</h2><div class="big">' + level + '<span style="font-size:18px">레벨</span></div>' +
+      '<p>최고 기록 <b>' + best + '레벨</b></p>' +
+      (level >= best ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.win();
+    DS.$('#again').onclick = start; DS.$('#home').onclick = DS.home;
+  }
+
+  pad.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.key'); if(!b) return;
+    tap(b.dataset.v);
+  });
+  DS.$('#go').onclick = start;
+  DS.$('#newg').onclick = start;
+
+  window.__eye = {
+    start: start, round: round, tap: tap,
+    state: function(){ return { level: level, lives: lives, phase: phase, seq: seq.slice(), input: input.slice(), shape: useShape }; },
+    forceLevel: function(n){ level = n; round(); }
+  };
+  hud();
+  DS.$('#msg').textContent = '시작을 누르세요';
+  DS.$('#flash').textContent = '●';
+  DS.$('#flash').style.opacity = .5;
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 바람 양궁</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 바람 양궁</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc" class="neon">0</b></div>
+    <div class="ds-st"><small>남은 화살</small><b id="ar" class="gold">6</b></div>
+    <div class="ds-st"><small>바람</small><b id="wd" style="font-size:13px">→ 0</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-bar"><button class="ds-btn wide" id="shoot" type="button">쏘기!</button><button class="ds-btn ghost" id="newg" type="button">새 게임</button></div>
+  <div class="ds-hint">조준선이 과녁 가운데를 지날 때 쏘세요 · 바람이 화살을 밀어요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 460), c = V.ctx;
+  var W = 360, H = 460, CX = 180, CY = 235, RINGS = [92, 72, 52, 32, 12], SCORES = [6, 7, 8, 9, 10];
+  var score = 0, arrows = 6, wind = 0, aim = 0, aimDir = 1, moving = false, flight = null, hits = [], over = false, last = 0;
+  var best = DS.best('dsArcheryBest');
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  DS.$('#bs').textContent = best;
+
+  function newGame(){
+    score = 0; arrows = 6; over = false; hits = []; flight = null; moving = false;
+    wind = DS.rand(-1, 1) * 34; aim = -1; aimDir = 1;
+    ov.classList.remove('show'); hud(); DS.sfx.ok();
+  }
+  function hud(){
+    DS.$('#sc').textContent = score; DS.$('#ar').textContent = arrows;
+    DS.$('#wd').textContent = (wind >= 0 ? '→ ' : '← ') + Math.abs(Math.round(wind));
+  }
+  function shoot(){
+    if(over || moving || arrows <= 0) return;
+    moving = true; arrows--; hud();
+    // aim in -1..1 (vertical), horizontal sway from wind
+    var ang = aim * 1.0;
+    var tx = CX + wind * 2.2 + DS.rand(-3, 3);
+    var ty = CY + ang * 90;
+    flight = { x: CX, y: H - 30, tx: tx, ty: ty, t: 0, dur: .55 };
+    DS.sfx.click(); DS.vibrate(10);
+  }
+  function land(){
+    var dx = flight.tx - CX, dy = flight.ty - CY, d = Math.hypot(dx, dy);
+    var pts = 0;
+    for(var i = 0; i < RINGS.length; i++){ if(d <= RINGS[i]){ pts = SCORES[i]; break; } }
+    if(pts){ score += pts; DS.sfx.coin(); DS.toast('+' + pts + '점', 900); }
+    else { DS.sfx.bad(); DS.toast('빗나갔어요', 800); }
+    hits.push({ x: flight.tx, y: flight.ty, pts: pts });
+    if(hits.length > 6) hits.shift();
+    flight = null; moving = false; hud();
+    wind = DS.clamp(wind + DS.rand(-12, 12), -46, 46);
+    if(arrows <= 0) finish();
+  }
+  function finish(){
+    over = true;
+    if(score > best){ best = score; DS.store.set('dsArcheryBest', best); }
+    DS.$('#bs').textContent = best;
+    ovc.innerHTML = '<h2>🏹 결과</h2><div class="big">' + score + '</div>' +
+      '<p>화살 6발 · 최고 점수 <b>' + best + '</b></p>' +
+      (score >= best && score > 0 ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.win();
+    DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+  }
+
+  function drawTarget(){
+    c.beginPath(); c.arc(CX, CY, RINGS[0] + 14, 0, 6.2832);
+    c.fillStyle = 'rgba(255,255,255,.04)'; c.fill();
+    var cols = ['#f2f2f8', '#f2f2f8', '#2a2a3a', '#2a2a3a', '#ff5d73'];
+    // rings from outside in, alternating classic colours
+    var OUT = ['#eef0ff', '#ffd23f', '#ff5d73', '#3ef0dd', '#ffd23f'];
+    for(var i = 0; i < RINGS.length; i++){
+      c.beginPath(); c.arc(CX, CY, RINGS[i], 0, 6.2832);
+      c.fillStyle = OUT[i]; c.globalAlpha = .85; c.fill(); c.globalAlpha = 1;
+      c.strokeStyle = 'rgba(10,10,20,.6)'; c.lineWidth = 1.5; c.stroke();
+    }
+    c.fillStyle = '#fff'; c.font = '900 13px ui-monospace,Consolas,monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('10', CX, CY);
+    c.textBaseline = 'alphabetic';
+  }
+  function draw(){
+    V.begin('#08101a');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(20,50,90,.55)'); g.addColorStop(1, 'rgba(8,10,16,.95)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // ground
+    c.fillStyle = 'rgba(93,240,138,.07)'; c.fillRect(0, 370, W, H - 370);
+    drawTarget();
+    // aim line
+    var lineY = CY + aim * 90;
+    c.strokeStyle = 'rgba(62,240,221,' + (moving ? .2 : .85) + ')'; c.lineWidth = 2;
+    c.setLineDash([7, 7]);
+    c.beginPath(); c.moveTo(20, lineY + wind * 1.2); c.lineTo(W - 20, lineY + wind * 1.2); c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = '#3ef0dd'; c.beginPath(); c.arc(20, lineY + wind * 1.2, 4, 0, 6.2832); c.fill();
+    // wind streaks
+    for(var w = 0; w < 6; w++){
+      var y = 40 + w * 26, x = ((performance.now() / 12 * Math.sign(wind) + w * 70) % (W + 80)) - 40;
+      c.globalAlpha = .12; c.fillStyle = '#9fdcff'; c.fillRect(x, y, 26, 2);
+    }
+    c.globalAlpha = 1;
+    // hits
+    hits.forEach(function(h){
+      c.beginPath(); c.arc(h.x, h.y, 4, 0, 6.2832);
+      c.fillStyle = h.pts ? '#1a1000' : 'rgba(255,93,115,.9)'; c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = 1; c.stroke();
+    });
+    // arrow flight
+    if(flight){
+      var k = flight.t / flight.dur, kk = k * k;
+      var x = flight.x + (flight.tx - flight.x) * kk;
+      var y = flight.y + (flight.ty - flight.y) * kk - Math.sin(k * Math.PI) * 70;
+      c.strokeStyle = '#ffe9a8'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(x - 22, y + 12); c.lineTo(x, y); c.stroke();
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - 8, y + 2); c.lineTo(x - 5, y + 7); c.closePath();
+      c.fillStyle = '#fff'; c.fill();
+    }
+    // bow
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 4;
+    c.beginPath(); c.arc(46, H - 70, 34, -1.2, 1.2); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(57, H - 100); c.lineTo(46, H - 70); c.lineTo(57, H - 40); c.stroke();
+    c.fillStyle = '#8f8db8'; c.font = 'bold 11px sans-serif'; c.textAlign = 'left';
+    c.fillText('바람 →', 18, 26);
+  }
+
+  function loop(t){
+    if(!last) last = t;
+    var dt = Math.min(.05, (t - last) / 1000); last = t;
+    if(!moving && !over){
+      aim += aimDir * dt * (.9 + (6 - arrows) * .12);
+      if(aim > 1){ aim = 1; aimDir = -1; }
+      if(aim < -1){ aim = -1; aimDir = 1; }
+    }
+    if(flight){ flight.t += dt; if(flight.t >= flight.dur) land(); }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); shoot(); });
+  DS.$('#shoot').onclick = shoot;
+  DS.$('#newg').onclick = newGame;
+
+  window.__archery = {
+    newGame: newGame, shoot: shoot,
+    state: function(){ return { score: score, arrows: arrows, aim: aim, wind: wind, moving: moving, over: over, hits: hits.length }; },
+    setAim: function(v){ aim = v; }, setWind: function(v){ wind = v; },
+    landAt: function(x, y){ flight = { x: CX, y: H - 30, tx: x, ty: y, t: .54, dur: .55 }; land(); }
+  };
+  newGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

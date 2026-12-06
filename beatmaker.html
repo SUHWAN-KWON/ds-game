@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 비트 메이커</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .seq{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+  .trk{display:flex;align-items:center;gap:5px}
+  .nm{width:40px;flex:0 0 auto;font:800 10px var(--kor);color:var(--dim);text-align:right;padding-right:3px}
+  .steps{display:grid;grid-template-columns:repeat(16,1fr);gap:3px;flex:1 1 auto}
+  .stop{border:1px solid rgba(150,150,230,.22);background:rgba(255,255,255,.04);border-radius:5px;aspect-ratio:1;cursor:pointer;padding:0}
+  .stop:nth-child(4n+1){background:rgba(255,255,255,.09)}
+  .stop.on{background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 0 8px rgba(62,240,221,.55);border-color:transparent}
+  .stop.ph{outline:2px solid rgba(255,210,63,.9);outline-offset:-1px}
+  .stop.on.ph{background:linear-gradient(180deg,#ffe071,#f5b81c)}
+  .row2{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+  .row2 label{font:800 11px var(--kor);color:var(--dim)}
+  .row2 b{font:800 13px var(--mono);color:#fff;width:34px;text-align:right}
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:0 0 auto}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 비트 메이커</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>BPM</small><b id="bpmv" class="neon">110</b></div>
+    <div class="ds-st"><small>스텝</small><b id="stepv" class="gold">-</b></div>
+    <div class="ds-st"><small>파트</small><b id="trkv" style="font-size:13px">5</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="seq" id="seq"></div>
+  <div class="row2">
+    <label>BPM</label><input class="ds-range" id="bpm" type="range" min="70" max="170" value="110">
+    <b id="bpmv2">110</b>
+  </div>
+  <div class="presets" id="presets"></div>
+  <div class="ds-bar">
+    <button class="ds-btn wide" id="play" type="button">▶ 재생</button>
+    <button class="ds-btn ghost" id="clear" type="button">지우기</button>
+    <button class="ds-btn ghost" id="rand" type="button">랜덤</button>
+  </div>
+  <div class="ds-hint">칸을 눌러 비트를 찍어요 · 4칸마다 한 박자, 초록 줄이 마디 시작</div>
+</div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 110), c = V.ctx;
+  var TRACKS = [
+    { id: 'kick', n: '킥', col: '#3ef0dd' },
+    { id: 'snare', n: '스네어', col: '#b06bff' },
+    { id: 'hat', n: '햇', col: '#ffd23f' },
+    { id: 'bass', n: '베이스', col: '#5df08a' },
+    { id: 'lead', n: '신스', col: '#ff5d73' }
+  ];
+  var pat = {}, playing = false, bpm = 110, step = 0, nextT = 0, timer = 0, a = null, started = 0;
+  var seq = DS.$('#seq'), ov = null;
+  var BASS = [0, 0, 7, 5, 0, 3, 5, 7, 0, 0, 7, 5, 10, 7, 5, 3];
+  var LEAD = [12, 15, 19, 15, 12, 17, 19, 22, 12, 15, 19, 15, 12, 17, 15, 12];
+
+  TRACKS.forEach(function(t){ pat[t.id] = new Array(16).fill(false); });
+
+  function build(){
+    var html = '';
+    TRACKS.forEach(function(t, ti){
+      html += '<div class="trk"><div class="nm">' + t.n + '</div><div class="steps" data-t="' + t.id + '">';
+      for(var s = 0; s < 16; s++) html += '<button class="stop" type="button" data-t="' + t.id + '" data-s="' + s + '"></button>';
+      html += '</div></div>';
+    });
+    seq.innerHTML = html;
+    DS.$('#trkv').textContent = TRACKS.length;
+    paint();
+  }
+  function paint(){
+    DS.$$('.stop', seq).forEach(function(b){
+      b.classList.toggle('on', !!pat[b.dataset.t][+b.dataset.s]);
+      b.classList.toggle('ph', playing && +b.dataset.s === step);
+    });
+  }
+
+  /* ---- audio ---- */
+  function note(f, t, dur, type, vol){
+    var o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'triangle'; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + .006);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .02);
+  }
+  function kick(t){
+    var o = a.createOscillator(), g = a.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .13);
+    g.gain.setValueAtTime(.55, t); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .22);
+  }
+  function noiseHit(t, dur, vol, hp){
+    var n = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0);
+    for(var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    var s = a.createBufferSource(); s.buffer = b;
+    var f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp || 1200;
+    var g = a.createGain(); g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
+  }
+  function playStep(s, t){
+    if(pat.kick[s]) kick(t);
+    if(pat.snare[s]){ noiseHit(t, .12, .22, 1400); note(190, t, .09, 'triangle', .18); }
+    if(pat.hat[s]) noiseHit(t, .035, .1, 7500);
+    if(pat.bass[s]) note(55 * Math.pow(2, BASS[s] / 12), t, .18, 'square', .11);
+    if(pat.lead[s]) note(440 * Math.pow(2, LEAD[s] / 12), t, .14, 'triangle', .07);
+  }
+  function scheduler(){
+    if(!playing) return;
+    var now = a.currentTime;
+    while(nextT < now + .12){
+      playStep(step % 16, nextT);
+      nextT += (60 / bpm) / 4;
+      step = (step + 1) % 16;
+    }
+  }
+  function start(){
+    a = DS.ac();
+    if(a){ try { a.resume(); } catch(e){} }
+    if(!a) return;
+    playing = true; step = 0; started = performance.now();
+    nextT = a.currentTime + .1;
+    clearInterval(timer); timer = setInterval(scheduler, 25);
+    scheduler();
+    DS.$('#play').textContent = '■ 정지';
+    DS.$('#play').className = 'ds-btn wide red';
+    dsLoop();
+  }
+  function stop(){
+    playing = false; clearInterval(timer);
+    DS.$('#play').textContent = '▶ 재생';
+    DS.$('#play').className = 'ds-btn wide';
+    paint();
+  }
+
+  var lastStep = -1;
+  function dsLoop(){
+    if(!playing) return;
+    var s = Math.floor((performance.now() - started) / ((60 / bpm) / 4 / 1000)) % 16;
+    if(s !== lastStep){ lastStep = s; DS.$('#stepv').textContent = s + 1; step = s; paint(); draw(); }
+    requestAnimationFrame(dsLoop);
+  }
+
+  function draw(){
+    V.begin('#08080f');
+    var g = c.createLinearGradient(0, 0, 360, 0);
+    g.addColorStop(0, 'rgba(40,24,80,.6)'); g.addColorStop(1, 'rgba(10,10,24,.9)');
+    c.fillStyle = g; c.fillRect(0, 0, 360, 110);
+    for(var i = 0; i < 16; i++){
+      var x = 10 + i * 21.5, on = playing && i === step;
+      c.fillStyle = on ? '#ffd23f' : (i % 4 === 0 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.08)');
+      c.fillRect(x, 20, 18, 70);
+      TRACKS.forEach(function(t, ti){
+        if(pat[t.id][i]){ c.fillStyle = t.col; c.fillRect(x, 20 + ti * 14, 18, 11); }
+      });
+    }
+    c.fillStyle = '#8f8db8'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center';
+    c.fillText(playing ? '♪ ' + bpm + ' BPM' : '비트를 찍고 재생을 눌러요', 180, 105);
+  }
+
+  seq.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.stop'); if(!b) return;
+    var t = b.dataset.t, s = +b.dataset.s;
+    pat[t][s] = !pat[t][s];
+    DS.sfx.tap(); DS.vibrate(5);
+    if(!a) a = DS.ac();
+    if(a && pat[t][s]){
+      var ac = a;
+      if(t === 'kick') kick(ac.currentTime);
+      else if(t === 'snare'){ noiseHit(ac.currentTime, .1, .2, 1400); }
+      else if(t === 'hat') noiseHit(ac.currentTime, .03, .1, 7500);
+      else if(t === 'bass') note(55 * Math.pow(2, BASS[s] / 12), ac.currentTime, .16, 'square', .12);
+      else note(440 * Math.pow(2, LEAD[s] / 12), ac.currentTime, .14, 'triangle', .07);
+    }
+    paint();
+  });
+  DS.$('#play').onclick = function(){ if(playing) stop(); else start(); };
+  DS.$('#clear').onclick = function(){ TRACKS.forEach(function(t){ pat[t.id].fill(false); }); DS.sfx.bad(); paint(); draw(); };
+  DS.$('#rand').onclick = function(){
+    TRACKS.forEach(function(t){ pat[t.id] = pat[t.id].map(function(){ return Math.random() < .3; }); });
+    DS.sfx.ok(); paint(); draw();
+  };
+  DS.$('#bpm').oninput = function(){
+    bpm = +this.value; DS.$('#bpmv').textContent = bpm; DS.$('#bpmv2').textContent = bpm;
+    if(playing){ nextT = a ? a.currentTime + .05 : nextT; }
+  };
+
+  var PRESETS = [
+    { n: '힙합', p: { kick: [1,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0], snare: [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0], hat: [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0], bass: [1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0], lead: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0] } },
+    { n: '댄스', p: { kick: [1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0], snare: [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0], hat: [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0], bass: [0,0,1,0,0,0,1,0,0,0,1,0,0,1,0,0], lead: [1,0,0,1,0,0,1,0,0,0,1,0,0,1,0,0] } },
+    { n: '록', p: { kick: [1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0], snare: [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,1], hat: [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0], bass: [1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0], lead: [0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1] } },
+    { n: '미니멀', p: { kick: [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], snare: [0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0], hat: [0,0,1,0,0,0,1,0,0,0,1,0,0,0,1,0], bass: [0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0], lead: [0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1] } }
+  ];
+  DS.$('#presets').innerHTML = PRESETS.map(function(p, i){ return '<button class="ds-chip" type="button" data-p="' + i + '">' + p.n + '</button>'; }).join('');
+  DS.$('#presets').addEventListener('pointerdown', function(e){
+    var b = e.target.closest('[data-p]'); if(!b) return;
+    var p = PRESETS[+b.dataset.p];
+    TRACKS.forEach(function(t){ pat[t.id] = (p.p[t.id] || new Array(16).fill(false)).map(Boolean); });
+    DS.sfx.ok(); paint(); draw();
+  });
+
+  window.__beat = {
+    pat: function(){ return JSON.parse(JSON.stringify(pat)); },
+    toggle: function(t, s){ pat[t][s] = !pat[t][s]; paint(); },
+    play: start, stop: stop, setBpm: function(v){ bpm = v; DS.$('#bpmv').textContent = v; },
+    state: function(){ return { playing: playing, bpm: bpm, step: step }; }
+  };
+  build(); draw();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

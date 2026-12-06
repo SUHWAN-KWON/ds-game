@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 파이프 연결</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 파이프 연결</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>스테이지</small><b id="lv" class="neon">1/4</b></div>
+    <div class="ds-st"><small>크기</small><b id="sz">5×5</b></div>
+    <div class="ds-st"><small>연결</small><b id="pc" class="gold">0%</b></div>
+    <div class="ds-st"><small>움직임</small><b id="mv">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="reset" type="button">처음 배치로</button>
+    <button class="ds-btn ghost" id="newGame" type="button">새 판</button>
+  </div>
+  <div class="ds-hint">타일을 누르면 90° 돌아가요 · 왼쪽 위 시작점에서 오른쪽 아래 끝점까지 물길을 이으세요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 400), c = V.ctx;
+  var LW = 360, LH = 400, PAD = 18;
+  var SIZES = [5, 5, 6, 7];
+  var lv = 0, n = 5, tiles = [], start = 0, goal = 0, moves = 0, scrambled = [], solved = false;
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var N = 1, E = 2, S = 4, W = 8, DIRS = [{ d: N, x: 0, y: -1, o: S }, { d: E, x: 1, y: 0, o: W }, { d: S, x: 0, y: 1, o: N }, { d: W, x: -1, y: 0, o: E }];
+  var size = 0, ox = 0, oy = 0;
+
+  function rot(m, k){ k = ((k % 4) + 4) % 4; while(k--) m = ((m << 1) | (m >> 3)) & 15; return m; }
+  function build(){
+    n = SIZES[lv];
+    tiles = new Array(n * n).fill(0);
+    // random spanning tree (DFS) so every tile is reachable from the start
+    var seen = new Array(n * n).fill(false), stack = [0];
+    seen[0] = true;
+    while(stack.length){
+      var cur = stack[stack.length - 1], cx = cur % n, cy = Math.floor(cur / n);
+      var nb = [];
+      DIRS.forEach(function(d){
+        var x = cx + d.x, y = cy + d.y;
+        if(x >= 0 && x < n && y >= 0 && y < n && !seen[y * n + x]) nb.push({ i: y * n + x, d: d });
+      });
+      if(!nb.length){ stack.pop(); continue; }
+      var pick = DS.pick(nb);
+      tiles[cur] |= pick.d.d;
+      tiles[pick.i] |= pick.d.o;
+      seen[pick.i] = true; stack.push(pick.i);
+    }
+    // a few extra loops for variety
+    for(var t = 0; t < Math.floor(n * n * .18); t++){
+      var cx2 = DS.ri(0, n - 2), cy2 = DS.ri(0, n - 2), i1 = cy2 * n + cx2, i2 = i1 + 1, i3 = i1 + n;
+      if(Math.random() < .5){ tiles[i1] |= E; tiles[i2] |= W; }
+      else { tiles[i1] |= S; tiles[i3] |= N; }
+    }
+    start = 0; goal = n * n - 1;
+    tiles[start] |= W;      // water enters from the left edge
+    tiles[goal] |= E;       // and leaves on the right
+    solved = tiles.slice();
+    scrambled = tiles.map(function(m){ return rot(m, DS.ri(0, 3)); });
+    var guard = 0;
+    while(guard++ < 40 && flowOf(scrambled).has(goal)) scrambled = scrambled.map(function(m){ return rot(m, DS.ri(1, 3)); });
+    tiles = scrambled.slice();
+    moves = 0;
+    fit(); draw(); hud();
+  }
+  function fit(){
+    var S = Math.min(LW - PAD * 2, LH - PAD * 2);
+    size = S / n; ox = (LW - S) / 2; oy = (LH - S) / 2;
+  }
+  function hud(){
+    DS.$('#lv').textContent = (lv + 1) + '/' + SIZES.length;
+    DS.$('#sz').textContent = n + '×' + n;
+    DS.$('#mv').textContent = moves;
+    DS.$('#pc').textContent = flow().size > 0 ? Math.round(flow().size / (n * n) * 100) + '%' : '0%';
+  }
+
+  function flowOf(arr){
+    var seen = {}, q = [start], out = new Set();
+    seen[start] = true;
+    while(q.length){
+      var i = q.shift(); out.add(i);
+      var x = i % n, y = Math.floor(i / n), m = arr[i];
+      DIRS.forEach(function(d){
+        if(!(m & d.d)) return;
+        var nx = x + d.x, ny = y + d.y;
+        if(nx < 0 || ny < 0 || nx >= n || ny >= n) return;
+        var j = ny * n + nx;
+        if(seen[j]) return;
+        if(arr[j] & d.o){ seen[j] = true; q.push(j); }
+      });
+    }
+    return out;
+  }
+  function flow(){ return flowOf(tiles); }
+  function connected(){ return flow().has(goal); }
+
+  function draw(){
+    V.begin('#080812');
+    var g = c.createLinearGradient(0, 0, 0, LH);
+    g.addColorStop(0, 'rgba(40,24,80,.4)'); g.addColorStop(1, 'rgba(6,6,14,.9)');
+    c.fillStyle = g; c.fillRect(0, 0, LW, LH);
+    var wet = flow();
+    for(var i = 0; i < n * n; i++){
+      var x = i % n, y = Math.floor(i / n);
+      var px = ox + x * size, py = oy + y * size;
+      c.fillStyle = 'rgba(255,255,255,.025)';
+      c.fillRect(px + 1, py + 1, size - 2, size - 2);
+      c.strokeStyle = 'rgba(150,150,230,.12)'; c.lineWidth = 1;
+      c.strokeRect(px + 1, py + 1, size - 2, size - 2);
+      var cx = px + size / 2, cy = py + size / 2, m = tiles[i], isWet = wet.has(i);
+      var col = isWet ? '#3ef0dd' : '#6b66a8';
+      c.strokeStyle = col; c.lineWidth = Math.max(6, size * .16); c.lineCap = 'round';
+      c.shadowColor = isWet ? 'rgba(62,240,221,.75)' : 'rgba(0,0,0,0)'; c.shadowBlur = isWet ? 9 : 0;
+      DIRS.forEach(function(d){
+        if(!(m & d.d)) return;
+        c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + d.x * size / 2, cy + d.y * size / 2); c.stroke();
+      });
+      c.shadowBlur = 0;
+      c.beginPath(); c.arc(cx, cy, Math.max(4, size * .12), 0, 6.2832);
+      c.fillStyle = isWet ? '#bffcf5' : '#4b4680'; c.fill();
+      if(i === start || i === goal){
+        c.fillStyle = i === start ? '#5df08a' : '#ffd23f';
+        c.font = 'bold ' + Math.round(size * .3) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(i === start ? '💧' : '★', cx, cy);
+      }
+    }
+    c.textBaseline = 'alphabetic';
+  }
+
+  function win(){
+    DS.sfx.win(); solved = true;
+    var last = lv === SIZES.length - 1;
+    ovc.innerHTML = '<h2>💧 물길 완성!</h2><p>' + n + '×' + n + ' · ' + moves + '번 돌렸어요.</p>' +
+      (last ? '<p style="color:#ffd23f">모든 스테이지 클리어! 🏆</p>' : '') +
+      (last ? '<button class="ds-btn" id="again" type="button">처음부터</button>' : '<button class="ds-btn" id="next" type="button">다음 스테이지</button>') +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    if(!last) DS.$('#next').onclick = function(){ lv++; ov.classList.remove('show'); build(); };
+    else DS.$('#again').onclick = function(){ lv = 0; ov.classList.remove('show'); build(); };
+    DS.$('#home').onclick = DS.home;
+  }
+
+  cv.addEventListener('pointerdown', function(e){
+    if(solved) return;
+    var p = V.pt(e), x = Math.floor((p.x - ox) / size), y = Math.floor((p.y - oy) / size);
+    if(x < 0 || y < 0 || x >= n || y >= n) return;
+    var i = y * n + x;
+    tiles[i] = rot(tiles[i], 1); moves++;
+    DS.sfx.click(); DS.vibrate(6);
+    draw(); hud();
+    if(connected()) win();
+  });
+  DS.$('#reset').onclick = function(){ tiles = scrambled.slice(); moves = 0; solved = false; ov.classList.remove('show'); draw(); hud(); DS.sfx.bad(); };
+  DS.$('#newGame').onclick = function(){ ov.classList.remove('show'); build(); DS.sfx.ok(); };
+
+  window.__pipes = {
+    build: build, state: function(){ return { n: n, lv: lv, moves: moves, connected: connected(), pct: Math.round(flow().size / (n * n) * 100) }; },
+    rotate: function(x, y){ tiles[y * n + x] = rot(tiles[y * n + x], 1); moves++; draw(); hud(); if(connected()) win(); },
+    solve: function(){ tiles = solved.slice(); draw(); hud(); if(connected()) win(); },
+    tiles: function(){ return tiles.slice(); }
+  };
+  build();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

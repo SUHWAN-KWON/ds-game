@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 4목</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+  .board{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;width:min(100%,400px);aspect-ratio:7/6;
+    background:linear-gradient(180deg,#232a6b,#151a44);border:1px solid rgba(120,150,255,.4);border-radius:16px;padding:7px;
+    box-shadow:inset 0 0 30px rgba(0,0,0,.5)}
+  .col{position:relative;display:grid;grid-template-rows:repeat(6,1fr);gap:5px;cursor:pointer;border-radius:10px}
+  .col:hover{background:rgba(255,255,255,.05)}
+  .hole{border-radius:50%;background:#0a0a16;box-shadow:inset 0 3px 6px rgba(0,0,0,.8)}
+  .hole.p1{background:radial-gradient(circle at 35% 30%,#8dfff0,#12a291);box-shadow:0 0 10px rgba(62,240,221,.7)}
+  .hole.p2{background:radial-gradient(circle at 35% 30%,#ff9db0,#c22c44);box-shadow:0 0 10px rgba(255,93,115,.7)}
+  .hole.win{animation:blink .7s infinite}
+  @keyframes blink{50%{filter:brightness(1.9)}}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 4목</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>나</small><b id="s1" class="neon">0</b></div>
+    <div class="ds-st"><small id="l2">AI</small><b id="s2" class="red">0</b></div>
+    <div class="ds-st"><small>상태</small><b id="st" style="font-size:13px">내 차례</b></div>
+  </div>
+  <div class="wrap"><div class="board" id="board"></div></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="oAI" type="button">AI 대전</button>
+    <button class="ds-btn ghost" id="o2" type="button">2인 대전</button>
+    <button class="ds-btn" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint">세로줄을 누르면 돌이 떨어져요 · 가로·세로·대각선 4개를 먼저 이으세요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var R = 6, C = 7, grid = [], turn = 1, over = false, busy = false, twoP = false, score = [0, 0], winCells = [];
+  var box = DS.$('#board'), ov = DS.$('#ov'), ovc = DS.$('#ovc');
+
+  function reset(){
+    grid = [];
+    for(var r = 0; r < R; r++){ grid.push(new Array(C).fill(0)); }
+    turn = 1; over = false; busy = false; winCells = [];
+    ov.classList.remove('show'); render(); hud();
+  }
+  function hud(){
+    DS.$('#s1').textContent = score[0]; DS.$('#s2').textContent = score[1];
+    DS.$('#l2').textContent = twoP ? '친구' : 'AI';
+    DS.$('#st').textContent = over ? '한 판 끝' : turn === 1 ? '내 차례' : (twoP ? '친구 차례' : 'AI 차례');
+  }
+  function render(){
+    var html = '';
+    for(var col = 0; col < C; col++){
+      html += '<div class="col" data-c="' + col + '">';
+      for(var row = 0; row < R; row++){
+        var v = grid[row][col];
+        var cls = 'hole' + (v ? ' p' + v : '');
+        if(winCells.some(function(p){ return p[0] === row && p[1] === col; })) cls += ' win';
+        html += '<div class="' + cls + '"></div>';
+      }
+      html += '</div>';
+    }
+    box.innerHTML = html; hud();
+  }
+  function dropRow(col){ for(var r = R - 1; r >= 0; r--) if(!grid[r][col]) return r; return -1; }
+  function place(col, p){
+    var r = dropRow(col); if(r < 0) return false;
+    grid[r][col] = p; return true;
+  }
+  function findWin(){
+    var dirs = [[0,1],[1,0],[1,1],[1,-1]];
+    for(var r = 0; r < R; r++) for(var c = 0; c < C; c++){
+      var v = grid[r][c]; if(!v) continue;
+      for(var d = 0; d < 4; d++){
+        var cells = [], rr = r, cc = c;
+        for(var k = 0; k < 4; k++){
+          if(rr < 0 || rr >= R || cc < 0 || cc >= C || grid[rr][cc] !== v){ cells = []; break; }
+          cells.push([rr, cc]); rr += dirs[d][0]; cc += dirs[d][1];
+        }
+        if(cells.length === 4) return cells;
+      }
+    }
+    return null;
+  }
+  function full(){ return grid[0].every(function(v){ return v; }); }
+
+  function evalWindow(cells, p){
+    var mine = 0, opp = 0, empty = 0;
+    cells.forEach(function(c){ var v = grid[c[0]][c[1]]; if(v === p) mine++; else if(!v) empty++; else opp++; });
+    if(mine && opp) return 0;
+    if(mine === 4) return 100000;
+    if(mine === 3 && empty === 1) return 120;
+    if(mine === 2 && empty === 2) return 12;
+    if(opp === 3 && empty === 1) return -160;
+    if(opp === 2 && empty === 2) return -14;
+    return 0;
+  }
+  function evalBoard(p){
+    var s = 0;
+    for(var r = 0; r < R; r++) for(var c = 0; c < C; c++){
+      if(grid[r][c] === p && (r === 2 || r === 3)) s += 6;
+      if(c >= 0 && c < C - 3) s += evalWindow([[r,c],[r,c+1],[r,c+2],[r,c+3]], p);
+      if(r < R - 3) s += evalWindow([[r,c],[r+1,c],[r+2,c],[r+3,c]], p);
+      if(r < R - 3 && c < C - 3) s += evalWindow([[r,c],[r+1,c+1],[r+2,c+2],[r+3,c+3]], p);
+      if(r < R - 3 && c >= 3) s += evalWindow([[r,c],[r+1,c-1],[r+2,c-2],[r+3,c-3]], p);
+    }
+    return s;
+  }
+  function legalCols(){ var out = []; for(var c = 0; c < C; c++) if(dropRow(c) >= 0) out.push(c); return out; }
+  function placeSim(col, p){ for(var r = R - 1; r >= 0; r--) if(!grid[r][col]){ grid[r][col] = p; return r; } return -1; }
+  function undoSim(col){ for(var r = 0; r < R; r++) if(grid[r][col]){ grid[r][col] = 0; return; } }
+  function win4(){
+    return !!findWin();
+  }
+  function minimax(depth, alpha, beta, maxing){
+    var w = findWin();
+    if(w) return grid[w[0][0]][w[0][1]] === 2 ? 100000 + depth : -100000 - depth;
+    if(depth === 0) return evalBoard(2);
+    var cols = legalCols();
+    if(!cols.length) return 0;
+    // centre-first ordering
+    cols.sort(function(a, b){ return Math.abs(3 - a) - Math.abs(3 - b); });
+    if(maxing){
+      var best = -1e9;
+      for(var i = 0; i < cols.length; i++){
+        placeSim(cols[i], 2);
+        var v = minimax(depth - 1, alpha, beta, false);
+        undoSim(cols[i]);
+        best = Math.max(best, v); alpha = Math.max(alpha, v);
+        if(beta <= alpha) break;
+      }
+      return best;
+    }
+    var worst = 1e9;
+    for(var j = 0; j < cols.length; j++){
+      placeSim(cols[j], 1);
+      var v2 = minimax(depth - 1, alpha, beta, true);
+      undoSim(cols[j]);
+      worst = Math.min(worst, v2); beta = Math.min(beta, v2);
+      if(beta <= alpha) break;
+    }
+    return worst;
+  }
+  function aiMove(){
+    busy = true; hud();
+    setTimeout(function(){
+      var cols = legalCols(), best = cols[0], bs = -1e9;
+      cols.sort(function(a, b){ return Math.abs(3 - a) - Math.abs(3 - b); });
+      cols.forEach(function(c){
+        placeSim(c, 2);
+        var v = minimax(3, -1e9, 1e9, false) + Math.random() * 3;
+        undoSim(c);
+        if(v > bs){ bs = v; best = c; }
+      });
+      doDrop(best, 2);
+    }, 260);
+  }
+  function doDrop(col, p){
+    if(!place(col, p)) return;
+    var w = findWin();
+    render();
+    if(w){
+      winCells = w; over = true; render();
+      score[p === 1 ? 0 : 1]++;
+      hud(); DS.sfx.win();
+      setTimeout(function(){
+        ovc.innerHTML = '<h2>' + (p === 1 ? (twoP ? '🔵 내 차례 돌 승리!' : '🏆 내가 이겼어요!') : (twoP ? '🔴 친구 승리!' : '🤖 AI 승리')) + '</h2>' +
+          '<p>먼저 네 개를 이었어요.</p>' +
+          '<button class="ds-btn" id="again" type="button">한 번 더</button>' +
+          '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+        ov.classList.add('show');
+        DS.$('#again').onclick = reset; DS.$('#home').onclick = DS.home;
+      }, 420);
+      return;
+    }
+    if(full()){ over = true; hud(); DS.sfx.ok(); DS.toast('무승부!', 1000); setTimeout(reset, 1100); return; }
+    turn = p === 1 ? 2 : 1;
+    busy = false; hud();
+    if(turn === 2 && !twoP) aiMove();
+  }
+  function tapCol(c){
+    if(over || busy || turn !== 1) return;
+    if(dropRow(c) < 0){ DS.sfx.bad(); return; }
+    DS.sfx.pop(); DS.vibrate(8);
+    doDrop(c, 1);
+  }
+
+  box.addEventListener('pointerdown', function(e){
+    var col = e.target.closest('.col'); if(!col) return;
+    tapCol(+col.dataset.c);
+  });
+  DS.$('#newg').onclick = reset;
+  DS.$('#oAI').onclick = function(){ twoP = false; reset(); };
+  DS.$('#o2').onclick = function(){ twoP = true; reset(); };
+
+  window.__c4 = {
+    tap: tapCol, reset: reset, set2P: function(v){ twoP = v; reset(); },
+    state: function(){ return { grid: grid.map(function(r){ return r.slice(); }), turn: turn, over: over, busy: busy, twoP: twoP, score: score.slice() }; },
+    best: function(){ return legalCols(); }
+  };
+  reset();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

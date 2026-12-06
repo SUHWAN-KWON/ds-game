@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 리듬 탭</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 리듬 탭</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc">0</b></div>
+    <div class="ds-st"><small>콤보</small><b id="cb" class="neon">0</b></div>
+    <div class="ds-st"><small>정확도</small><b id="ac" class="gold">100%</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-hint">노트가 아래 판정선에 닿는 순간! · 레인 터치 / 키보드 D F J K</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 640), c = V.ctx;
+  var W = 360, H = 640, HIT = 548, APPROACH = 1.0, BPM = 132, BEAT = 60 / BPM;
+  var LANES = [{ x: 55, col: '#3ef0dd' }, { x: 135, col: '#b06bff' }, { x: 215, col: '#ffd23f' }, { x: 295, col: '#ff5d73' }];
+  var LANE_W = 76;
+  var notes = [], playing = false, score = 0, combo = 0, maxCombo = 0, perfect = 0, good = 0, miss = 0;
+  var startAt = 0, useAudio = false, a = null, songEnd = 0, last = 0, flashes = [], judgeTxt = null, beatPulse = 0;
+  var best = +(DS.store.get('dsRhythmBest', 0) || 0);
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+
+  function buildChart(){
+    var list = [], pats = [[0, 1, 2, 3], [0, 2, 1, 3], [3, 2, 1, 0], [0, 1, 1, 2], [3, 1, 2, 0]];
+    var b, s;
+    for(b = 0; b < 64; b++){
+      var p = pats[Math.floor(b / 8) % pats.length];
+      for(s = 0; s < 2; s++){
+        var chance = b < 6 ? .30 : b < 16 ? .48 : b < 40 ? .62 : .7;
+        if(Math.random() < chance) list.push({ lane: p[(b * 2 + s) % 4], t: (b * 2 + s) * BEAT / 2 + 2.2, judged: false, res: '' });
+      }
+      if(b % 4 === 3) list.push({ lane: (b * 3) % 4, t: b * BEAT + BEAT / 2 + 2.2, judged: false, res: '' });
+    }
+    // remove same-lane doubles that overlap
+    list.sort(function(x, y){ return x.t - y.t; });
+    var out = [], prev = {};
+    list.forEach(function(n){
+      if(prev[n.lane] != null && Math.abs(prev[n.lane] - n.t) < .07) return;
+      prev[n.lane] = n.t; out.push(n);
+    });
+    return out;
+  }
+
+  /* --- audio: simple synth, scheduled ahead of time --- */
+  var step = 0, nextT = 0, sched = null;
+  var CHORDS = [[0, 4, 7], [7, 11, 14], [-3, 1, 4], [5, 9, 12], [0, 4, 7], [-5, -1, 2], [3, 7, 10], [0, 4, 7]];
+  function bass(f, t){ if(!a) return; var o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.16, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .3);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .34); }
+  function lead(f, t){ if(!a) return; var o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.11, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .22);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .26); }
+  function kick(t){ if(!a) return; var o = a.createOscillator(), g = a.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + .12);
+    g.gain.setValueAtTime(.5, t); g.gain.exponentialRampToValueAtTime(.0001, t + .18);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .2); }
+  function hat(t, v){ if(!a) return; var n = Math.floor(a.sampleRate * .04), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+    for(var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    var s = a.createBufferSource(); s.buffer = buf; var f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000;
+    var g = a.createGain(); g.gain.value = v || .06; s.connect(f); f.connect(g); g.connect(a.destination); s.start(t); }
+  function snare(t){ hat(t, .18); if(!a) return; var o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = 190;
+    g.gain.setValueAtTime(.22, t); g.gain.exponentialRampToValueAtTime(.0001, t + .12); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .14); }
+
+  function scheduler(){
+    if(!useAudio || !a) return;
+    while(nextT < a.currentTime + .25 && step < 260){
+      var s = step % 16, bar = Math.floor(step / 16), ch = CHORDS[bar % CHORDS.length];
+      if(s % 4 === 0) kick(nextT);
+      if(s === 4 || s === 12) snare(nextT);
+      if(s % 2 === 0) hat(nextT, .055);
+      if(s % 4 === 2) bass(55 * Math.pow(2, ch[0] / 12), nextT);
+      if(s % 2 === 0) lead(440 * Math.pow(2, ch[(s / 2) % 3] / 12) * (bar % 2 ? 2 : 1), nextT);
+      nextT += BEAT / 4; step++;
+    }
+  }
+  function now(){ return useAudio && a ? a.currentTime - startAt : (performance.now() - startAt) / 1000; }
+
+  function start(){
+    notes = buildChart();
+    score = 0; combo = 0; maxCombo = 0; perfect = 0; good = 0; miss = 0; flashes = []; judgeTxt = null;
+    songEnd = notes.length ? notes[notes.length - 1].t + 1.6 : 10;
+    a = DS.ac();
+    useAudio = !!(a && a.state !== 'closed');
+    if(useAudio){ try { a.resume(); } catch(e){} }
+    startAt = useAudio ? a.currentTime + .6 : performance.now() + 600;
+    step = 0; nextT = startAt;
+    clearInterval(sched);
+    if(useAudio) sched = setInterval(scheduler, 40), scheduler();
+    playing = true; last = 0;
+    ov.classList.remove('show'); hud();
+    requestAnimationFrame(loop);
+  }
+  function hud(){
+    DS.$('#sc').textContent = score;
+    DS.$('#cb').textContent = combo;
+    var total = perfect + good + miss;
+    DS.$('#ac').textContent = (total ? Math.round((perfect + good * .6) / total * 100) : 100) + '%';
+  }
+  function intro(){
+    ovc.innerHTML = '<h2>🎵 리듬 탭</h2>' +
+      '<p>네 줄로 떨어지는 노트를 <b>판정선</b>에 닿는 순간 눌러요.</p>' +
+      '<p>Perfect +300 · Good +150 · 콤보가 붙으면 보너스!</p>' +
+      '<p style="color:#8f8db8;font-size:12px">화면 아래를 터치하거나 D · F · J · K</p>' +
+      '<button class="ds-btn" id="go" type="button">♪ 시작</button>';
+    ov.classList.add('show');
+    DS.$('#go').onclick = start;
+  }
+  function finish(){
+    playing = false; clearInterval(sched);
+    var acc = (perfect + good + miss) ? Math.round((perfect + good * .6) / (perfect + good + miss) * 100) : 0;
+    var rank = acc >= 95 ? 'S' : acc >= 85 ? 'A' : acc >= 70 ? 'B' : acc >= 50 ? 'C' : 'D';
+    if(score > best){ best = score; DS.store.set('dsRhythmBest', best); }
+    ovc.innerHTML = '<h2>♪ 결과</h2><div class="big">' + DS.fmt(score) + '</div>' +
+      '<p>랭크 <b style="font-size:20px">' + rank + '</b> · 정확도 ' + acc + '%</p>' +
+      '<p>Perfect ' + perfect + ' · Good ' + good + ' · Miss ' + miss + '<br>최대 콤보 ' + maxCombo + ' · 최고 점수 ' + DS.fmt(best) + '</p>' +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.win();
+    DS.$('#again').onclick = start; DS.$('#home').onclick = DS.home;
+  }
+
+  function hitLane(lane){
+    if(!playing) return;
+    var t = now(), bestN = null, bd = 1e9;
+    for(var i = 0; i < notes.length; i++){
+      var n = notes[i];
+      if(n.judged || n.lane !== lane) continue;
+      var d = Math.abs(n.t - t);
+      if(d < bd){ bd = d; bestN = n; }
+    }
+    flashes.push({ lane: lane, t: 0 });
+    if(!bestN || bd > .16){ return; }
+    var res;
+    if(bd <= .055) res = 'perfect'; else if(bd <= .115) res = 'good'; else res = 'miss';
+    bestN.judged = true; bestN.res = res;
+    if(res === 'perfect'){ perfect++; combo++; score += 300 + Math.min(combo, 30) * 4; judgeTxt = { txt: 'PERFECT', col: '#3ef0dd', t: 0 }; }
+    else if(res === 'good'){ good++; combo++; score += 150 + Math.min(combo, 30) * 2; judgeTxt = { txt: 'GOOD', col: '#ffd23f', t: 0 }; }
+    else { miss++; combo = 0; judgeTxt = { txt: 'MISS', col: '#ff5d73', t: 0 }; }
+    maxCombo = Math.max(maxCombo, combo);
+    if(res !== 'miss') DS.sfx.click();
+    hud();
+  }
+
+  function draw(){
+    V.begin('#07070f');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(40,24,80,.45)'); g.addColorStop(1, 'rgba(6,6,14,.9)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    // lanes
+    for(var i = 0; i < 4; i++){
+      var L = LANES[i];
+      c.fillStyle = 'rgba(255,255,255,.03)';
+      c.fillRect(L.x - LANE_W / 2 + 2, 0, LANE_W - 4, H);
+      c.strokeStyle = 'rgba(150,150,230,.15)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(L.x - LANE_W / 2, 0); c.lineTo(L.x - LANE_W / 2, H); c.stroke();
+      var fl = null;
+      for(var f = flashes.length - 1; f >= 0; f--) if(flashes[f].lane === i) fl = flashes[f];
+      if(fl){
+        var al = .35 * (1 - fl.t / .25);
+        var lg = c.createLinearGradient(0, HIT - 120, 0, HIT + 40);
+        lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, L.col);
+        c.globalAlpha = Math.max(0, al); c.fillStyle = lg;
+        c.fillRect(L.x - LANE_W / 2 + 2, HIT - 120, LANE_W - 4, 160); c.globalAlpha = 1;
+      }
+    }
+    // beat pulse on judge line
+    c.fillStyle = 'rgba(62,240,221,' + (.16 + .2 * beatPulse) + ')';
+    c.fillRect(20, HIT - 2, W - 40, 5);
+    c.strokeStyle = 'rgba(62,240,221,.8)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(20, HIT); c.lineTo(W - 20, HIT); c.stroke();
+
+    // notes
+    for(var n = 0; n < notes.length; n++){
+      var note = notes[n];
+      if(note.judged) continue;
+      var dt = note.t - now();
+      if(dt > APPROACH + .2) continue;
+      var y = HIT - dt / APPROACH * (HIT + 30);
+      if(y < -30 || y > H + 30) continue;
+      var L2 = LANES[note.lane];
+      c.save();
+      c.shadowColor = L2.col; c.shadowBlur = 12;
+      c.fillStyle = L2.col;
+      var hh = 13;
+      c.beginPath();
+      if(c.roundRect) c.roundRect(L2.x - LANE_W / 2 + 7, y - hh / 2, LANE_W - 14, hh, 7);
+      else c.rect(L2.x - LANE_W / 2 + 7, y - hh / 2, LANE_W - 14, hh);
+      c.fill(); c.restore();
+    }
+    // judge line glow bars
+    for(var k = 0; k < 4; k++){
+      var Lx = LANES[k];
+      c.fillStyle = Lx.col;
+      c.globalAlpha = .85;
+      c.fillRect(Lx.x - LANE_W / 2 + 6, HIT - 3, 10, 6);
+      c.fillRect(Lx.x + LANE_W / 2 - 16, HIT - 3, 10, 6);
+      c.globalAlpha = 1;
+    }
+    if(combo > 2){
+      c.fillStyle = '#fff'; c.textAlign = 'center';
+      c.font = '900 44px ui-monospace,Consolas,monospace';
+      c.globalAlpha = .9;
+      c.fillText(combo, W / 2, 250);
+      c.font = 'bold 13px sans-serif'; c.fillStyle = '#8f8db8';
+      c.fillText('COMBO', W / 2, 272);
+      c.globalAlpha = 1;
+    }
+    if(judgeTxt){
+      c.globalAlpha = Math.max(0, 1 - judgeTxt.t / .5);
+      c.fillStyle = judgeTxt.col; c.textAlign = 'center';
+      c.font = '900 24px sans-serif';
+      c.fillText(judgeTxt.txt, W / 2, HIT - 70);
+      c.globalAlpha = 1;
+    }
+  }
+
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.05, (t - last) / 1000); last = t;
+    var s = now();
+    beatPulse = Math.max(0, 1 - ((s / BEAT) % 1) * 2);
+    for(var i = 0; i < notes.length; i++){
+      var n = notes[i];
+      if(!n.judged && s - n.t > .16){ n.judged = true; n.res = 'miss'; miss++; combo = 0; hud(); }
+    }
+    for(var f = flashes.length - 1; f >= 0; f--){ flashes[f].t += dt; if(flashes[f].t > .25) flashes.splice(f, 1); }
+    if(judgeTxt){ judgeTxt.t += dt; if(judgeTxt.t > .5) judgeTxt = null; }
+    draw();
+    if(s > songEnd){ finish(); return; }
+    requestAnimationFrame(loop);
+  }
+
+  function laneFromX(x){ for(var i = 0; i < 4; i++) if(Math.abs(x - LANES[i].x) < LANE_W / 2) return i; return -1; }
+  cv.addEventListener('pointerdown', function(e){
+    e.preventDefault(); var p = V.pt(e);
+    var ln = laneFromX(p.x); if(ln >= 0) hitLane(ln);
+  });
+  window.addEventListener('keydown', function(e){
+    var map = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
+    if(map[e.code] != null){ e.preventDefault(); hitLane(map[e.code]); }
+  });
+
+  window.__rhythm = {
+    start: start, tap: hitLane, state: function(){ return { playing: playing, score: score, combo: combo, notes: notes.length, perfect: perfect, good: good, miss: miss, song: now() }; }
+  };
+  DS.$('#sc').textContent = '0';
+  intro();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

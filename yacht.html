@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 주사위 야추</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .dice{display:flex;gap:8px;justify-content:center;flex:0 0 auto}
+  .die{width:clamp(44px,13vw,58px);height:clamp(44px,13vw,58px);border-radius:12px;border:2px solid rgba(150,150,230,.3);
+    background:linear-gradient(180deg,#faf8ff,#d9d5f0);color:#12101f;font:900 26px var(--mono);display:grid;place-items:center;
+    cursor:pointer;position:relative;transition:transform .1s}
+  .die.keep{border-color:var(--gold);box-shadow:0 0 16px rgba(255,210,63,.6);transform:translateY(-8px)}
+  .die.empty{background:rgba(255,255,255,.06);color:#5f5d88;border-style:dashed}
+  .die span{position:absolute;bottom:-17px;left:0;right:0;font:700 9px var(--mono);color:var(--gold)}
+  .sheet{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:5px;align-content:start}
+  .cat{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:9px;border:1px solid rgba(150,150,230,.16);
+    background:rgba(255,255,255,.03);cursor:pointer;font:700 11.5px var(--kor);color:#cfcdf0;text-align:left}
+  .cat b{margin-left:auto;font:800 12px var(--mono);color:#fff}
+  .cat.done{opacity:.42;pointer-events:none}
+  .cat.now{border-color:var(--neon);background:rgba(62,240,221,.1);box-shadow:0 0 12px rgba(62,240,221,.25)}
+  .cat small{color:#8f8db8;font-weight:600}
+  .totals{display:flex;gap:8px;justify-content:center;font:800 12px var(--mono);color:#b9b6e8;flex:0 0 auto}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 주사위 야추</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small id="l1">1번</small><b id="s1" class="neon">0</b></div>
+    <div class="ds-st"><small id="l2">2번/AI</small><b id="s2" class="red">0</b></div>
+    <div class="ds-st"><small>굴림</small><b id="rl" class="gold">3</b></div>
+  </div>
+  <div class="dice" id="dice"></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="totals" id="totals"></div>
+  <div class="ds-bar">
+    <button class="ds-btn wide" id="roll" type="button">주사위 굴리기</button>
+    <button class="ds-btn ghost" id="o2" type="button">AI 대전</button>
+    <button class="ds-btn ghost" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint">주사위를 눌러 킵하세요 · 최대 3번 굴리고 족보를 고르면 끝!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var CATS = [
+    { k: 'ones', n: '원즈', d: '1의 합' }, { k: 'twos', n: '투즈', d: '2의 합' },
+    { k: 'threes', n: '쓰리즈', d: '3의 합' }, { k: 'fours', n: '포즈', d: '4의 합' },
+    { k: 'fives', n: '파이브', d: '5의 합' }, { k: 'sixes', n: '식스', d: '6의 합' },
+    { k: 'choice', n: '초이스', d: '아무 눈 합' }, { k: 'full', n: '풀하우스', d: '3+2 (25)' },
+    { k: 'four', n: '포카드', d: '같은 눈 4개 합' }, { k: 'small', n: '스몰 스트레이트', d: '4연속 (30)' },
+    { k: 'large', n: '라지 스트레이트', d: '5연속 (40)' }, { k: 'yacht', n: '야추', d: '같은 눈 5개 (50)' }
+  ];
+  var dice = [0, 0, 0, 0, 0], keep = [false, false, false, false, false];
+  var rolls = 3, turn = 0, twoP = false, scores = [{}, {}], busy = false, over = false, locked = false;
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc'), diceEl = DS.$('#dice'), sheet = DS.$('#sheet');
+
+  function newGame(){
+    dice = [0, 0, 0, 0, 0]; keep = [false, false, false, false, false]; rolls = 3; turn = 0;
+    scores = [{}, {}]; over = false; busy = false; locked = false;
+    ov.classList.remove('show'); render(); hud();
+  }
+  function totalOf(i){ return CATS.reduce(function(s, c){ var v = scores[i][c.k]; return s + (v == null ? 0 : v); }, 0); }
+  function hud(){
+    DS.$('#s1').textContent = totalOf(0); DS.$('#s2').textContent = totalOf(1);
+    DS.$('#rl').textContent = over ? '-' : rolls;
+    DS.$('#l1').textContent = '1번'; DS.$('#l2').textContent = twoP ? '2번' : 'AI';
+    DS.$('#roll').disabled = over || busy || rolls <= 0;
+  }
+  function canScore(key, d){
+    var cnt = [0, 0, 0, 0, 0, 0, 0], i;
+    d.forEach(function(v){ cnt[v]++; });
+    var sum = d.reduce(function(a, b){ return a + b; }, 0);
+    switch(key){
+      case 'ones': return cnt[1] * 1; case 'twos': return cnt[2] * 2; case 'threes': return cnt[3] * 3;
+      case 'fours': return cnt[4] * 4; case 'fives': return cnt[5] * 5; case 'sixes': return cnt[6] * 6;
+      case 'choice': return sum;
+      case 'full': {
+        var has3 = cnt.some(function(c){ return c === 3; }), has2 = cnt.some(function(c){ return c === 2; });
+        var p5 = cnt.some(function(c){ return c === 5; });
+        return (has3 && has2) || p5 ? 25 : 0;
+      }
+      case 'four': for(i = 1; i <= 6; i++) if(cnt[i] >= 4) return cnt[i] === 5 ? i * 5 : d.filter(function(v){ return v === i; }).reduce(function(a, b){ return a + b; }, 0); return 0;
+      case 'small': for(i = 1; i <= 3; i++){ if(cnt[i] && cnt[i + 1] && cnt[i + 2] && cnt[i + 3]) return 30; } return 0;
+      case 'large': for(i = 1; i <= 2; i++){ if(cnt[i] && cnt[i + 1] && cnt[i + 2] && cnt[i + 3] && cnt[i + 4]) return 40; } return 0;
+      case 'yacht': for(i = 1; i <= 6; i++) if(cnt[i] === 5) return 50; return 0;
+    }
+    return 0;
+  }
+  function render(){
+    var html = '';
+    dice.forEach(function(v, i){
+      html += '<button class="die' + (keep[i] ? ' keep' : '') + (v ? '' : ' empty') + '" type="button" data-d="' + i + '">' +
+        (v || '·') + (keep[i] ? '<span>KEEP</span>' : '') + '</button>';
+    });
+    diceEl.innerHTML = html;
+    html = '';
+    CATS.forEach(function(cat){
+      var v = scores[turn][cat.k];
+      var done = v != null, now = !done && rolls < 3 && !busy;
+      var pot = now ? canScore(cat.k, dice) : null;
+      html += '<button class="cat' + (done ? ' done' : '') + (now ? ' now' : '') + '" type="button" data-k="' + cat.k + '">' +
+        '<span>' + cat.n + '<br><small>' + cat.d + '</small></span><b>' + (done ? v : pot != null ? '+' + pot : '·') + '</b></button>';
+    });
+    sheet.innerHTML = html;
+    var bonus0 = (scores[0].ones || 0) + (scores[0].twos || 0) + (scores[0].threes || 0) + (scores[0].fours || 0) + (scores[0].fives || 0) + (scores[0].sixes || 0) >= 63 ? 35 : 0;
+    var bonus1 = (scores[1].ones || 0) + (scores[1].twos || 0) + (scores[1].threes || 0) + (scores[1].fours || 0) + (scores[1].fives || 0) + (scores[1].sixes || 0) >= 63 ? 35 : 0;
+    DS.$('#totals').innerHTML = '<span>1번 ' + (totalOf(0) + bonus0) + '</span><span style="color:#8f8db8">합계</span><span>' + (totalOf(1) + bonus1) + (twoP ? ' 2번' : ' AI') + '</span>';
+    hud();
+  }
+
+  function rollDie(){ return DS.ri(1, 6); }
+  function doRoll(){
+    if(over || busy || rolls <= 0) return;
+    var snap = dice.slice();
+    dice = dice.map(function(v, i){ return keep[i] && v ? v : rollDie(); });
+    rolls--; DS.sfx.pop(); DS.vibrate(8);
+    render();
+    if(rolls === 0) DS.toast('이제 족보를 고르세요', 900);
+  }
+  function choose(key){
+    if(over || busy) return;
+    if(scores[turn][key] != null) return;
+    if(rolls === 3 && !dice.some(function(v){ return v; })){ DS.sfx.bad(); DS.toast('먼저 주사위를 굴려요', 900); return; }
+    var v = canScore(key, dice);
+    scores[turn][key] = v;
+    DS.sfx.coin();
+    var done = CATS.every(function(c){ return scores[turn][c.k] != null; });
+    if(done && CATS.every(function(c){ return scores[1 - turn][c.k] != null; })){ finish(); return; }
+    if(!twoP && turn === 0 && CATS.every(function(c){ return scores[0][c.k] != null; })){ finish(); return; }
+    endTurn();
+  }
+  function endTurn(){
+    turn = 1 - turn; rolls = 3; keep = [false, false, false, false, false]; dice = [0, 0, 0, 0, 0];
+    render();
+    if(!twoP && turn === 1) aiTurn();
+  }
+  function aiTurn(){
+    busy = true; hud();
+    var n = 0;
+    function go(){
+      if(over) return;
+      if(n === 0){ doRollAI(); n++; setTimeout(go, 520); return; }
+      var cnt = {}, bv = 0, bc = 0;
+      dice.forEach(function(v){ cnt[v] = (cnt[v] || 0) + 1; if(cnt[v] > bc){ bc = cnt[v]; bv = v; } });
+      keep = dice.map(function(v){ return v === bv; });
+      render();
+      if(rolls > 0){ doRollAI(); n++; setTimeout(go, 520); }
+      else aiPick();
+    }
+    setTimeout(go, 420);
+  }
+  function doRollAI(){ dice = dice.map(function(v, i){ return keep[i] && v ? v : rollDie(); }); rolls--; render(); DS.sfx.pop(); }
+  function aiPick(){
+    busy = true;
+    setTimeout(function(){
+      var bestK = null, bestV = -1;
+      CATS.forEach(function(c){
+        if(scores[1][c.k] != null) return;
+        var v = canScore(c.k, dice);
+        if(rolls === 3 && !dice.some(function(x){ return x; })) v = 0;
+        if(v > bestV){ bestV = v; bestK = c.k; }
+      });
+      scores[1][bestK] = bestV;
+      DS.sfx.coin();
+      busy = false;
+      if(CATS.every(function(c){ return scores[0][c.k] != null && scores[1][c.k] != null; })){ finish(); return; }
+      endTurn();
+    }, 500);
+  }
+  function finish(){
+    over = true; hud();
+    var t0 = totalOf(0), t1 = totalOf(1);
+    var win = t0 > t1;
+    ovc.innerHTML = '<h2>' + (win ? '🏆 내가 이겼어요!' : t0 === t1 ? '무승부!' : (twoP ? '2번 승리!' : '🤖 AI 승리')) + '</h2>' +
+      '<div class="big">' + t0 + ' : ' + t1 + '</div>' +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    if(win) DS.sfx.win(); else DS.sfx.lose();
+    DS.$('#again').onclick = newGame; DS.$('#home').onclick = DS.home;
+  }
+
+  diceEl.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.die'); if(!b || over || busy || turn !== 0) return;
+    if(!dice[+b.dataset.d]) return;
+    keep[+b.dataset.d] = !keep[+b.dataset.d];
+    DS.sfx.tap(); render();
+  });
+  sheet.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.cat'); if(!b || over || busy || turn !== 0) return;
+    choose(b.dataset.k);
+  });
+  DS.$('#roll').onclick = doRoll;
+  DS.$('#newg').onclick = newGame;
+  DS.$('#o2').onclick = function(){ twoP = !twoP; newGame(); };
+
+  window.__yacht = {
+    newGame: newGame, roll: doRoll, choose: choose,
+    state: function(){ return { dice: dice.slice(), keep: keep.slice(), rolls: rolls, turn: turn, scores: JSON.parse(JSON.stringify(scores)), over: over, busy: busy, twoP: twoP }; },
+    setDice: function(d){ dice = d.slice(); rolls = 0; render(); }
+  };
+  newGame();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 15퍼즐</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+  .pad{display:grid;gap:6px;width:100%;max-width:340px;aspect-ratio:1;background:rgba(10,10,20,.55);border:1px solid var(--line);border-radius:16px;padding:8px}
+  .tile{border:1px solid rgba(150,150,230,.25);border-radius:10px;display:grid;place-items:center;
+    font:900 clamp(18px,6vw,30px) var(--mono);color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);
+    box-shadow:0 3px 0 #11806f,inset 0 1px 0 rgba(255,255,255,.4);cursor:pointer;padding:0;transition:transform .06s}
+  .tile:active{transform:translateY(2px);box-shadow:0 1px 0 #11806f}
+  .tile.blank{background:rgba(255,255,255,.03);border-color:rgba(150,150,230,.12);box-shadow:none;cursor:default;pointer-events:none}
+  .tile.ok{background:linear-gradient(180deg,#c8ffd9,#5df08a);box-shadow:0 3px 0 #1d8b46}
+  .seg{display:flex;gap:6px;background:rgba(255,255,255,.05);padding:4px;border-radius:999px;border:1px solid var(--line)}
+  .seg button{border:0;background:transparent;color:#b9b6e8;font:800 13px var(--kor);padding:7px 16px;border-radius:999px;cursor:pointer}
+  .seg button.on{background:linear-gradient(180deg,#5dfbe8,#22c9b6);color:#04120f}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 15퍼즐</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>이동</small><b id="mv">0</b></div>
+    <div class="ds-st"><small>시간</small><b id="tm" class="neon">0:00</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs" class="gold">-</b></div>
+  </div>
+  <div class="wrap">
+    <div class="seg"><button id="m3" type="button">3×3</button><button id="m4" type="button" class="on">4×4</button></div>
+    <div class="pad" id="pad"></div>
+  </div>
+  <div class="ds-bar"><button class="ds-btn" id="shuffle" type="button">섞기</button></div>
+  <div class="ds-hint">빈 칸 옆의 숫자를 눌러 밀어 넣으세요 · 1부터 순서대로!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var N = 4, board = [], blank = 0, moves = 0, t0 = 0, playing = false, timer = null, won = false;
+  var pad = DS.$('#pad'), ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var keys = { 3: 'ds15best3', 4: 'ds15best4' };
+
+  function bestTxt(){
+    var b = DS.store.get(keys[N], null);
+    DS.$('#bs').textContent = !b ? '-' : fmt(b.moves) + ' · ' + mmss(b.time);
+  }
+  function fmt(n){ return String(n); }
+  function mmss(s){ s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function load(n){
+    N = n; board = []; for(var i = 1; i < n * n; i++) board.push(i); board.push(0);
+    blank = n * n - 1; moves = 0; won = false;
+    DS.$('#m3').className = n === 3 ? 'on' : '';
+    DS.$('#m4').className = n === 4 ? 'on' : '';
+    DS.$('#mv').textContent = '0'; DS.$('#tm').textContent = '0:00';
+    bestTxt(); draw(); ov.classList.remove('show');
+    playing = false; clearInterval(timer);
+    shuffle();
+  }
+  function shuffle(){
+    // random legal moves guarantees a solvable position
+    for(var i = 0; i < N * N * 30; i++) slide(neighbors(blank)[DS.ri(0, neighbors(blank).length - 1)], true);
+    if(isSolved()) shuffle();
+    moves = 0; won = false; playing = true; t0 = performance.now();
+    DS.$('#mv').textContent = '0'; DS.$('#tm').textContent = '0:00';
+    clearInterval(timer);
+    timer = setInterval(function(){
+      if(playing) DS.$('#tm').textContent = mmss((performance.now() - t0) / 1000);
+    }, 250);
+    draw();
+  }
+  function neighbors(i){
+    var x = i % N, y = Math.floor(i / N), out = [];
+    if(x > 0) out.push(i - 1); if(x < N - 1) out.push(i + 1);
+    if(y > 0) out.push(i - N); if(y < N - 1) out.push(i + N);
+    return out;
+  }
+  function slide(i, silent){
+    if(neighbors(blank).indexOf(i) < 0) return false;
+    board[blank] = board[i]; board[i] = 0; blank = i;
+    if(!silent){ moves++; DS.$('#mv').textContent = moves; DS.sfx.tap(); DS.vibrate(6); draw(); if(isSolved()) win(); }
+    return true;
+  }
+  function draw(){
+    pad.style.gridTemplateColumns = 'repeat(' + N + ',1fr)';
+    var html = '';
+    for(var i = 0; i < N * N; i++){
+      var v = board[i];
+      if(!v) html += '<button class="tile blank" type="button"></button>';
+      else html += '<button class="tile' + (v === i + 1 ? ' ok' : '') + '" type="button" data-i="' + i + '">' + v + '</button>';
+    }
+    pad.innerHTML = html;
+  }
+  function isSolved(){ for(var i = 0; i < N * N - 1; i++) if(board[i] !== i + 1) return false; return true; }
+  function win(){
+    won = true; playing = false; clearInterval(timer); DS.sfx.win();
+    var t = (performance.now() - t0) / 1000, b = DS.store.get(keys[N], null);
+    if(!b || moves < b.moves){ DS.store.set(keys[N], { moves: moves, time: t }); }
+    bestTxt();
+    ovc.innerHTML = '<h2>🎉 완성!</h2><div class="big">' + moves + '<span style="font-size:18px">수</span></div>' +
+      '<p>시간 ' + mmss(t) + '</p>' +
+      '<button class="ds-btn" id="again" type="button">한 번 더</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    DS.$('#again').onclick = function(){ ov.classList.remove('show'); load(N); };
+    DS.$('#home').onclick = DS.home;
+  }
+
+  pad.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.tile'); if(!b || !playing) return;
+    slide(+b.dataset.i);
+  });
+  DS.$('#shuffle').onclick = function(){ ov.classList.remove('show'); load(N); };
+  DS.$('#m3').onclick = function(){ load(3); };
+  DS.$('#m4').onclick = function(){ load(4); };
+
+  window.__p15 = {
+    load: load, slide: slide, state: function(){ return { n: N, board: board.slice(), moves: moves, blank: blank, solved: isSolved(), playing: playing }; },
+    solve: function(){ for(var i = 0; i < N * N; i++) board[i] = i + 1; blank = N * N - 1; board[blank] = 0; moves = 999; draw(); win(); }
+  };
+  load(4);
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

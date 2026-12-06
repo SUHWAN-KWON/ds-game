@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 색깔 착시</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .wordbox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    border:2px solid rgba(150,150,230,.25);border-radius:20px;background:rgba(255,255,255,.03);margin:2px 0}
+  .q{font-size:13px;color:var(--dim);font-weight:700;letter-spacing:.02em}
+  .word{font-size:clamp(52px,17vw,84px);font-weight:900;letter-spacing:.04em;line-height:1;text-shadow:0 0 26px currentColor}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:0 0 auto}
+  .opt{height:clamp(52px,14vw,64px);border-radius:14px;border:1px solid rgba(150,150,230,.3);background:rgba(255,255,255,.05);
+    color:#fff;font:900 18px var(--kor);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+  .opt i{width:14px;height:14px;border-radius:50%;display:block;box-shadow:0 0 8px currentColor}
+  .opt:active{transform:translateY(2px)}
+  .opt.ok{background:rgba(93,240,138,.2);border-color:var(--green)}
+  .opt.no{background:rgba(255,93,115,.2);border-color:var(--red)}
+  .timebar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;flex:0 0 auto}
+  .timebar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3ef0dd,#b06bff);transition:width .1s linear}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 색깔 착시</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc">0</b></div>
+    <div class="ds-st"><small>연속</small><b id="st" class="neon">0</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs" class="gold">0</b></div>
+  </div>
+  <div class="timebar"><i id="bar"></i></div>
+  <div class="wordbox">
+    <div class="q">글자가 아니라 <b style="color:#fff">글자 색</b>을 고르세요!</div>
+    <div class="word" id="word">빨강</div>
+  </div>
+  <div class="opts" id="opts"></div>
+  <div class="ds-hint">45초 동안 최대한 많이 맞혀요 · 틀리면 1초 감점</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var COLORS = [
+    { n: '빨강', c: '#ff5d73' }, { n: '파랑', c: '#5b8cff' }, { n: '초록', c: '#5df08a' },
+    { n: '노랑', c: '#ffd23f' }, { n: '보라', c: '#b06bff' }, { n: '주황', c: '#ff9f45' }
+  ];
+  var score = 0, streak = 0, maxStreak = 0, timeLeft = 45, playing = false, last = 0, ans = 0, word = 0, opts = [];
+  var best = DS.best('dsStroopBest');
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc'), wordEl = DS.$('#word'), optsEl = DS.$('#opts');
+  DS.$('#bs').textContent = best;
+
+  function hud(){
+    DS.$('#sc').textContent = score;
+    DS.$('#st').textContent = streak;
+    DS.$('#bar').style.width = Math.max(0, timeLeft / 45 * 100) + '%';
+  }
+  function round(){
+    word = DS.ri(0, COLORS.length - 1);
+    do { ans = DS.ri(0, COLORS.length - 1); } while(ans === word);
+    wordEl.textContent = COLORS[word].n;
+    wordEl.style.color = COLORS[ans].c;
+    var pool = [ans];
+    while(pool.length < 4){ var k = DS.ri(0, COLORS.length - 1); if(pool.indexOf(k) < 0) pool.push(k); }
+    opts = DS.shuffle(pool);
+    optsEl.innerHTML = opts.map(function(ci){
+      return '<button class="opt" type="button" data-c="' + ci + '"><i style="background:' + COLORS[ci].c + ';color:' + COLORS[ci].c + '"></i>' + COLORS[ci].n + '</button>';
+    }).join('');
+  }
+  function start(){
+    score = 0; streak = 0; maxStreak = 0; timeLeft = 45; playing = true; last = 0;
+    ov.classList.remove('show'); hud(); round(); requestAnimationFrame(loop);
+  }
+  function intro(){
+    ovc.innerHTML = '<h2>🎨 색깔 착시</h2>' +
+      '<p>「<b style="color:#5b8cff">빨강</b>」처럼 <b>글자 뜻과 색이 다른</b> 단어가 나와요.</p>' +
+      '<p>뜻은 잊고 <b>글자의 실제 색</b>을 고르세요.<br>맞히면 콤보 보너스, 틀리면 1초 감점!</p>' +
+      '<button class="ds-btn" id="go" type="button">시작!</button>';
+    ov.classList.add('show');
+    DS.$('#go').onclick = function(){ DS.sfx.ok(); start(); };
+  }
+  function finish(){
+    playing = false;
+    if(score > best){ best = score; DS.store.set('dsStroopBest', best); }
+    DS.$('#bs').textContent = best;
+    ovc.innerHTML = '<h2>⏰ 끝!</h2><div class="big">' + score + '</div>' +
+      '<p>최고 연속 <b>' + maxStreak + '</b> · 최고 점수 <b>' + best + '</b></p>' +
+      (score >= best && score > 0 ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.win();
+    DS.$('#again').onclick = start; DS.$('#home').onclick = DS.home;
+  }
+
+  optsEl.addEventListener('pointerdown', function(e){
+    var b = e.target.closest('.opt'); if(!b || !playing) return;
+    var ci = +b.dataset.c;
+    if(ci === ans){
+      streak++; maxStreak = Math.max(maxStreak, streak);
+      score += 1 + Math.floor(streak / 5);
+      b.classList.add('ok'); DS.sfx.coin(); DS.vibrate(6);
+      setTimeout(function(){ if(playing) round(); }, 120);
+    } else {
+      streak = 0; timeLeft = Math.max(0, timeLeft - 1);
+      b.classList.add('no'); DS.sfx.bad(); DS.vibrate(25);
+      var right = optsEl.querySelector('[data-c="' + ans + '"]');
+      if(right) right.classList.add('ok');
+      setTimeout(function(){ if(playing) round(); }, 260);
+    }
+    hud();
+  });
+
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.05, (t - last) / 1000); last = t;
+    timeLeft -= dt; hud();
+    if(timeLeft <= 0){ finish(); return; }
+    requestAnimationFrame(loop);
+  }
+
+  window.__stroop = {
+    start: start, answer: function(){ return ans; }, word: function(){ return word; },
+    pick: function(ci){ var b = optsEl.querySelector('[data-c="' + ci + '"]'); if(b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); },
+    state: function(){ return { playing: playing, score: score, streak: streak, left: timeLeft, ans: ans, word: word }; }
+  };
+  intro();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

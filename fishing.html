@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 타이밍 낚시</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 타이밍 낚시</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc" class="neon">0</b></div>
+    <div class="ds-st"><small>잡은 물고기</small><b id="ct" class="gold">0</b></div>
+    <div class="ds-st"><small>도감</small><b id="dex" style="font-size:14px">0/8</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-bar">
+    <button class="ds-btn wide" id="act" type="button">낚시대 던지기</button>
+    <button class="ds-btn ghost" id="book" type="button">도감</button>
+    <button class="ds-btn ghost" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint">찌가 푹 잠기는 순간 바로 눌러요 · 빠를수록 희귀한 물고기!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 560), c = V.ctx;
+  var W = 360, H = 560, WATER = 210;
+  var FISH = [
+    { n: '붕어', em: '🐟', r: 0, pts: 10, min: 12, max: 25 },
+    { n: '은어', em: '🐠', r: 0, pts: 15, min: 15, max: 28 },
+    { n: '광어', em: '🐡', r: 1, pts: 40, min: 30, max: 55 },
+    { n: '연어', em: '🐟', r: 1, pts: 45, min: 45, max: 80 },
+    { n: '장어', em: '🐍', r: 1, pts: 50, min: 60, max: 110 },
+    { n: '참치', em: '🐟', r: 2, pts: 120, min: 120, max: 220 },
+    { n: '문어', em: '🐙', r: 2, pts: 140, min: 80, max: 160 },
+    { n: '황금잉어', em: '✨', r: 3, pts: 300, min: 90, max: 150 }
+  ];
+  var RARITY = ['흔함', '조금 드묾', '희귀', '전설'];
+  var RCOL = ['#8f8db8', '#5df08a', '#b06bff', '#ffd23f'];
+  var state = 'ready', score = 0, caught = 0, waitT = 0, biteT = 0, bobY = 0, bobT = 0, caughtT = 0, lastFish = null;
+  var dex = DS.store.get('dsFishingDex', {}) || {};
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var fishing = true;
+
+  function hud(){
+    DS.$('#sc').textContent = score;
+    DS.$('#ct').textContent = caught;
+    DS.$('#dex').textContent = Object.keys(dex).length + '/' + FISH.length;
+    DS.$('#act').textContent = state === 'ready' ? '낚시대 던지기' : state === 'wait' ? '찌를 지켜보세요…' : state === 'bite' ? '지금 당겨요!!' : '다음 던지기';
+    DS.$('#act').disabled = state === 'wait';
+  }
+  function cast(){
+    if(state === 'wait' || state === 'bite') return;
+    state = 'wait'; waitT = DS.rand(1.2, 3.4); bobY = 30; caughtT = 0;
+    DS.sfx.pop(); hud();
+  }
+  function bite(){
+    state = 'bite'; biteT = .62; DS.sfx.coin(); DS.vibrate(25);
+    hud();
+  }
+  function pull(){
+    if(state === 'bite'){
+      var quality = 1 - (biteT / .62); // 1 = instant
+      var r = quality > .8 ? 3 : quality > .58 ? 2 : quality > .3 ? 1 : 0;
+      var cands = FISH.filter(function(f){ return f.r === r; });
+      if(!cands.length) cands = FISH.filter(function(f){ return f.r === Math.max(0, r - 1); });
+      var f = DS.pick(cands);
+      var size = Math.round(DS.rand(f.min, f.max));
+      score += f.pts + Math.floor(size / 2);
+      caught++;
+      dex[f.n] = (dex[f.n] || 0) + 1;
+      DS.store.set('dsFishingDex', dex);
+      lastFish = { f: f, size: size, quality: quality };
+      state = 'caught'; caughtT = 1.6; hud();
+      DS.sfx.win(); DS.vibrate(40);
+      DS.toast(f.n + ' ' + size + 'cm! +' + (f.pts + Math.floor(size / 2)), 1500);
+    } else if(state === 'wait'){
+      state = 'ready'; DS.sfx.bad(); DS.toast('너무 일렀어요!', 900); hud();
+    } else if(state === 'caught' || state === 'ready'){
+      cast();
+    }
+  }
+  function loopFrame(dt){
+    if(state === 'wait'){
+      waitT -= dt;
+      bobY = 30 + Math.sin(performance.now() / 260) * 3;
+      if(waitT <= 0) bite();
+    } else if(state === 'bite'){
+      biteT -= dt;
+      bobY = 46 + Math.sin(performance.now() / 40) * 4;
+      if(biteT <= 0){ state = 'ready'; DS.sfx.bad(); DS.toast('놓쳤어요…', 900); hud(); }
+    } else if(state === 'caught'){
+      caughtT -= dt;
+      bobY = 60;
+      if(caughtT <= 0){ state = 'ready'; hud(); }
+    } else {
+      bobY = 30;
+    }
+  }
+
+  function draw(){
+    V.begin('#071018');
+    var sky = c.createLinearGradient(0, 0, 0, WATER);
+    sky.addColorStop(0, 'rgba(70,40,110,.9)'); sky.addColorStop(1, 'rgba(30,50,90,.9)');
+    c.fillStyle = sky; c.fillRect(0, 0, W, WATER);
+    var sea = c.createLinearGradient(0, WATER, 0, H);
+    sea.addColorStop(0, '#0b2a44'); sea.addColorStop(1, '#04121e');
+    c.fillStyle = sea; c.fillRect(0, WATER, W, H - WATER);
+    // water lines
+    c.strokeStyle = 'rgba(62,240,221,.16)'; c.lineWidth = 2;
+    for(var i = 0; i < 8; i++){
+      var y = WATER + 24 + i * 40;
+      c.beginPath();
+      for(var x = 0; x <= W; x += 20) c.lineTo(x, y + Math.sin((x + performance.now() / 30 * (i % 2 ? 1 : -1)) / 26) * 4);
+      c.stroke();
+    }
+    // fish shadows
+    c.fillStyle = 'rgba(150,220,255,.10)';
+    for(var f = 0; f < 5; f++){
+      var fx = ((performance.now() / 60 + f * 90) % (W + 80)) - 40;
+      var fy = WATER + 70 + f * 46;
+      c.beginPath(); c.ellipse(fx, fy, 16, 6, 0, 0, 6.2832); c.fill();
+      c.beginPath(); c.moveTo(fx - 16, fy); c.lineTo(fx - 24, fy - 6); c.lineTo(fx - 24, fy + 6); c.closePath(); c.fill();
+    }
+    // boat
+    c.fillStyle = '#3a2a50';
+    c.beginPath(); c.moveTo(120, WATER - 8); c.lineTo(240, WATER - 8); c.lineTo(222, WATER + 16); c.lineTo(138, WATER + 16); c.closePath(); c.fill();
+    c.strokeStyle = '#b06bff'; c.lineWidth = 2; c.stroke();
+    // angler
+    c.fillStyle = '#ecebff';
+    c.beginPath(); c.arc(180, WATER - 34, 9, 0, 6.2832); c.fill();
+    c.fillRect(173, WATER - 24, 14, 18);
+    // rod
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(196, WATER - 30); c.lineTo(250, WATER - 78); c.stroke();
+    // line + bobber
+    if(state !== 'ready'){
+      var bx = 250 + 8, by = WATER - 78 + bobY + 60;
+      c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(250, WATER - 78); c.lineTo(bx, by); c.stroke();
+      c.beginPath(); c.arc(bx, by, 7, 0, 6.2832); c.fillStyle = state === 'bite' ? '#ff5d73' : '#fff'; c.fill();
+      c.beginPath(); c.arc(bx, by - 3, 3, 0, 6.2832); c.fillStyle = '#ff5d73'; c.fill();
+      // ripples
+      c.strokeStyle = 'rgba(150,220,255,.35)'; c.lineWidth = 1.5;
+      for(var r = 0; r < 3; r++){
+        var rr = 10 + r * 10 + (performance.now() / 30 % 10);
+        c.globalAlpha = .3 - r * .08;
+        c.beginPath(); c.arc(bx, by + 4, rr, 0, 6.2832); c.stroke();
+      }
+      c.globalAlpha = 1;
+    }
+    // status
+    c.textAlign = 'center';
+    if(state === 'ready'){
+      c.fillStyle = '#8f8db8'; c.font = 'bold 13px sans-serif';
+      c.fillText('아래 버튼을 눌러 낚싯대를 던지세요', W / 2, 500);
+    } else if(state === 'wait'){
+      c.fillStyle = '#3ef0dd'; c.font = 'bold 15px sans-serif';
+      c.fillText('찌를 지켜보세요…', W / 2, 500);
+    } else if(state === 'bite'){
+      c.fillStyle = '#ffd23f'; c.font = '900 22px sans-serif';
+      c.fillText('입질! 지금!', W / 2, 500);
+      c.strokeStyle = 'rgba(255,210,63,' + (.4 + .5 * Math.sin(performance.now() / 90)) + ')';
+      c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6);
+    }
+    if(lastFish && state === 'caught'){
+      c.fillStyle = 'rgba(10,10,20,.75)'; c.fillRect(50, 330, W - 100, 90);
+      c.strokeStyle = RCOL[lastFish.f.r]; c.lineWidth = 2; c.strokeRect(50, 330, W - 100, 90);
+      c.fillStyle = '#fff'; c.font = '900 18px sans-serif';
+      c.fillText(lastFish.f.n + '  ' + lastFish.size + 'cm', W / 2, 364);
+      c.fillStyle = RCOL[lastFish.f.r]; c.font = 'bold 12px sans-serif';
+      c.fillText(RARITY[lastFish.f.r] + ' · +' + (lastFish.f.pts + Math.floor(lastFish.size / 2)) + '점', W / 2, 390);
+    }
+  }
+
+  var last = 0;
+  function loop(t){
+    if(!last) last = t;
+    var dt = Math.min(.05, (t - last) / 1000); last = t;
+    loopFrame(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  DS.$('#act').onclick = function(){ if(state === 'bite') pull(); else if(state === 'wait') pull(); else cast(); };
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); if(state === 'bite') pull(); else if(state === 'wait') pull(); });
+  DS.$('#newg').onclick = function(){ score = 0; caught = 0; lastFish = null; state = 'ready'; hud(); DS.sfx.ok(); };
+  DS.$('#book').onclick = function(){
+    var rows = FISH.map(function(f){
+      var n = dex[f.n] || 0;
+      return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid rgba(150,150,230,.12);opacity:' + (n ? 1 : .4) + '">' +
+        '<span style="font-size:18px">' + (n ? f.em : '❔') + '</span>' +
+        '<span style="flex:1;text-align:left;font-weight:800;font-size:13px">' + (n ? f.n : '???') + '</span>' +
+        '<span style="font:700 11px var(--mono);color:' + RCOL[f.r] + '">' + RARITY[f.r] + '</span>' +
+        '<span style="font:700 11px var(--mono);color:#8f8db8">' + n + '마리</span></div>';
+    }).join('');
+    ovc.innerHTML = '<h2>📖 물고기 도감</h2><div style="max-height:52vh;overflow:auto;text-align:left">' + rows + '</div>' +
+      '<p style="margin-top:8px;color:#8f8db8;font-size:12px">빠를수록 희귀한 물고기가 걸려요</p>' +
+      '<button class="ds-btn" id="close" type="button">닫기</button>';
+    ov.classList.add('show');
+    DS.$('#close').onclick = function(){ ov.classList.remove('show'); };
+  };
+
+  window.__fishing = {
+    cast: cast, pull: pull,
+    state: function(){ return { state: state, score: score, caught: caught, wait: waitT, bite: biteT, dex: Object.keys(dex).length }; },
+    forceBite: function(){ bite(); },
+    setState: function(s){ state = s; hud(); }
+  };
+  hud();
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

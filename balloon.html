@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 풍선 터트리기</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 풍선 터트리기</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc">0</b></div>
+    <div class="ds-st"><small>콤보</small><b id="cb" class="neon">0</b></div>
+    <div class="ds-st"><small>남은 시간</small><b id="tm" class="gold">40</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-hint">위에 표시된 <b>목표 색</b> 풍선만 터트리세요 · 다른 색은 −5점</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 620), c = V.ctx;
+  var W = 360, H = 620, COLORS = [
+    { n: '빨강', c: '#ff5d73' }, { n: '노랑', c: '#ffd23f' }, { n: '민트', c: '#3ef0dd' },
+    { n: '보라', c: '#b06bff' }, { n: '초록', c: '#5df08a' }, { n: '파랑', c: '#5b8cff' }
+  ];
+  var balloons = [], pops = [], playing = false, score = 0, combo = 0, maxCombo = 0, timeLeft = 40;
+  var target = 0, targetT = 0, spawnT = 0, last = 0, elapsed = 0, flashCol = '', flashT = 0;
+  var best = DS.best('dsBalloonBest');
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  DS.$('#bs').textContent = best;
+
+  function hud(){ DS.$('#sc').textContent = score; DS.$('#cb').textContent = combo; DS.$('#tm').textContent = Math.max(0, Math.ceil(timeLeft)); }
+  function newTarget(){
+    var n = target; while(n === target) n = Math.floor(Math.random() * COLORS.length);
+    target = n; targetT = 0;
+  }
+  function start(){
+    balloons = []; pops = []; playing = true; score = 0; combo = 0; maxCombo = 0; timeLeft = 40; elapsed = 0; spawnT = 0; flashT = 0;
+    newTarget(); ov.classList.remove('show'); hud(); last = 0; requestAnimationFrame(loop);
+  }
+  function intro(){
+    ovc.innerHTML = '<h2>🎈 풍선 터트리기</h2>' +
+      '<p>위쪽에 표시된 <b>목표 색</b> 풍선만 골라 터트리세요.</p>' +
+      '<p>맞히면 +10 · 콤보 보너스 · 다른 색은 <b>−5</b><br>40초 동안 최대한 많이!</p>' +
+      '<button class="ds-btn" id="go" type="button">시작!</button>';
+    ov.classList.add('show');
+    DS.$('#go').onclick = function(){ DS.sfx.ok(); start(); };
+  }
+  function finish(){
+    playing = false;
+    if(score > best){ best = score; DS.store.set('dsBalloonBest', best); }
+    DS.$('#bs').textContent = best;
+    ovc.innerHTML = '<h2>🎈 끝!</h2><div class="big">' + score + '</div>' +
+      '<p>최고 콤보 <b>' + maxCombo + '</b> · 최고 점수 <b>' + best + '</b></p>' +
+      (score >= best && score > 0 ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.win();
+    DS.$('#again').onclick = start; DS.$('#home').onclick = DS.home;
+  }
+
+  function spawn(){
+    var k = target;
+    if(Math.random() < .62) k = target;
+    else k = Math.floor(Math.random() * COLORS.length);
+    balloons.push({ x: DS.rand(34, W - 34), y: H + 40, r: DS.rand(18, 26), vy: DS.rand(52, 86) + elapsed * 1.1, sw: DS.rand(.6, 1.6), ph: DS.rand(0, 6.28), ci: k, dead: false });
+  }
+
+  function tap(p){
+    if(!playing) return;
+    for(var i = balloons.length - 1; i >= 0; i--){
+      var b = balloons[i];
+      if(b.dead) continue;
+      var dx = p.x - b.x, dy = p.y - b.y;
+      if(dx * dx + dy * dy < (b.r + 8) * (b.r + 8)){
+        b.dead = true;
+        if(b.ci === target){
+          combo++; maxCombo = Math.max(maxCombo, combo);
+          var gain = 10 + Math.min(combo, 8) * 2;
+          score += gain;
+          pops.push({ x: b.x, y: b.y, t: 0, col: COLORS[b.ci].c, txt: '+' + gain });
+          flashCol = COLORS[b.ci].c; flashT = .25;
+          DS.sfx.pop(); DS.vibrate(8);
+          newTarget();
+        } else {
+          combo = 0; score = Math.max(0, score - 5);
+          pops.push({ x: b.x, y: b.y, t: 0, col: '#ff5d73', txt: '−5' });
+          DS.sfx.bad(); DS.vibrate(25);
+        }
+        hud();
+        return;
+      }
+    }
+  }
+
+  function drawBalloon(b){
+    var x = b.x + Math.sin(elapsed * b.sw + b.ph) * 9;
+    var col = COLORS[b.ci].c;
+    c.save();
+    c.translate(x, b.y);
+    c.beginPath(); c.moveTo(0, b.r * 1.05); c.lineTo(3, b.r * 1.35); c.lineTo(-3, b.r * 1.35); c.closePath();
+    c.fillStyle = col; c.globalAlpha = .8; c.fill();
+    var g = c.createRadialGradient(-b.r * .3, -b.r * .35, b.r * .15, 0, 0, b.r);
+    g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.35, col); g.addColorStop(1, '#0b0b18');
+    c.globalAlpha = 1;
+    c.beginPath(); c.ellipse(0, 0, b.r * .86, b.r, 0, 0, 6.2832);
+    c.fillStyle = g; c.shadowColor = col; c.shadowBlur = 14; c.fill(); c.shadowBlur = 0;
+    c.restore();
+  }
+
+  function draw(){
+    V.begin('#0b0714');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, 'rgba(40,24,80,.45)'); g.addColorStop(1, 'rgba(10,6,20,.95)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    // target banner
+    var tc = COLORS[target];
+    c.fillStyle = 'rgba(10,10,22,.8)'; c.strokeStyle = tc.c; c.lineWidth = 2;
+    roundRect(20, 14, W - 40, 52, 14); c.fill(); c.stroke();
+    c.fillStyle = '#8f8db8'; c.font = 'bold 11px sans-serif'; c.textAlign = 'left';
+    c.fillText('목표 색', 36, 34);
+    c.fillStyle = tc.c; c.font = '900 20px sans-serif';
+    c.fillText(tc.n + ' 풍선만!', 36, 56);
+    c.beginPath(); c.ellipse(W - 62, 40, 16, 19, 0, 0, 6.2832);
+    c.fillStyle = tc.c; c.shadowColor = tc.c; c.shadowBlur = 16; c.fill(); c.shadowBlur = 0;
+
+    balloons.forEach(function(b){ if(!b.dead) drawBalloon(b); });
+    for(var p = pops.length - 1; p >= 0; p--){
+      var o = pops[p];
+      c.globalAlpha = Math.max(0, 1 - o.t / .7); c.fillStyle = o.col; c.textAlign = 'center';
+      c.font = '900 18px ui-monospace,Consolas,monospace';
+      c.fillText(o.txt, o.x, o.y - o.t * 40);
+    }
+    c.globalAlpha = 1;
+    if(flashT > 0){ c.fillStyle = flashCol; c.globalAlpha = flashT * .8; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+  }
+  function roundRect(x, y, w, h, r){ c.beginPath(); if(c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.05, (t - last) / 1000); last = t;
+    elapsed += dt; timeLeft -= dt; spawnT -= dt; targetT += dt; flashT = Math.max(0, flashT - dt * 2.4);
+    if(spawnT <= 0){ spawn(); spawnT = Math.max(.22, .6 - elapsed * .007); }
+    for(var i = balloons.length - 1; i >= 0; i--){
+      var b = balloons[i];
+      b.y -= b.vy * dt;
+      if(b.dead || b.y < -50) balloons.splice(i, 1);
+    }
+    for(var p = pops.length - 1; p >= 0; p--){ pops[p].t += dt; if(pops[p].t > .7) pops.splice(p, 1); }
+    hud();
+    draw();
+    if(timeLeft <= 0){ finish(); return; }
+    requestAnimationFrame(loop);
+  }
+
+  cv.addEventListener('pointerdown', function(e){ e.preventDefault(); tap(V.pt(e)); });
+  window.__balloon = {
+    start: start, tap: tap, state: function(){ return { playing: playing, score: score, combo: combo, target: target, balloons: balloons.length, left: timeLeft }; },
+    spawnAt: function(x, y, ci){ balloons.push({ x: x, y: y, r: 22, vy: 0, sw: 0, ph: 0, ci: ci, dead: false }); }
+  };
+  intro();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>

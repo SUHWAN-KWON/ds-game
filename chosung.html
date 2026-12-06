@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 초성 퀴즈</title>
+<link rel="stylesheet" href="ds-core.css?v=43">
+<style>
+  .qbox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    border:2px solid rgba(150,150,230,.25);border-radius:20px;background:rgba(255,255,255,.03);position:relative;padding:16px}
+  .cho{font-size:clamp(46px,15vw,74px);font-weight:900;letter-spacing:.08em;color:#3ef0dd;text-shadow:0 0 24px rgba(62,240,221,.55);line-height:1.1;text-align:center}
+  .cat{font-size:12px;color:var(--dim);font-weight:700}
+  .ansline{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+  .ansline span{width:34px;height:42px;border-radius:8px;border-bottom:3px solid rgba(150,150,230,.5);display:grid;place-items:center;font:900 22px var(--kor);color:#fff}
+  .fb{font-size:15px;font-weight:800;min-height:22px}
+  .fb.ok{color:var(--green)}.fb.no{color:var(--red)}
+  .inputrow{display:flex;gap:8px;flex:0 0 auto}
+  .inputrow input{flex:1 1 auto;min-width:0;height:52px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);
+    color:#fff;font:800 20px var(--kor);padding:0 14px;outline:none}
+  .inputrow input:focus{border-color:var(--neon);box-shadow:0 0 14px rgba(62,240,221,.3)}
+  .inputrow input::placeholder{color:#5f5d88;font-weight:600;font-size:15px}
+  .timebar{height:7px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;flex:0 0 auto}
+  .timebar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3ef0dd,#b06bff)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 초성 퀴즈</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>점수</small><b id="sc" class="neon">0</b></div>
+    <div class="ds-st"><small>연속</small><b id="st" class="gold">0</b></div>
+    <div class="ds-st"><small>최고</small><b id="bs">0</b></div>
+  </div>
+  <div class="timebar"><i id="bar"></i></div>
+  <div class="qbox">
+    <div class="cat" id="cat">과일</div>
+    <div class="cho" id="cho">ㅅㄱ</div>
+    <div class="ansline" id="ansline"></div>
+    <div class="fb" id="fb"></div>
+  </div>
+  <div class="inputrow">
+    <input id="ans" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="정답을 입력하세요">
+    <button class="ds-btn" id="go" type="button">확인</button>
+  </div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="hint" type="button">힌트</button>
+    <button class="ds-btn ghost" id="skip" type="button">건너뛰기</button>
+    <button class="ds-btn ghost" id="newg" type="button">새 게임</button>
+  </div>
+  <div class="ds-hint">60초 동안 초성만 보고 단어를 맞혀요 · 힌트는 첫 글자를 알려줘요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=43"></script>
+<script>
+(function(){
+  'use strict';
+  var WORDS = [
+    ['사과','과일'],['바나나','과일'],['포도','과일'],['수박','과일'],['딸기','과일'],['귤','과일'],['복숭아','과일'],
+    ['호랑이','동물'],['코끼리','동물'],['기린','동물'],['펭귄','동물'],['다람쥐','동물'],['고양이','동물'],['강아지','동물'],['거북이','동물'],
+    ['김치','음식'],['떡볶이','음식'],['비빔밥','음식'],['라면','음식'],['불고기','음식'],['김밥','음식'],['치킨','음식'],['아이스크림','음식'],
+    ['학교','장소'],['도서관','장소'],['놀이터','장소'],['병원','장소'],['경찰서','장소'],['미술관','장소'],['박물관','장소'],['공항','장소'],
+    ['우산','물건'],['가방','물건'],['시계','물건'],['연필','물건'],['책상','물건'],['의자','물건'],['자전거','물건'],['냉장고','물건'],['텔레비전','물건'],
+    ['태권도','운동'],['축구','운동'],['야구','운동'],['농구','운동'],['수영','운동'],['줄넘기','운동'],['달리기','운동'],
+    ['봄','계절'],['여름','계절'],['가을','계절'],['겨울','계절'],
+    ['구름','자연'],['무지개','자연'],['바다','자연'],['산','자연'],['강','자연'],['번개','자연'],['태풍','자연'],
+    ['피아노','악기'],['기타','악기'],['드럼','악기'],['바이올린','악기'],['트럼펫','악기'],
+    ['로봇','과학'],['우주선','과학'],['인공위성','과학'],['현미경','과학'],['망원경','과학'],['자석','과학'],
+    ['대통령','사회'],['소방관','사회'],['의사','사회'],['선생님','사회'],['경찰관','사회'],['요리사','사회'],
+    ['한글','문화'],['태극기','문화'],['세종대왕','문화'],['김치찌개','음식'],['부산','지역'],['제주도','지역'],['서울','지역']
+  ];
+  var CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  var cur = null, score = 0, streak = 0, maxStreak = 0, timeLeft = 60, playing = false, last = 0, answered = false;
+  var best = DS.best('dsChosungBest');
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc'), input = DS.$('#ans');
+
+  function initials(w){
+    var out = '';
+    for(var i = 0; i < w.length; i++){
+      var code = w.charCodeAt(i) - 0xAC00;
+      if(code >= 0 && code < 11172) out += CHO[Math.floor(code / 588)];
+      else out += w[i];
+    }
+    return out;
+  }
+  function hud(){
+    DS.$('#sc').textContent = score; DS.$('#st').textContent = streak;
+    DS.$('#bs').textContent = best;
+    DS.$('#bar').style.width = Math.max(0, timeLeft / 60 * 100) + '%';
+  }
+  function next(){
+    answered = false;
+    var pick;
+    do { pick = DS.pick(WORDS); } while(cur && pick[0] === cur[0]);
+    cur = pick;
+    DS.$('#cat').textContent = cur[1];
+    DS.$('#cho').textContent = initials(cur[0]);
+    DS.$('#ansline').innerHTML = cur[0].split('').map(function(){ return '<span></span>'; }).join('');
+    DS.$('#fb').textContent = '';
+    input.value = ''; input.disabled = false;
+    hud();
+  }
+  function start(){
+    score = 0; streak = 0; maxStreak = 0; timeLeft = 60; playing = true; last = 0;
+    ov.classList.remove('show'); next();
+    try { input.focus(); } catch(e){}
+    requestAnimationFrame(loop);
+  }
+  function intro(){
+    ovc.innerHTML = '<h2>🔤 초성 퀴즈</h2>' +
+      '<p>「ㅅㄱ」만 보고 <b>사과</b>처럼 단어를 맞혀요.<br>60초 동안 최대한 많이!</p>' +
+      '<p style="color:#8f8db8;font-size:12px">연속으로 맞히면 보너스 점수 · 힌트와 건너뛰기가 있어요</p>' +
+      '<button class="ds-btn" id="go2" type="button">시작!</button>';
+    ov.classList.add('show');
+    DS.$('#go2').onclick = function(){ DS.sfx.ok(); start(); };
+  }
+  function finish(){
+    playing = false;
+    if(score > best){ best = score; DS.store.set('dsChosungBest', best); }
+    ovc.innerHTML = '<h2>⏰ 끝!</h2><div class="big">' + score + '</div>' +
+      '<p>최고 연속 <b>' + maxStreak + '</b> · 최고 점수 <b>' + best + '</b></p>' +
+      (score >= best && score > 0 ? '<p style="color:#ffd23f">🏆 신기록!</p>' : '') +
+      '<button class="ds-btn" id="again" type="button">다시 하기</button>' +
+      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+    ov.classList.add('show'); DS.sfx.win();
+    DS.$('#again').onclick = start; DS.$('#home').onclick = DS.home;
+  }
+  function submit(){
+    if(!playing || !cur) return;
+    var v = input.value.replace(/\s/g, '');
+    if(!v) return;
+    if(v === cur[0]){
+      answered = true; streak++; maxStreak = Math.max(maxStreak, streak);
+      score += 10 + Math.min(20, (streak - 1) * 2);
+      DS.sfx.coin(); DS.vibrate(10);
+      DS.$('#fb').className = 'fb ok'; DS.$('#fb').textContent = '정답! +' + (10 + Math.min(20, (streak - 1) * 2));
+      input.disabled = true; hud();
+      setTimeout(function(){ if(playing) next(); }, 520);
+    } else {
+      streak = 0; DS.sfx.bad(); DS.vibrate(30);
+      DS.$('#fb').className = 'fb no'; DS.$('#fb').textContent = '땡! 다시 생각해 보세요';
+      input.select(); hud();
+    }
+  }
+  function loop(t){
+    if(!playing) return;
+    if(!last) last = t;
+    var dt = Math.min(.05, (t - last) / 1000); last = t;
+    timeLeft -= dt; hud();
+    if(timeLeft <= 0){ finish(); return; }
+    requestAnimationFrame(loop);
+  }
+
+  DS.$('#go').onclick = submit;
+  input.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); submit(); } });
+  DS.$('#hint').onclick = function(){
+    if(!playing || !cur) return;
+    DS.$('#fb').className = 'fb'; DS.$('#fb').textContent = '힌트: 「' + cur[0][0] + '」로 시작해요 · ' + cur[0].length + '글자';
+    timeLeft = Math.max(0, timeLeft - 2); DS.sfx.tap();
+  };
+  DS.$('#skip').onclick = function(){
+    if(!playing || !cur) return;
+    DS.sfx.bad(); DS.$('#fb').className = 'fb no'; DS.$('#fb').textContent = '정답은 「' + cur[0] + '」';
+    streak = 0; hud();
+    setTimeout(function(){ if(playing) next(); }, 900);
+  };
+  DS.$('#newg').onclick = start;
+
+  window.__chosung = {
+    start: start, submit: submit, next: next,
+    state: function(){ return { word: cur ? cur[0] : '', cat: cur ? cur[1] : '', score: score, streak: streak, left: timeLeft, playing: playing }; },
+    type: function(v){ input.value = v; submit(); },
+    skip: function(){ DS.$('#skip').click(); }
+  };
+  intro();
+})();
+</script>
+<script src="rest.js?v=43"></script>
+</body>
+</html>
