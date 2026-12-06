@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 불 끄기</title>
+<link rel="stylesheet" href="ds-core.css?v=45">
+<style>
+  .lvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0 4px}
+  .lvb{position:relative;aspect-ratio:1/1;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:#cfcdf0;font:800 15px var(--mono);cursor:pointer;display:grid;place-items:center;padding-bottom:9px}
+  .lvb small{position:absolute;bottom:4px;left:0;right:0;text-align:center;font:700 8px var(--kor);color:#6f6da0}
+  .lvb.done{border-color:#3ef0dd;color:#bffcf5;background:rgba(62,240,221,.14)}
+  .lvb.done small{color:#3ef0dd}
+  .lvb.now{border-color:#ffd23f;background:rgba(255,210,63,.18);color:#ffe9a0}
+  .lvhead{display:flex;align-items:center;justify-content:space-between;margin:2px 0 0}
+  .lvhead b{font-size:17px;color:var(--gold)}
+  .lvhead span{font:800 12px var(--mono);color:var(--dim)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 불 끄기</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>스테이지</small><b id="lv" class="neon">1/15</b></div>
+    <div class="ds-st"><small>남은 불</small><b id="on" class="gold">0</b></div>
+    <div class="ds-st"><small>누른 횟수</small><b id="mv">0</b></div>
+    <div class="ds-st"><small>최소 목표</small><b id="best" class="green">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="undo" type="button">되돌리기</button>
+    <button class="ds-btn ghost" id="again" type="button">처음부터</button>
+    <button class="ds-btn" id="hint" type="button">힌트</button>
+  </div>
+  <div class="ds-bar">
+    <button class="ds-btn gold wide" id="sel" type="button">스테이지 선택</button>
+  </div>
+  <div class="ds-hint">칸을 누르면 <b>그 칸과 상하좌우</b>의 불이 반전돼요 · 모든 불을 끄면 성공!</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=45"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 520), c = V.ctx;
+  var LW = 360, LH = 520;
+  /* [스테이지] 크기·시드 / 판은 '모두 꺼진 상태에서 무작위로 눌러' 만들기 때문에 해법이 항상 있습니다. */
+  var STAGES = [
+    { n: 3, seed: 11,  name: '3×3', goal: 4 },
+    { n: 3, seed: 24,  name: '3×3', goal: 4 },
+    { n: 3, seed: 37,  name: '3×3', goal: 5 },
+    { n: 3, seed: 52,  name: '3×3', goal: 6 },
+    { n: 4, seed: 103, name: '4×4', goal: 5 },
+    { n: 4, seed: 117, name: '4×4', goal: 6 },
+    { n: 4, seed: 128, name: '4×4', goal: 6 },
+    { n: 4, seed: 141, name: '4×4', goal: 7 },
+    { n: 4, seed: 156, name: '4×4', goal: 7 },
+    { n: 5, seed: 227, name: '5×5', goal: 9 },
+    { n: 5, seed: 239, name: '5×5', goal: 9 },
+    { n: 5, seed: 213, name: '5×5', goal: 10 },
+    { n: 5, seed: 251, name: '5×5', goal: 10 },
+    { n: 5, seed: 263, name: '5×5', goal: 11 },
+    { n: 5, seed: 201, name: '5×5', goal: 12 }
+  ];
+
+  var lv = 0, N = 3, board = [], start = [], moves = 0, minGoal = 0, hintsUsed = 0, locked = false;
+  var history = [], hintCell = -1, hintT = 0, anim = [];
+  var SAVE = 'dsLightsOut', cleared = DS.store.get(SAVE, {}) || {};
+  var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var cell = 60, ox = 30, oy = 30;
+
+  /* ---------- 의사 난수(시드 고정) ---------- */
+  function rng(seed){
+    var s = seed >>> 0;
+    return function(){ s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  }
+
+  /* ---------- GF(2) 선형대수: 최소 해법 찾기 ---------- */
+  function gf2Solutions(n, b){
+    var size = n*n, rows = [];
+    for(var i = 0; i < size; i++){
+      var mask = 0n;
+      for(var j = 0; j < size; j++){
+        var xi = i % n, yi = Math.floor(i / n), xj = j % n, yj = Math.floor(j / n);
+        var d = Math.abs(xi-xj) + Math.abs(yi-yj);
+        if(d === 0 || d === 1) mask |= (1n << BigInt(j));
+      }
+      rows.push({ m: mask, v: (b >> BigInt(i)) & 1n });
+    }
+    // 가우스 소거
+    var where = new Array(size).fill(-1);
+    var r = 0;
+    for(var col = 0; col < size && r < size; col++){
+      var bit = 1n << BigInt(col), piv = -1;
+      for(var i = r; i < size; i++) if(rows[i].m & bit){ piv = i; break; }
+      if(piv < 0) continue;
+      var t = rows[r]; rows[r] = rows[piv]; rows[piv] = t;
+      for(var i2 = 0; i2 < size; i2++){
+        if(i2 !== r && (rows[i2].m & bit)){
+          rows[i2] = { m: rows[i2].m ^ rows[r].m, v: rows[i2].v ^ rows[r].v };
+        }
+      }
+      where[col] = r; r++;
+    }
+    for(var i3 = r; i3 < size; i3++) if(rows[i3].m === 0n && rows[i3].v === 1n) return null;  // 해 없음
+    // 특수해
+    var base = 0n;
+    for(var col2 = 0; col2 < size; col2++){
+      if(where[col2] >= 0 && rows[where[col2]].v === 1n) base |= (1n << BigInt(col2));
+    }
+    // 영공간 기저
+    var free = [];
+    for(var col3 = 0; col3 < size; col3++) if(where[col3] < 0) free.push(col3);
+    var basis = [];
+    for(var fi = 0; fi < free.length; fi++){
+      var vec = 1n << BigInt(free[fi]);
+      for(var col4 = 0; col4 < size; col4++){
+        if(where[col4] < 0) continue;
+        if(rows[where[col4]].m & (1n << BigInt(free[fi]))) vec |= (1n << BigInt(col4));
+      }
+      basis.push(vec);
+    }
+    // 모든 해
+    var sols = [];
+    var total = 1 << basis.length;
+    for(var k = 0; k < total; k++){
+      var x = base;
+      for(var bi = 0; bi < basis.length; bi++) if(k & (1 << bi)) x ^= basis[bi];
+      sols.push(x);
+    }
+    return sols;
+  }
+  function popcount(x){ var n = 0; while(x){ n += Number(x & 1n); x >>= 1n; } return n; }
+  function bestSolution(n, b){
+    var sols = gf2Solutions(n, b);
+    if(!sols) return null;
+    var best = sols[0], bw = popcount(best);
+    for(var i = 1; i < sols.length; i++){ var w = popcount(sols[i]); if(w < bw){ bw = w; best = sols[i]; } }
+    return { mask: best, weight: bw, all: sols };
+  }
+
+  /* ---------- 판 만들기 ---------- */
+  function makeBoard(n, seed, goal){
+    var rand = rng(seed), size = n*n, bestEver = null;
+    for(var tries = 0; tries < 3000; tries++){
+      var taps = 0n, cnt = 2 + Math.floor(rand() * (size + 2));
+      for(var t = 0; t < cnt; t++){
+        var i = Math.floor(rand()*size);
+        taps ^= (1n << BigInt(i));
+      }
+      if(taps === 0n) continue;
+      var b = 0n;
+      for(var i2 = 0; i2 < size; i2++){
+        if(!(taps & (1n << BigInt(i2)))) continue;
+        var xi = i2 % n, yi = Math.floor(i2 / n);
+        for(var j = 0; j < size; j++){
+          var xj = j % n, yj = Math.floor(j / n);
+          if(Math.abs(xi-xj) + Math.abs(yi-yj) <= 1) b ^= (1n << BigInt(j));
+        }
+      }
+      if(b === 0n) continue;
+      var best = bestSolution(n, b);
+      if(!best) continue;
+      if(!bestEver || best.weight >= bestEver.min) bestEver = { board: b, min: best.weight };
+      if(best.weight >= goal) return { board: b, min: best.weight };
+    }
+    return bestEver;
+  }
+
+  function load(k){
+    lv = DS.clamp(k, 0, STAGES.length - 1);
+    var st = STAGES[lv];
+    N = st.n;
+    var made = makeBoard(N, st.seed, st.goal);
+    board = made.board; start = made.board; minGoal = made.min;
+    moves = 0; history = []; hintCell = -1; hintT = 0; locked = false; hintsUsed = 0;
+    var S = Math.min(LW - 36, LH - 130);
+    cell = (S - (N-1)*8) / N;
+    ox = (LW - (cell*N + (N-1)*8)) / 2; oy = (LH - (cell*N + (N-1)*8)) / 2;
+    ov.classList.remove('show');
+    hud(); draw();
+  }
+  function bit(i){ return (board >> BigInt(i)) & 1n ? 1 : 0; }
+  function onCount(){ var n = 0; for(var i = 0; i < N*N; i++) if(bit(i)) n++; return n; }
+  function hud(){
+    DS.$('#lv').textContent = (lv+1) + '/' + STAGES.length;
+    DS.$('#on').textContent = onCount();
+    DS.$('#mv').textContent = moves;
+    DS.$('#best').textContent = minGoal;
+  }
+  function pos(i){ var x = i % N, y = Math.floor(i / N); return { x: ox + x*(cell+8), y: oy + y*(cell+8) }; }
+
+  function draw(){
+    V.begin('#07070f');
+    var g = c.createLinearGradient(0, 0, LW, LH);
+    g.addColorStop(0, 'rgba(30,22,60,.55)'); g.addColorStop(1, 'rgba(6,6,14,.95)');
+    c.fillStyle = g; c.fillRect(0, 0, LW, LH);
+    for(var i = 0; i < N*N; i++){
+      var p = pos(i), on = bit(i), isHint = (hintT > 0 && hintCell === i);
+      var r = 12;
+      c.beginPath();
+      c.moveTo(p.x+r, p.y); c.arcTo(p.x+cell, p.y, p.x+cell, p.y+cell, r);
+      c.arcTo(p.x+cell, p.y+cell, p.x, p.y+cell, r); c.arcTo(p.x, p.y+cell, p.x, p.y, r);
+      c.arcTo(p.x, p.y, p.x+cell, p.y, r); c.closePath();
+      if(on){
+        var lg = c.createRadialGradient(p.x+cell/2, p.y+cell/2, 2, p.x+cell/2, p.y+cell/2, cell*0.8);
+        lg.addColorStop(0, '#fff3b0'); lg.addColorStop(.45, '#ffd23f'); lg.addColorStop(1, '#c98a00');
+        c.fillStyle = lg;
+        c.shadowColor = 'rgba(255,210,63,.85)'; c.shadowBlur = 18;
+      } else {
+        c.fillStyle = 'rgba(255,255,255,.045)';
+        c.shadowColor = 'rgba(0,0,0,0)'; c.shadowBlur = 0;
+      }
+      c.fill(); c.shadowBlur = 0;
+      c.strokeStyle = on ? 'rgba(255,240,180,.9)' : 'rgba(150,150,230,.28)';
+      c.lineWidth = on ? 2 : 1.2; c.stroke();
+      if(on){
+        c.beginPath(); c.arc(p.x+cell/2, p.y+cell/2, cell*0.16, 0, 6.2832);
+        c.fillStyle = 'rgba(255,255,255,.85)'; c.fill();
+      }
+      if(isHint){
+        c.strokeStyle = 'rgba(62,240,221,.95)'; c.lineWidth = 3;
+        c.setLineDash([6,5]); c.stroke(); c.setLineDash([]);
+      }
+    }
+    c.fillStyle = '#8f8db8'; c.font = 'bold 12px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillText(STAGES[lv].name + ' · 최소 ' + minGoal + '번', 14, LH - 12);
+    c.textAlign = 'right'; c.fillStyle = '#6f6da0';
+    c.fillText('남은 불 ' + onCount() + '개', LW - 14, LH - 12);
+  }
+
+  function toggle(i){
+    var x = i % N, y = Math.floor(i / N);
+    [[x,y],[x-1,y],[x+1,y],[x,y-1],[x,y+1]].forEach(function(q){
+      if(q[0] < 0 || q[1] < 0 || q[0] >= N || q[1] >= N) return;
+      board ^= (1n << BigInt(q[1]*N + q[0]));
+    });
+  }
+  function tap(i){
+    if(locked) return;
+    toggle(i);
+    history.push(i); moves++;
+    DS.sfx.click(); DS.vibrate(8);
+    hud(); draw();
+    if(board === 0n) win();
+  }
+  function win(){
+    locked = true; DS.sfx.win();
+    var rec = cleared[lv];
+    if(!rec || moves < rec.moves) cleared[lv] = { moves: moves, hints: hintsUsed };
+    DS.store.set(SAVE, cleared);
+    var stars = (moves <= minGoal && hintsUsed === 0) ? '★★★' : (moves <= minGoal + 3 ? '★★☆' : '★☆☆');
+    var last = lv === STAGES.length - 1;
+    ovc.innerHTML = '<h2>💡 모두 껐어요!</h2>' +
+      '<p>' + STAGES[lv].name + ' · ' + moves + '번 눌렀어요 (최소 ' + minGoal + '번)</p>' +
+      '<div class="big" style="font-size:30px">' + stars + '</div>' +
+      '<p>클리어 ' + Object.keys(cleared).length + '/' + STAGES.length + '</p>' +
+      (last ? '<p style="color:#ffd23f">모든 스테이지 클리어! 🏆</p>' : '') +
+      (!last ? '<button class="ds-btn" id="nextB" type="button">다음 스테이지</button>'
+             : '<button class="ds-btn" id="againB" type="button">1단계부터</button>') +
+      '<button class="ds-btn gold" id="selB" type="button">스테이지 선택</button>' +
+      '<button class="ds-btn ghost" id="homeB" type="button">게임 목록으로</button>';
+    ov.classList.add('show');
+    if(!last) DS.$('#nextB').onclick = function(){ load(lv+1); };
+    else DS.$('#againB').onclick = function(){ load(0); };
+    DS.$('#selB').onclick = openSelect;
+    DS.$('#homeB').onclick = DS.home;
+  }
+  function openSelect(){
+    var cells = STAGES.map(function(st, i){
+      var cls = 'lvb' + (i === lv ? ' now' : '') + (cleared[i] ? ' done' : '');
+      return '<button class="' + cls + '" data-i="' + i + '" type="button">' + (i+1) + (cleared[i] ? '✓' : '') +
+        '<small>' + st.name + '</small></button>';
+    }).join('');
+    ovc.innerHTML = '<div class="lvhead"><b>스테이지 선택</b><span>클리어 ' + Object.keys(cleared).length + '/' + STAGES.length + '</span></div>' +
+      '<div class="lvgrid">' + cells + '</div>' +
+      '<button class="ds-btn ghost" id="closeB" type="button" style="margin-top:12px">닫기</button>';
+    ov.classList.add('show');
+    Array.prototype.forEach.call(ovc.querySelectorAll('.lvb'), function(b){
+      b.onclick = function(){ load(+b.dataset.i); DS.sfx.click(); };
+    });
+    DS.$('#closeB').onclick = function(){ ov.classList.remove('show'); };
+  }
+
+  cv.addEventListener('pointerdown', function(e){
+    var p = V.pt(e);
+    for(var i = 0; i < N*N; i++){
+      var q = pos(i);
+      if(p.x >= q.x-4 && p.x <= q.x+cell+4 && p.y >= q.y-4 && p.y <= q.y+cell+4){ tap(i); return; }
+    }
+  });
+
+  DS.$('#undo').onclick = function(){
+    if(locked || !history.length) return;
+    var i = history.pop(); toggle(i); moves = Math.max(0, moves-1);
+    DS.sfx.tap(); hud(); draw();
+  };
+  DS.$('#again').onclick = function(){
+    if(locked) return;
+    board = start; moves = 0; history = []; hintCell = -1; hintT = 0;
+    DS.sfx.bad(); hud(); draw();
+  };
+  DS.$('#hint').onclick = function(){
+    if(locked) return;
+    var best = bestSolution(N, board);
+    if(!best){ DS.toast('해법을 찾을 수 없어요', 900); return; }
+    var m = best.mask, cells = [];
+    for(var i = 0; i < N*N; i++) if((m >> BigInt(i)) & 1n) cells.push(i);
+    if(!cells.length) return;
+    hintCell = DS.pick(cells); hintT = 3; hintsUsed++;
+    DS.sfx.ok(); draw();
+  };
+  DS.$('#sel').onclick = openSelect;
+
+  (function tick(){
+    if(hintT > 0){ hintT -= 1/30; if(hintT <= 0) hintCell = -1; draw(); }
+    requestAnimationFrame(tick);
+  })();
+
+  window.__lo = {
+    load: load,
+    tap: tap,
+    stages: function(){ return STAGES.map(function(s,i){ return { i:i, n:s.n, name:s.name }; }); },
+    state: function(){ return { lv:lv, n:N, on:onCount(), moves:moves, min:minGoal, locked:locked,
+                                board: '0x'+board.toString(16), start:'0x'+start.toString(16), hints:hintsUsed }; },
+    /* 테스트: 최소 해법을 그대로 눌러 끝내기 */
+    solve: function(){
+      var best = bestSolution(N, board);
+      if(!best) return { ok:false };
+      for(var i = 0; i < N*N; i++) if((best.mask >> BigInt(i)) & 1n) { if(locked) break; tap(i); }
+      return { ok:board === 0n, locked:locked, moves:moves, min:minGoal };
+    },
+    /* 테스트: 판이 실제로 풀리는지(해법 존재) 확인 */
+    solvable: function(){ return !!bestSolution(N, board); }
+  };
+  V.onresize = function(){ draw(); };
+  load(0);
+  requestAnimationFrame(function(){ draw(); });
+})();
+</script>
+<script src="rest.js?v=45"></script>
+</body>
+</html>

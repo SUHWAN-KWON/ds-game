@@ -8,43 +8,96 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
 <title>DS 한붓그리기</title>
-<link rel="stylesheet" href="ds-core.css?v=44">
+<link rel="stylesheet" href="ds-core.css?v=45">
+<style>
+  .lvbtn{height:46px;padding:0 14px;min-width:172px;display:flex;align-items:center;justify-content:center;gap:7px;
+    border:1px solid rgba(255,210,63,.45);border-radius:12px;background:rgba(255,210,63,.08);color:#ffe071;
+    font-family:var(--kor);font-size:14.5px;font-weight:800;cursor:pointer}
+  .lvbtn:active{transform:translateY(1px)}
+  .lvbtn .dot{font:800 11px var(--mono);color:#8f8db8}
+  .navbtn{height:46px;width:46px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);
+    color:var(--ink);font-size:18px;font-weight:900;cursor:pointer;font-family:var(--kor)}
+  .navbtn:disabled{opacity:.3}
+  .navbtn:active{transform:translateY(1px)}
+  .lvwrap{max-height:70vh;overflow:auto}
+  .lvgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0 4px}
+  .lvb{position:relative;aspect-ratio:1/1;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:#cfcdf0;font:800 15px var(--mono);cursor:pointer;display:grid;place-items:center;padding-bottom:9px}
+  .lvb small{position:absolute;bottom:4px;left:0;right:0;text-align:center;font:700 8px var(--kor);color:#6f6da0}
+  .lvb.done{border-color:#3ef0dd;color:#bffcf5;background:rgba(62,240,221,.14)}
+  .lvb.done small{color:#3ef0dd}
+  .lvb.now{border-color:#ffd23f;color:#1a1000;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 0 14px rgba(62,240,221,.45)}
+  .lvb.now small{color:#04241f}
+  .lvhead{display:flex;align-items:center;justify-content:space-between;margin:2px 0 0}
+  .lvhead b{font-size:17px;color:var(--gold)}
+  .lvhead span{font:800 12px var(--mono);color:var(--dim)}
+</style>
 </head>
 <body>
 <a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
 <div class="ds-app">
   <header class="ds-top"><h1>DS 한붓그리기</h1></header>
   <div class="ds-stats">
-    <div class="ds-st"><small>스테이지</small><b id="lv" class="neon">1/5</b></div>
+    <div class="ds-st"><small>스테이지</small><b id="lv" class="neon">1/25</b></div>
     <div class="ds-st"><small>남은 선</small><b id="left" class="gold">0</b></div>
     <div class="ds-st"><small>그은 선</small><b id="used">0</b></div>
     <div class="ds-st"><small>실수</small><b id="miss" class="red">0</b></div>
   </div>
   <div class="ds-stage"><canvas id="cv"></canvas></div>
   <div class="ds-bar">
+    <button class="navbtn" id="prev" type="button" aria-label="이전 스테이지">‹</button>
+    <button class="lvbtn" id="lvbtn" type="button"><span id="lvname">스테이지 선택</span><span class="dot" id="lvdiff">입문</span></button>
+    <button class="navbtn" id="next" type="button" aria-label="다음 스테이지">›</button>
+  </div>
+  <div class="ds-bar">
     <button class="ds-btn ghost" id="undo" type="button">되돌리기</button>
     <button class="ds-btn ghost" id="reset" type="button">처음부터</button>
     <button class="ds-btn" id="hint" type="button">힌트</button>
   </div>
-  <div class="ds-hint">점을 눌러 선을 그으세요 · 모든 선을 <b>한 번씩만</b> 지나면 완성!</div>
+  <div class="ds-hint">점을 눌러 선을 그으세요 · 손으로 끌어도 이어져요 · 모든 선을 <b>한 번씩만</b> 지나면 완성!</div>
 </div>
 <div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
 <script>document.getElementById('backLink').href='index.html'+location.search;</script>
-<script src="ds-core.js?v=44"></script>
+<script src="ds-core.js?v=45"></script>
 <script>
 (function(){
   'use strict';
-  var cv = DS.$('#cv'), V = DS.view(cv, 360, 400), c = V.ctx;
-  var LW = 360, LH = 400;
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 460), c = V.ctx;
+  var LW = 360, LH = 460, PAD = 32;
+  /* [스테이지] 모두 오일러 경로(홀수 차수 0개 또는 2개, 연결) 검증을 마친 도형입니다. */
   var STAGES = [
-    { name: '네모와 대각선', nodes: [[.2,.2],[.8,.2],[.8,.8],[.2,.8]], edges: [[0,1],[1,2],[2,3],[3,0],[0,2]] },
-    { name: '집', nodes: [[.2,.72],[.8,.72],[.8,.4],[.2,.4],[.5,.14]], edges: [[0,1],[1,2],[2,3],[3,0],[3,4],[2,4]] },
-    { name: '별', nodes: [[.5,.1],[.88,.4],[.72,.9],[.28,.9],[.12,.4]], edges: [[0,2],[2,4],[4,1],[1,3],[3,0]] },
-    { name: '봉투', nodes: [[.22,.8],[.78,.8],[.78,.46],[.22,.46],[.5,.16]], edges: [[0,1],[1,2],[2,3],[3,0],[0,2],[1,3],[3,4],[2,4]] },
-    { name: '나비', nodes: [[.5,.5],[.28,.18],[.72,.18],[.28,.82],[.72,.82]], edges: [[0,1],[1,2],[2,0],[0,3],[3,4],[4,0]] }
+    { name: '삼각형', diff: '입문', nodes: [[0.5,0.12],[0.88,0.86],[0.12,0.86]], edges: [[0,1],[1,2],[2,0]] },
+    { name: '네모', diff: '입문', nodes: [[0.16,0.16],[0.84,0.16],[0.84,0.84],[0.16,0.84]], edges: [[0,1],[1,2],[2,3],[3,0]] },
+    { name: '오각형', diff: '입문', nodes: [[0.5,0.1],[0.88,0.376],[0.735,0.824],[0.265,0.824],[0.12,0.376]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0]] },
+    { name: '별', diff: '입문', nodes: [[0.5,0.08],[0.88,0.38],[0.74,0.88],[0.26,0.88],[0.12,0.38]], edges: [[0,2],[2,4],[4,1],[1,3],[3,0]] },
+    { name: '집', diff: '입문', nodes: [[0.2,0.84],[0.8,0.84],[0.8,0.46],[0.2,0.46],[0.5,0.12]], edges: [[0,1],[1,2],[2,3],[3,0],[3,4],[2,4]] },
+    { name: '모래시계', diff: '보통', nodes: [[0.22,0.1],[0.78,0.1],[0.5,0.5],[0.22,0.9],[0.78,0.9]], edges: [[0,1],[0,2],[1,2],[2,3],[2,4],[3,4]] },
+    { name: '물고기', diff: '보통', nodes: [[0.18,0.5],[0.72,0.28],[0.72,0.72],[0.72,0.5],[0.92,0.22],[0.92,0.78]], edges: [[0,1],[1,3],[3,2],[2,0],[3,4],[4,5],[5,3]] },
+    { name: '계단', diff: '보통', nodes: [[0.12,0.86],[0.12,0.62],[0.38,0.62],[0.38,0.4],[0.64,0.4],[0.64,0.18],[0.9,0.18]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]] },
+    { name: '육각형', diff: '보통', nodes: [[0.5,0.08],[0.86,0.29],[0.86,0.71],[0.5,0.92],[0.14,0.71],[0.14,0.29]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]] },
+    { name: '마름모', diff: '보통', nodes: [[0.5,0.08],[0.9,0.5],[0.5,0.92],[0.1,0.5]], edges: [[0,1],[1,2],[2,3],[3,0],[0,2]] },
+    { name: '산', diff: '보통', nodes: [[0.08,0.84],[0.3,0.34],[0.46,0.62],[0.66,0.2],[0.92,0.84]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0]] },
+    { name: '창문', diff: '보통', nodes: [[0.14,0.18],[0.5,0.18],[0.86,0.18],[0.14,0.82],[0.5,0.82],[0.86,0.82]], edges: [[0,1],[1,2],[3,4],[4,5],[0,3],[1,4],[2,5]] },
+    { name: '왕관', diff: '보통', nodes: [[0.06,0.86],[0.94,0.86],[0.94,0.34],[0.68,0.58],[0.5,0.18],[0.32,0.58],[0.06,0.34]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,0]] },
+    { name: '봉투', diff: '보통', nodes: [[0.2,0.8],[0.8,0.8],[0.8,0.46],[0.2,0.46],[0.5,0.14]], edges: [[0,1],[1,2],[2,3],[3,0],[0,2],[1,3],[3,4],[2,4]] },
+    { name: '번개', diff: '보통', nodes: [[0.66,0.05],[0.22,0.46],[0.42,0.47],[0.34,0.95],[0.78,0.44],[0.58,0.44]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]] },
+    { name: '우산', diff: '보통', nodes: [[0.1,0.62],[0.24,0.34],[0.5,0.24],[0.76,0.34],[0.9,0.62],[0.5,0.62],[0.5,0.88],[0.34,0.88],[0.34,0.7]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[5,6],[6,7],[7,8]] },
+    { name: '육각 별', diff: '어려움', nodes: [[0.5,0.06],[0.86,0.28],[0.86,0.72],[0.5,0.94],[0.14,0.72],[0.14,0.28]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[0,2],[2,4],[4,0]] },
+    { name: '바람개비', diff: '어려움', nodes: [[0.38,0.38],[0.62,0.38],[0.62,0.62],[0.38,0.62],[0.5,0.06],[0.94,0.5],[0.5,0.94],[0.06,0.5]], edges: [[0,1],[1,2],[2,3],[3,0],[0,4],[1,4],[1,5],[2,5],[2,6],[3,6],[3,7],[0,7]] },
+    { name: '미로', diff: '어려움', nodes: [[0.1,0.14],[0.9,0.14],[0.9,0.4],[0.3,0.4],[0.3,0.66],[0.9,0.66],[0.9,0.9],[0.1,0.9],[0.1,0.66],[0.1,0.4]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,0],[2,5],[5,9]] },
+    { name: '팔각 별', diff: '어려움', nodes: [[0.5,0.04],[0.83,0.17],[0.96,0.5],[0.83,0.83],[0.5,0.96],[0.17,0.83],[0.04,0.5],[0.17,0.17]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[0,2],[2,4],[4,6],[6,0]] },
+    { name: '꽃', diff: '어려움', nodes: [[0.5,0.32],[0.671,0.444],[0.606,0.646],[0.394,0.646],[0.329,0.444],[0.77,0.128],[0.937,0.642],[0.5,0.96],[0.063,0.642],[0.23,0.128]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,5],[5,1],[1,6],[6,2],[2,7],[7,3],[3,8],[8,4],[4,9],[9,0]] },
+    { name: '오각 별', diff: '도전', nodes: [[0.5,0.1],[0.88,0.376],[0.735,0.824],[0.265,0.824],[0.12,0.376]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,2],[2,4],[4,1],[1,3],[3,0]] },
+    { name: '삼각 별', diff: '도전', nodes: [[0.5,0.06],[0.8,0.2],[0.94,0.5],[0.8,0.8],[0.5,0.94],[0.2,0.8],[0.06,0.5],[0.2,0.2]], edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[0,3],[3,6],[6,1],[1,4],[4,7],[7,2],[2,5],[5,0]] },
+    { name: '성', diff: '도전', nodes: [[0.06,0.9],[0.94,0.9],[0.94,0.28],[0.76,0.28],[0.76,0.12],[0.6,0.12],[0.6,0.28],[0.4,0.28],[0.4,0.12],[0.24,0.12],[0.24,0.28],[0.06,0.28],[0.42,0.9],[0.58,0.9],[0.42,0.6],[0.5,0.48],[0.58,0.6]], edges: [[0,12],[12,13],[13,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11],[11,0],[12,14],[14,15],[15,16],[16,13]] },
+    { name: '대왕 별', diff: '도전', nodes: [[0.5,0.3],[0.69,0.438],[0.618,0.662],[0.382,0.662],[0.31,0.438],[0.77,0.128],[0.937,0.642],[0.5,0.96],[0.063,0.642],[0.23,0.128]], edges: [[0,1],[1,2],[2,3],[3,4],[4,0],[0,2],[2,4],[4,1],[1,3],[3,0],[0,5],[1,5],[1,6],[2,6],[2,7],[3,7],[3,8],[4,8],[4,9],[0,9]] }
   ];
-  var lv = 0, S = null, used = {}, cur = -1, miss = 0, history = [], hintT = 0, shake = 0, locked = false;
+
+  var lv = 0, S = null, used = {}, cur = -1, miss = 0, history = [], hintT = 0, hintEdge = -1, shake = 0, locked = false;
   var ov = DS.$('#ov'), ovc = DS.$('#ovc');
+  var SAVE = 'dsLineClear';
+  var clearet = DS.store.get(SAVE, {}) || {};
+  var hit = 30;
 
   function deg(i){
     var d = 0;
@@ -52,24 +105,78 @@
     return d;
   }
   function oddNodes(){ var out = []; S.nodes.forEach(function(n, i){ if(deg(i) % 2) out.push(i); }); return out; }
-  function key(e){ return Math.min(e[0], e[1]) + '-' + Math.max(e[0], e[1]); }
+  function key(a, b){ return Math.min(a, b) + '-' + Math.max(a, b); }
   function findEdge(a, b){
     for(var i = 0; i < S.edges.length; i++){ var e = S.edges[i]; if((e[0] === a && e[1] === b) || (e[0] === b && e[1] === a)) return i; }
     return -1;
   }
+  function edgeOpen(i){
+    for(var k in used) if(+k === i) return false;
+    return true;
+  }
+  function pos(i){ return { x: PAD + S.nodes[i][0] * (LW - PAD * 2), y: PAD + S.nodes[i][1] * (LH - PAD * 2) }; }
+
+  /* ---- 힌트/자동 풀이용: 남은 선만 보고 다리(bridge)인지 검사 (플러리 알고리즘) ---- */
+  function bridges(){
+    var seen = {}, disc = {}, low = {}, time = 0, out = {};
+    var adj = {};
+    S.edges.forEach(function(e, i){
+      if(!edgeOpen(i)) return;
+      (adj[e[0]] = adj[e[0]] || []).push({ v: e[1], i: i });
+      (adj[e[1]] = adj[e[1]] || []).push({ v: e[0], i: i });
+    });
+    function dfs(u, pe){
+      seen[u] = true; disc[u] = low[u] = ++time;
+      (adj[u] || []).forEach(function(a){
+        if(a.i === pe) return;
+        if(seen[a.v]){ low[u] = Math.min(low[u], disc[a.v]); return; }
+        dfs(a.v, a.i);
+        low[u] = Math.min(low[u], low[a.v]);
+        if(low[a.v] > disc[u]) out[a.i] = true;
+      });
+    }
+    Object.keys(adj).forEach(function(u){ if(!seen[u]) dfs(+u, -1); });
+    return out;
+  }
+  function nextFrom(from){
+    if(from < 0) return -1;
+    var cand = [], br = null;
+    S.edges.forEach(function(e, i){
+      if(!edgeOpen(i)) return;
+      if(e[0] !== from && e[1] !== from) return;
+      cand.push(i);
+    });
+    if(cand.length <= 1) return cand.length ? cand[0] : -1;
+    var b = bridges();
+    for(var j = 0; j < cand.length; j++) if(!b[cand[j]]) return cand[j];
+    return cand[0];
+  }
+  function other(i, from){ return S.edges[i][0] === from ? S.edges[i][1] : S.edges[i][0]; }
 
   function load(k){
-    lv = k; S = STAGES[k]; used = {}; cur = -1; miss = 0; history = []; hintT = 0; locked = false;
-    DS.$('#lv').textContent = (k + 1) + '/' + STAGES.length;
-    ov.classList.remove('show'); hud(); draw();
+    lv = DS.clamp(k, 0, STAGES.length - 1); S = STAGES[lv];
+    used = {}; cur = -1; miss = 0; history = []; hintT = 0; hintEdge = -1; locked = false;
+    var mind = 1e9;
+    for(var i = 0; i < S.nodes.length; i++)
+      for(var j = i + 1; j < S.nodes.length; j++){
+        var a = pos(i), b = pos(j), d = Math.hypot(a.x - b.x, a.y - b.y);
+        if(d < mind) mind = d;
+      }
+    hit = DS.clamp(mind * 0.42, 12, 30);
+    ov.classList.remove('show');
+    hud(); draw();
   }
   function hud(){
     var n = Object.keys(used).length;
+    DS.$('#lv').textContent = (lv + 1) + '/' + STAGES.length;
     DS.$('#left').textContent = S.edges.length - n;
     DS.$('#used').textContent = n;
     DS.$('#miss').textContent = miss;
+    DS.$('#lvname').textContent = (lv + 1) + '. ' + S.name;
+    DS.$('#lvdiff').textContent = S.diff;
+    DS.$('#prev').disabled = lv <= 0;
+    DS.$('#next').disabled = lv >= STAGES.length - 1;
   }
-  function pos(i){ return { x: 30 + S.nodes[i][0] * (LW - 60), y: 30 + S.nodes[i][1] * (LH - 60) }; }
 
   function draw(){
     V.begin('#080811');
@@ -78,100 +185,187 @@
     c.fillStyle = g; c.fillRect(0, 0, LW, LH);
     if(shake > 0) c.translate(Math.sin(shake * 60) * 4, 0);
 
-    var hint = oddNodes();
+    var odd = oddNodes();
     S.edges.forEach(function(e, i){
       var a = pos(e[0]), b = pos(e[1]), on = used[i];
+      var hi = (hintT > 0 && hintEdge === i);
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
-      c.strokeStyle = on ? 'rgba(62,240,221,.95)' : 'rgba(150,150,230,.35)';
-      c.lineWidth = on ? 7 : 3; c.lineCap = 'round';
-      c.shadowColor = on ? 'rgba(62,240,221,.8)' : 'rgba(0,0,0,0)'; c.shadowBlur = on ? 10 : 0;
+      c.strokeStyle = on ? 'rgba(62,240,221,.95)' : hi ? 'rgba(255,210,63,.95)' : 'rgba(150,150,230,.35)';
+      c.lineWidth = on ? 7 : hi ? 6 : 3; c.lineCap = 'round';
+      c.shadowColor = on ? 'rgba(62,240,221,.8)' : hi ? 'rgba(255,210,63,.85)' : 'rgba(0,0,0,0)';
+      c.shadowBlur = on || hi ? 10 : 0;
       c.stroke();
     });
     c.shadowBlur = 0;
     S.nodes.forEach(function(nd, i){
       var p = pos(i), d = deg(i), isCur = cur === i;
-      var r = 15 + (isCur ? 3 * Math.abs(Math.sin(performance.now() / 220)) : 0);
+      var r = 13 + (isCur ? 3 * Math.abs(Math.sin(performance.now() / 220)) : 0);
       c.beginPath(); c.arc(p.x, p.y, r, 0, 6.2832);
-      var isHint = hintT > 0 && hint.indexOf(i) >= 0;
+      var isHint = hintT > 0 && hintEdge < 0 && odd.indexOf(i) >= 0;
       c.fillStyle = isCur ? '#3ef0dd' : isHint ? '#ffd23f' : '#241d46';
       c.strokeStyle = isCur ? '#eaffff' : isHint ? '#ffe9a0' : 'rgba(176,107,255,.7)';
       c.lineWidth = 3;
       c.shadowColor = isCur ? '#3ef0dd' : isHint ? '#ffd23f' : 'rgba(0,0,0,0)'; c.shadowBlur = 14;
       c.fill(); c.stroke(); c.shadowBlur = 0;
-      c.fillStyle = isCur ? '#04241f' : '#b9b6e8';
-      c.font = 'bold 11px ui-monospace,Consolas,monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(String(d), p.x, p.y);
+      if(S.nodes.length <= 14){
+        c.fillStyle = isCur ? '#04241f' : '#b9b6e8';
+        c.font = 'bold 10px ui-monospace,Consolas,monospace'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(String(d), p.x, p.y);
+      }
     });
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#8f8db8'; c.font = 'bold 12px sans-serif'; c.textAlign = 'left';
-    c.fillText(S.name, 16, 22);
-    if(hintT > 0 && hint.length){
-      c.fillStyle = '#ffd23f'; c.textAlign = 'right';
-      c.fillText('노란 점에서 시작해 보세요', LW - 16, 22);
+    c.fillText(S.name, 14, 20);
+    c.textAlign = 'right'; c.fillStyle = '#6f6da0'; c.font = 'bold 11px ui-monospace,monospace';
+    c.fillText(S.diff + ' · 선 ' + S.edges.length + '개', LW - 14, 20);
+    if(hintT > 0){
+      c.fillStyle = '#ffd23f'; c.textAlign = 'center'; c.font = 'bold 12px sans-serif';
+      c.fillText(hintEdge >= 0 ? '반짝이는 선으로 가 보세요' : (odd.length ? '노란 점에서 시작해 보세요' : '아무 점에서나 시작해도 돼요'), LW / 2, LH - 10);
     }
   }
 
-  function tapNode(i){
-    if(locked) return;
+  function nodeAt(p){
+    var bi = -1, bd = hit;
+    S.nodes.forEach(function(nd, i){
+      var q = pos(i), d = Math.hypot(p.x - q.x, p.y - q.y);
+      if(d <= bd){ bd = d; bi = i; }
+    });
+    return bi;
+  }
+  function step(i){
+    if(locked) return false;
     if(cur < 0){
       var odd = oddNodes();
-      if(odd.length && odd.indexOf(i) < 0){ miss++; hud(); DS.sfx.bad(); DS.toast('홀수 점(노란 힌트)에서 시작해 보세요', 1100); hintT = 3; return; }
-      cur = i; DS.sfx.click(); draw(); return;
+      if(odd.length && odd.indexOf(i) < 0){
+        miss++; hud(); DS.sfx.bad(); DS.toast('노란 점(홀수 점)에서 시작해 보세요', 1100);
+        hintT = 3; hintEdge = -1; draw(); return false;
+      }
+      cur = i; DS.sfx.click(); draw(); return false;
     }
-    if(i === cur) return;
+    if(i === cur) return false;
     var ei = findEdge(cur, i);
-    if(ei < 0 || used[ei]){ miss++; hud(); shake = .3; DS.sfx.bad(); draw(); return; }
+    if(ei < 0 || !edgeOpen(ei)){ miss++; hud(); shake = .3; DS.sfx.bad(); DS.toast('이어진 선이 없어요', 800); draw(); return false; }
     used[ei] = true; history.push({ edge: ei, from: cur }); cur = i;
     DS.sfx.pop(); DS.vibrate(8); hud(); draw();
-    if(Object.keys(used).length === S.edges.length) win();
+    if(Object.keys(used).length === S.edges.length){ win(); return true; }
+    return true;
   }
 
   function win(){
     locked = true; DS.sfx.win();
+    var rec = clearet[lv];
+    if(!rec || miss < rec) clearet[lv] = miss;
+    DS.store.set(SAVE, clearet);
     var last = lv === STAGES.length - 1;
+    var done = Object.keys(clearet).length;
     ovc.innerHTML = '<h2>✏️ 완성!</h2><p><b>' + S.name + '</b> — 모든 선을 한 번씩 지났어요.</p>' +
-      '<p>실수 ' + miss + '번</p>' +
+      '<p>실수 ' + miss + '번 · 스테이지 ' + (lv + 1) + '/' + STAGES.length + ' (클리어 ' + done + '개)</p>' +
       (last ? '<p style="color:#ffd23f">모든 스테이지 클리어! 🏆</p>' : '') +
-      (last ? '<button class="ds-btn" id="again" type="button">처음부터</button>' : '<button class="ds-btn" id="next" type="button">다음 스테이지</button>') +
-      '<button class="ds-btn ghost" id="home" type="button">게임 목록으로</button>';
+      (!last ? '<button class="ds-btn" id="nextB" type="button">다음 스테이지</button>'
+             : '<button class="ds-btn" id="againB" type="button">1단계부터 다시</button>') +
+      '<button class="ds-btn gold" id="selB" type="button">스테이지 선택</button>' +
+      '<button class="ds-btn ghost" id="homeB" type="button">게임 목록으로</button>';
     ov.classList.add('show');
-    if(!last) DS.$('#next').onclick = function(){ load(lv + 1); };
-    else DS.$('#again').onclick = function(){ load(0); };
-    DS.$('#home').onclick = DS.home;
+    if(!last) DS.$('#nextB').onclick = function(){ load(lv + 1); };
+    else DS.$('#againB').onclick = function(){ load(0); };
+    DS.$('#selB').onclick = openSelect;
+    DS.$('#homeB').onclick = DS.home;
   }
 
-  cv.addEventListener('pointerdown', function(e){
-    var p = V.pt(e), bi = -1, bd = 1e9;
-    S.nodes.forEach(function(nd, i){
-      var q = pos(i), d = Math.hypot(p.x - q.x, p.y - q.y);
-      if(d < 34 && d < bd){ bd = d; bi = i; }
+  /* ---------- 스테이지 선택 (1~25 한눈에) ---------- */
+  function openSelect(){
+    var done = Object.keys(clearet).length;
+    var cells = STAGES.map(function(st, i){
+      var cls = 'lvb' + (i === lv ? ' now' : '') + (clearet[i] != null ? ' done' : '');
+      var mark = clearet[i] != null ? '✓' : '';
+      return '<button class="' + cls + '" data-i="' + i + '" type="button">' + (i + 1) + mark +
+        '<small>' + st.name + '</small></button>';
+    }).join('');
+    ovc.innerHTML = '<div class="lvhead"><b>스테이지 선택</b><span>클리어 ' + done + '/' + STAGES.length + '</span></div>' +
+      '<div class="lvwrap"><div class="lvgrid">' + cells + '</div></div>' +
+      '<button class="ds-btn ghost" id="closeB" type="button" style="margin-top:12px">닫기</button>';
+    ov.classList.add('show');
+    Array.prototype.forEach.call(ovc.querySelectorAll('.lvb'), function(b){
+      b.onclick = function(){ load(+b.dataset.i); DS.sfx.click(); };
     });
-    if(bi >= 0) tapNode(bi);
+    DS.$('#closeB').onclick = function(){ ov.classList.remove('show'); };
+  }
+
+  /* ---------- 입력: 탭 + 끌기 ---------- */
+  var dragging = false, moved = false, lastNode = -1, tapArmed = false;
+  cv.addEventListener('pointerdown', function(e){
+    if(locked) return;
+    try { cv.setPointerCapture(e.pointerId); } catch(_){}
+    var p = V.pt(e), i = nodeAt(p);
+    dragging = true; moved = false; lastNode = i;
+    if(i < 0) return;
+    tapArmed = (cur === i || cur < 0);        // 같은 점을 다시 누르면 탭으로 처리
+    if(cur >= 0 && cur !== i){ step(i); tapArmed = false; }
   });
+  cv.addEventListener('pointermove', function(e){
+    if(!dragging || locked) return;
+    var p = V.pt(e), i = nodeAt(p);
+    if(i !== lastNode) moved = true;
+    if(i < 0 || i === lastNode) return;
+    lastNode = i;
+    if(cur >= 0 && cur !== i){
+      var ei = findEdge(cur, i);
+      if(ei >= 0 && edgeOpen(ei)){ step(i); }
+    }
+  });
+  cv.addEventListener('pointerup', function(e){
+    if(!dragging) return;
+    dragging = false;
+    if(locked) return;
+    var i = lastNode;
+    if(i >= 0 && cur < 0 && !moved) step(i);
+    else if(i >= 0 && cur === i && !moved && tapArmed && cur >= 0 && Object.keys(used).length < S.edges.length){
+      /* 이미 고른 점을 살짝 다시 눌렀을 때는 그대로 둡니다 */
+    }
+    tapArmed = false;
+  });
+
   DS.$('#undo').onclick = function(){
     if(locked) return;
     var h = history.pop(); if(!h) return;
     delete used[h.edge]; cur = h.from; DS.sfx.tap(); hud(); draw();
   };
-  DS.$('#reset').onclick = function(){ if(locked) return; used = {}; cur = -1; history = []; DS.sfx.bad(); hud(); draw(); };
-  DS.$('#hint').onclick = function(){ hintT = 3; DS.sfx.click(); draw(); };
+  DS.$('#reset').onclick = function(){ if(locked) return; used = {}; cur = -1; history = []; miss = 0; DS.sfx.bad(); hud(); draw(); };
+  DS.$('#hint').onclick = function(){
+    if(locked) return;
+    hintT = 4; hintEdge = nextFrom(cur);
+    if(hintEdge < 0 && cur < 0) hintEdge = -1;
+    DS.sfx.click(); draw();
+  };
+  DS.$('#lvbtn').onclick = openSelect;
+  DS.$('#prev').onclick = function(){ if(lv > 0) load(lv - 1); };
+  DS.$('#next').onclick = function(){ if(lv < STAGES.length - 1) load(lv + 1); };
 
   (function tick(){
-    if(hintT > 0){ hintT -= 1 / 30; draw(); }
-    if(shake > 0){ shake = Math.max(0, shake - .02); draw(); }
+    if(hintT > 0){ hintT -= 1 / 30; if(hintT <= 0){ hintEdge = -1; } draw(); }
+    else if(shake > 0){ shake = Math.max(0, shake - .02); draw(); }
     requestAnimationFrame(tick);
   })();
 
   window.__line = {
-    load: load, tap: tapNode, state: function(){ return { lv: lv, cur: cur, used: Object.keys(used).length, total: S.edges.length, miss: miss, locked: locked }; },
-    autoSolve: function(){
-      // walk the graph greedily to prove the stage is solvable
-      return oddNodes();
+    load: load, tap: step,
+    state: function(){ return { lv: lv, name: S.name, cur: cur, used: Object.keys(used).length, total: S.edges.length, miss: miss, locked: locked }; },
+    stages: function(){ return STAGES.map(function(s, i){ return { i: i, name: s.name, e: s.edges.length, n: s.nodes.length, diff: s.diff }; }); },
+    odd: function(){ return oddNodes(); },
+    /* 플러리 알고리즘으로 한 번에 풀기 — 모든 스테이지가 실제로 풀리는지 검증용 */
+    autoSolve: function(limit){
+      var guard = 0;
+      if(cur < 0){ var odd = oddNodes(); var st = odd.length ? odd[0] : 0; step(st); }
+      while(!locked && guard++ < (limit || 200)){
+        var e = nextFrom(cur); if(e < 0) break;
+        step(other(e, cur));
+      }
+      return { locked: locked, used: Object.keys(used).length, total: S.edges.length, guard: guard };
     }
   };
   load(0);
 })();
 </script>
-<script src="rest.js?v=44"></script>
+<script src="rest.js?v=45"></script>
 </body>
 </html>

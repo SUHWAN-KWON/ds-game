@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 대칭 아트</title>
+<link rel="stylesheet" href="ds-core.css?v=45">
+<style>
+  .pal{display:flex;gap:7px;justify-content:center;flex-wrap:wrap}
+  .sw{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid rgba(255,255,255,.18);padding:0}
+  .sw.on{border-color:#fff;box-shadow:0 0 12px currentColor;transform:scale(1.08)}
+  .symbar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px 0}
+  .symbar::-webkit-scrollbar{display:none}
+  .sbtn{flex:0 0 auto;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:#cfcdf0;font-family:var(--kor);font-size:12.5px;font-weight:800;cursor:pointer}
+  .sbtn.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
+  .sbtn:active{transform:translateY(1px)}
+  .wdot{display:inline-block;border-radius:50%;background:#cfcdf0;vertical-align:middle;margin-right:4px}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 대칭 아트</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>대칭 축</small><b id="ax" class="neon">8축</b></div>
+    <div class="ds-st"><small>붓</small><b id="bs">보통</b></div>
+    <div class="ds-st"><small>그린 획</small><b id="st" class="gold">0</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="pal" id="pal"></div>
+  <div class="symbar" id="axes"></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="undo" type="button">되돌리기</button>
+    <button class="ds-btn ghost" id="clear" type="button">전체 지우기</button>
+    <button class="ds-btn gold" id="save" type="button">PNG 저장</button>
+  </div>
+  <div class="ds-hint">손가락으로 그리면 <b>가운데를 중심으로 대칭</b>이 저절로 그려져요</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=45"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 440), c = V.ctx;
+  var LW = 360, LH = 440, CX = LW/2, CY = LH/2;
+  var AXES = [4, 6, 8, 12];
+  var COLS = ['#3ef0dd', '#5df08a', '#ffd23f', '#ff9f43', '#ff5d73', '#ff6bd6', '#b06bff', '#5aa9ff', '#ffffff'];
+  var WIDTHS = [2.2, 4.5, 8];
+  var WNAME = ['얇게', '보통', '굵게'];
+
+  var axes = 8, color = COLS[0], wid = 1, mirror = true;
+  var strokes = [], cur = null, drawing = false;
+
+  /* ---------- 색·굵기 ---------- */
+  var pal = DS.$('#pal');
+  COLS.forEach(function(col, i){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'sw' + (i === 0 ? ' on' : '');
+    b.style.background = col; b.style.color = col; b.title = col;
+    b.onclick = function(){
+      color = col;
+      Array.prototype.forEach.call(pal.children, function(x){ x.classList.remove('on'); });
+      b.classList.add('on'); DS.sfx.tap();
+    };
+    pal.appendChild(b);
+  });
+  var axesBox = DS.$('#axes');
+  AXES.forEach(function(n){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'sbtn' + (n === axes ? ' on' : '');
+    b.innerHTML = n + '축';
+    b.onclick = function(){
+      axes = n;
+      Array.prototype.forEach.call(axesBox.children, function(x, i){ x.classList.toggle('on', AXES[i] === n); });
+      DS.$('#ax').textContent = n + '축'; DS.sfx.click(); redraw();
+    };
+    axesBox.appendChild(b);
+  });
+  // 굵기 버튼은 대칭 축 줄 끝에
+  var wb = document.createElement('button');
+  wb.type = 'button'; wb.className = 'sbtn'; wb.id = 'wbtn';
+  wb.innerHTML = '<span class="wdot" style="width:8px;height:8px"></span>보통';
+  wb.onclick = function(){
+    wid = (wid + 1) % WIDTHS.length;
+    DS.$('#bs').textContent = WNAME[wid];
+    wb.innerHTML = '<span class="wdot" style="width:' + (4 + wid*3) + 'px;height:' + (4 + wid*3) + 'px"></span>' + WNAME[wid];
+    DS.sfx.tap();
+  };
+  axesBox.appendChild(wb);
+  var mb = document.createElement('button');
+  mb.type = 'button'; mb.className = 'sbtn on'; mb.innerHTML = '🪞 거울';
+  mb.onclick = function(){ mirror = !mirror; mb.classList.toggle('on', mirror); DS.sfx.tap(); redraw(); };
+  axesBox.appendChild(mb);
+
+  /* ---------- 그리기 ---------- */
+  function background(){
+    var g = c.createRadialGradient(CX, CY, 10, CX, CY, LH*0.75);
+    g.addColorStop(0, 'rgba(28,22,58,.95)'); g.addColorStop(1, 'rgba(5,5,12,1)');
+    c.fillStyle = '#05050c'; c.fillRect(0, 0, LW, LH);
+    c.fillStyle = g; c.fillRect(0, 0, LW, LH);
+    // 중심 안내
+    c.strokeStyle = 'rgba(150,150,230,.14)'; c.lineWidth = 1;
+    c.beginPath(); c.arc(CX, CY, Math.min(LW,LH)*0.46, 0, 6.2832); c.stroke();
+    c.beginPath(); c.arc(CX, CY, Math.min(LW,LH)*0.24, 0, 6.2832); c.stroke();
+    c.beginPath(); c.moveTo(CX, CY-8); c.lineTo(CX, CY+8); c.stroke();
+    c.beginPath(); c.moveTo(CX-8, CY); c.lineTo(CX+8, CY); c.stroke();
+  }
+
+  function drawSeg(pts, col, width, alpha){
+    var n = axes * (mirror ? 2 : 1);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for(var k = 0; k < n; k++){
+      var mirrored = k >= axes;
+      var a = (2*Math.PI / axes) * (k % axes);
+      var ca = Math.cos(a), sa = Math.sin(a);
+      c.beginPath();
+      for(var i = 0; i < pts.length; i++){
+        var x = pts[i][0] - CX, y = pts[i][1] - CY;
+        if(mirrored) x = -x;
+        var rx = x*ca - y*sa, ry = x*sa + y*ca;
+        var px = CX + rx, py = CY + ry;
+        if(i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.strokeStyle = col;
+      c.globalAlpha = alpha == null ? 1 : alpha;
+      c.lineWidth = width;
+      c.shadowColor = col; c.shadowBlur = 10;
+      c.stroke();
+    }
+    c.globalAlpha = 1; c.shadowBlur = 0;
+  }
+
+  function redraw(){
+    background();
+    strokes.forEach(function(s){ drawSeg(s.pts, s.col, s.w); });
+    if(cur) drawSeg(cur.pts, cur.col, cur.w);
+    DS.$('#st').textContent = strokes.length;
+  }
+
+  function pt(e){ var p = V.pt(e); return [p.x, p.y]; }
+
+  cv.addEventListener('pointerdown', function(e){
+    try { cv.setPointerCapture(e.pointerId); } catch(_){}
+    drawing = true;
+    cur = { col: color, w: WIDTHS[wid], pts: [pt(e)] };
+    DS.sfx.tap();
+    redraw();
+  });
+  cv.addEventListener('pointermove', function(e){
+    if(!drawing || !cur) return;
+    var p = pt(e), last = cur.pts[cur.pts.length-1];
+    if(Math.hypot(p[0]-last[0], p[1]-last[1]) < 1.6) return;
+    cur.pts.push(p);
+    if(cur.pts.length > 1500) cur.pts.shift();
+    // 마지막 구간만 다시 그리기(전체 다시 그리지 않음)
+    var tail = cur.pts.slice(Math.max(0, cur.pts.length - 2));
+    drawSeg(tail, cur.col, cur.w);
+  });
+  cv.addEventListener('pointerup', function(){
+    if(!drawing) return;
+    drawing = false;
+    if(cur && cur.pts.length > 1){ strokes.push(cur); if(strokes.length > 150) strokes.shift(); }
+    cur = null;
+    redraw();
+  });
+  cv.addEventListener('pointercancel', function(){ drawing = false; cur = null; redraw(); });
+
+  DS.$('#undo').onclick = function(){ strokes.pop(); DS.sfx.tap(); redraw(); };
+  DS.$('#clear').onclick = function(){
+    if(!strokes.length) return;
+    strokes = []; cur = null; DS.sfx.bad(); redraw();
+    DS.toast('다 지웠어요', 800);
+  };
+  DS.$('#save').onclick = function(){
+    try{
+      // 고해상도로 다시 그리기
+      var W = 1080, H = Math.round(1080 * LH / LW);
+      var tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H;
+      var tc = tmp.getContext('2d');
+      var k = W / LW;
+      tc.fillStyle = '#05050c'; tc.fillRect(0, 0, W, H);
+      var grd = tc.createRadialGradient(CX*k, CY*k, 10, CX*k, CY*k, LH*0.75*k);
+      grd.addColorStop(0, 'rgba(28,22,58,.95)'); grd.addColorStop(1, 'rgba(5,5,12,1)');
+      tc.fillStyle = grd; tc.fillRect(0, 0, W, H);
+      var n = axes * (mirror ? 2 : 1);
+      strokes.forEach(function(s){
+        for(var q = 0; q < n; q++){
+          var mir = q >= axes, ang = (2*Math.PI/axes) * (q % axes);
+          var ca = Math.cos(ang), sa = Math.sin(ang);
+          tc.beginPath();
+          for(var i = 0; i < s.pts.length; i++){
+            var x = s.pts[i][0]-CX, y = s.pts[i][1]-CY;
+            if(mir) x = -x;
+            var rx = x*ca - y*sa, ry = x*sa + y*ca;
+            var px = CX + rx, py = CY + ry;
+            if(i === 0) tc.moveTo(px*k, py*k); else tc.lineTo(px*k, py*k);
+          }
+          tc.strokeStyle = s.col; tc.lineWidth = s.w * k; tc.lineCap = 'round'; tc.lineJoin = 'round';
+          tc.shadowColor = s.col; tc.shadowBlur = 18; tc.stroke();
+        }
+      });
+      var url = tmp.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = url; a.download = 'ds-symmetry-' + axes + 'axis.png';
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ document.body.removeChild(a); }, 1200);
+      DS.sfx.ok(); DS.toast('PNG로 저장했어요', 1200);
+    }catch(err){
+      DS.toast('저장이 막혔어요 — 화면을 캡처해 주세요', 1600);
+    }
+  };
+
+  window.__sym = {
+    state: function(){ return { axes:axes, mirror:mirror, strokes:strokes.length, width:WIDTHS[wid] }; },
+    setAxes: function(n){ axes = n; redraw(); },
+    /* 테스트: 점 목록으로 한 획 긋기 */
+    stroke: function(pts, col, w){
+      strokes.push({ pts: pts, col: col || color, w: w || WIDTHS[wid] });
+      redraw(); return strokes.length;
+    },
+    clear: function(){ strokes = []; redraw(); }
+  };
+  V.onresize = function(){ redraw(); };
+  background();
+  redraw();
+  requestAnimationFrame(function(){ redraw(); });
+})();
+</script>
+<script src="rest.js?v=45"></script>
+</body>
+</html>

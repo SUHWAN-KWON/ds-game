@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<link rel="icon" href="data:,">
+<title>DS 궤도 실험실</title>
+<link rel="stylesheet" href="ds-core.css?v=45">
+<style>
+  .chips2{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:1px 0}
+  .chips2::-webkit-scrollbar{display:none}
+  .pbtn{flex:0 0 auto;height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:#cfcdf0;font-family:var(--kor);font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .pbtn.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 0 14px rgba(62,240,221,.4)}
+  .pbtn:active{transform:translateY(1px)}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<div class="ds-app">
+  <header class="ds-top"><h1>DS 궤도 실험실</h1></header>
+  <div class="ds-stats">
+    <div class="ds-st"><small>장면</small><b id="sc" class="neon">쌍성계</b></div>
+    <div class="ds-st"><small>발사체</small><b id="pn">0</b></div>
+    <div class="ds-st"><small>시간</small><b id="tm" class="gold">0.0s</b></div>
+  </div>
+  <div class="ds-stage"><canvas id="cv"></canvas></div>
+  <div class="chips2" id="presets"></div>
+  <div class="ds-bar">
+    <button class="ds-btn ghost" id="pause" type="button">⏸ 멈춤</button>
+    <button class="ds-btn ghost" id="clear" type="button">궤적 지우기</button>
+    <button class="ds-btn" id="reset" type="button">처음부터</button>
+  </div>
+  <div class="ds-bar">
+    <button class="ds-btn violet wide" id="addMode" type="button">🪐 행성 놓기</button>
+  </div>
+  <div class="ds-hint" id="hint">빈 곳을 <b>끌었다 놓으면</b> 그 방향으로 발사체가 날아가요 · 행성의 중력이 궤적을 휘게 합니다</div>
+</div>
+<div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
+<script>document.getElementById('backLink').href='index.html'+location.search;</script>
+<script src="ds-core.js?v=45"></script>
+<script>
+(function(){
+  'use strict';
+  var cv = DS.$('#cv'), V = DS.view(cv, 360, 470), c = V.ctx;
+  var LW = 360, LH = 470;
+  var G = 1400;                    // 중력 상수(화면 좌표 기준, 감각에 맞춰 조정)
+  var SOFT = 160;                  // 특이점 완화
+  var MAXP = 8, TRAIL = 220;
+
+  var bodies = [], shots = [], t = 0, paused = false, addMode = false;
+  var dragFrom = null, dragTo = null, simT = 0, lastFrame = 0;
+  var scene = 0, shotCount = 0;
+  var SCENES = [
+    { id:'binary', name:'쌍성계', hint:'두 별이 서로를 돌고 있어요 · 가운데를 지나는 궤적을 그려 보세요' },
+    { id:'solar',  name:'태양계', hint:'가운데 태양 둘레를 행성들이 돌아요 · 바깥 궤도에 발사체를 얹어 보세요' },
+    { id:'swing',  name:'스윙바이', hint:'움직이는 큰 행성 뒤로 지나가면 속도가 붙어요(중력 도움!)' },
+    { id:'empty',  name:'빈 우주', hint:'행성을 놓고 원하는 궤도를 직접 만들어 보세요' }
+  ];
+
+  function body(x, y, m, vx, vy, col, r){
+    return { x:x, y:y, vx:vx||0, vy:vy||0, m:m, col:col || '#ffd23f', r:r || Math.max(7, Math.sqrt(m)*0.9), trail:[] };
+  }
+  function setScene(k){
+    scene = k; t = 0; shots = []; dragFrom = dragTo = null; paused = false; addMode = false;
+    DS.$('#addMode').classList.remove('sel');
+    DS.$('#pause').textContent = '⏸ 멈춤';
+    var s = SCENES[k];
+    DS.$('#sc').textContent = s.name;
+    DS.$('#hint').innerHTML = s.hint;
+    if(s.id === 'binary'){
+      var r = 36, m = 220, v = Math.sqrt(G*m/(4*r));
+      bodies = [
+        body(180 - r, 235, m, 0, -v, '#ffd23f', 20),
+        body(180 + r, 235, m, 0,  v, '#ff9f43', 20)
+      ];
+    } else if(s.id === 'solar'){
+      bodies = [ body(180, 235, 900, 0, 0, '#ffd23f', 26) ];
+      [[55, '#3ef0dd'], [85, '#b06bff'], [122, '#5df08a']].forEach(function(p, i){
+        var R = p[0], vv = Math.sqrt(G*900/R);
+        bodies.push(body(180 + R, 235, 2, 0, -vv, p[1], 8));
+      });
+    } else if(s.id === 'swing'){
+      bodies = [
+        body(255, 300, 700, 0, -46, '#ff9f43', 26),
+        body(70, 120, 420, 0, 0, '#ffd23f', 18)
+      ];
+    } else {
+      bodies = [];
+    }
+    updateHud(); draw();
+  }
+
+  function accel(x, y, ignore){
+    var ax = 0, ay = 0;
+    for(var i = 0; i < bodies.length; i++){
+      var b = bodies[i];
+      var dx = b.x - x, dy = b.y - y;
+      var d2 = dx*dx + dy*dy + SOFT;
+      var inv = G * b.m / (d2 * Math.sqrt(d2));
+      ax += dx * inv; ay += dy * inv;
+    }
+    return [ax, ay];
+  }
+
+  function stepPhysics(dt){
+    // 천체(발사체의 영향을 받지 않는 고정 질량)
+    for(var i = 0; i < bodies.length; i++){
+      var b = bodies[i], a = [0, 0];
+      for(var j = 0; j < bodies.length; j++){
+        if(i === j) continue;
+        var o = bodies[j], dx = o.x-b.x, dy = o.y-b.y, d2 = dx*dx+dy*dy+SOFT;
+        var inv = G*o.m/(d2*Math.sqrt(d2));
+        a[0] += dx*inv; a[1] += dy*inv;
+      }
+      b.vx += a[0]*dt; b.vy += a[1]*dt;
+      b.x += b.vx*dt; b.y += b.vy*dt;
+    }
+    // 발사체
+    for(var k = shots.length - 1; k >= 0; k--){
+      var s = shots[k], ac = accel(s.x, s.y);
+      s.vx += ac[0]*dt; s.vy += ac[1]*dt;
+      s.x += s.vx*dt; s.y += s.vy*dt;
+      if(!s.trail.length || Math.hypot(s.x - s.trail[s.trail.length-1][0], s.y - s.trail[s.trail.length-1][1]) > 2.4){
+        s.trail.push([s.x, s.y]);
+        if(s.trail.length > TRAIL) s.trail.shift();
+      }
+      // 천체 충돌
+      var hit = false;
+      for(var q = 0; q < bodies.length; q++){
+        var bb = bodies[q];
+        if(Math.hypot(bb.x - s.x, bb.y - s.y) < bb.r + 3){ hit = true; DS.sfx.boom(); break; }
+      }
+      if(hit || s.x < -260 || s.x > LW+260 || s.y < -260 || s.y > LH+260){
+        if(!hit && Math.random() < .5) { /* 화면 밖으로 멀리 */ }
+        shots.splice(k, 1);
+      }
+      if(shots.length > MAXP) shots.shift();
+    }
+    t += dt;
+  }
+
+  function predict(x0, y0, vx, vy){
+    var px = x0, py = y0, pts = [[px, py]];
+    var dt = 1/90;
+    for(var i = 0; i < 260; i++){
+      var a = accel(px, py);
+      vx += a[0]*dt; vy += a[1]*dt;
+      px += vx*dt; py += vy*dt;
+      if(i % 3 === 0) pts.push([px, py]);
+      if(px < -40 || px > LW+40 || py < -40 || py > LH+40) break;
+    }
+    return pts;
+  }
+
+  function draw(){
+    V.begin('#05050c');
+    var g = c.createRadialGradient(LW*0.5, LH*0.45, 20, LW*0.5, LH*0.45, LH*0.9);
+    g.addColorStop(0, 'rgba(30,20,64,.9)'); g.addColorStop(1, 'rgba(4,4,10,1)');
+    c.fillStyle = g; c.fillRect(0, 0, LW, LH);
+    // 별
+    var seed = 12345;
+    function rnd(){ seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+    c.fillStyle = 'rgba(255,255,255,.5)';
+    for(var i = 0; i < 70; i++){
+      var x = rnd()*LW, y = rnd()*LH, r = rnd()*1.3 + 0.3;
+      c.globalAlpha = 0.15 + rnd()*0.5;
+      c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill();
+    }
+    c.globalAlpha = 1;
+
+    // 궤적
+    shots.forEach(function(s){
+      if(s.trail.length < 2) return;
+      for(var i = 1; i < s.trail.length; i++){
+        var a = i / s.trail.length;
+        c.strokeStyle = 'rgba(62,240,221,' + (0.12 + a*0.55) + ')';
+        c.lineWidth = 1 + a*1.8;
+        c.beginPath(); c.moveTo(s.trail[i-1][0], s.trail[i-1][1]); c.lineTo(s.trail[i][0], s.trail[i][1]); c.stroke();
+      }
+    });
+
+    // 천체
+    bodies.forEach(function(b){
+      var rg = c.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r*2.4);
+      rg.addColorStop(0, '#ffffff'); rg.addColorStop(.35, b.col); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = rg;
+      c.beginPath(); c.arc(b.x, b.y, b.r*2.4, 0, 6.2832); c.fill();
+      c.beginPath(); c.arc(b.x, b.y, b.r, 0, 6.2832);
+      c.fillStyle = b.col; c.shadowColor = b.col; c.shadowBlur = 18; c.fill(); c.shadowBlur = 0;
+    });
+
+    // 발사체
+    shots.forEach(function(s){
+      c.beginPath(); c.arc(s.x, s.y, 4.2, 0, 6.2832);
+      c.fillStyle = '#eafffd'; c.shadowColor = '#3ef0dd'; c.shadowBlur = 14; c.fill(); c.shadowBlur = 0;
+      c.beginPath(); c.arc(s.x, s.y, 8, 0, 6.2832);
+      c.strokeStyle = 'rgba(62,240,221,.5)'; c.lineWidth = 1.4; c.stroke();
+    });
+
+    // 조준
+    if(dragFrom && dragTo){
+      var vx = (dragTo.x - dragFrom.x) * 2.1, vy = (dragTo.y - dragFrom.y) * 2.1;
+      var pts = predict(dragFrom.x, dragFrom.y, vx, vy);
+      c.setLineDash([3, 5]); c.strokeStyle = 'rgba(255,210,63,.75)'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+      for(var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+      c.stroke(); c.setLineDash([]);
+      c.strokeStyle = 'rgba(255,210,63,.95)'; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(dragFrom.x, dragFrom.y); c.lineTo(dragTo.x, dragTo.y); c.stroke();
+      c.beginPath(); c.arc(dragFrom.x, dragFrom.y, 6, 0, 6.2832);
+      c.fillStyle = '#ffd23f'; c.fill();
+    }
+
+    if(!bodies.length && !shots.length){
+      c.fillStyle = 'rgba(143,141,184,.85)'; c.font = 'bold 13px sans-serif'; c.textAlign = 'center';
+      c.fillText('행성을 놓고 발사체를 쏘아 보세요', LW/2, LH/2 - 12);
+      c.fillStyle = 'rgba(111,109,160,.9)'; c.font = 'bold 11.5px sans-serif';
+      c.fillText('아래 「행성 놓기」 → 빈 곳 톡', LW/2, LH/2 + 8);
+    }
+    if(paused){
+      c.fillStyle = 'rgba(4,4,12,.35)'; c.fillRect(0, 0, LW, LH);
+      c.fillStyle = '#ffd23f'; c.font = 'bold 16px sans-serif'; c.textAlign = 'center';
+      c.fillText('⏸ 멈춤', LW/2, LH/2);
+    }
+  }
+
+  function updateHud(){
+    DS.$('#pn').textContent = shots.length;
+    DS.$('#tm').textContent = t.toFixed(1) + 's';
+  }
+
+  /* ---------- 입력 ---------- */
+  cv.addEventListener('pointerdown', function(e){
+    var p = V.pt(e);
+    if(addMode){
+      bodies.push(body(p.x, p.y, 260, 0, 0, DS.pick(['#3ef0dd','#b06bff','#5df08a','#ff5d73','#ff9f43'])));
+      DS.sfx.ok(); updateHud(); draw(); return;
+    }
+    dragFrom = { x:p.x, y:p.y }; dragTo = { x:p.x, y:p.y };
+    try { cv.setPointerCapture(e.pointerId); } catch(_){}
+  });
+  cv.addEventListener('pointermove', function(e){
+    if(!dragFrom || addMode) return;
+    var p = V.pt(e); dragTo = { x:p.x, y:p.y }; draw();
+  });
+  cv.addEventListener('pointerup', function(){
+    if(!dragFrom || addMode){ dragFrom = dragTo = null; return; }
+    var vx = (dragTo.x - dragFrom.x) * 2.1, vy = (dragTo.y - dragFrom.y) * 2.1;
+    if(Math.hypot(vx, vy) > 14){
+      shots.push({ x:dragFrom.x, y:dragFrom.y, vx:vx, vy:vy, trail:[[dragFrom.x, dragFrom.y]] });
+      shotCount++;
+      if(shots.length > MAXP) shots.shift();
+      DS.sfx.pop();
+      DS.toast('발사! 속도 ' + Math.round(Math.hypot(vx, vy)) + ' px/s', 800);
+    }
+    dragFrom = dragTo = null;
+    updateHud(); draw();
+  });
+
+  DS.$('#presets').innerHTML = SCENES.map(function(s, i){
+    return '<button class="pbtn' + (i === 0 ? ' on' : '') + '" data-i="' + i + '" type="button">' + s.name + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(DS.$('#presets').children, function(b){
+    b.onclick = function(){
+      Array.prototype.forEach.call(DS.$('#presets').children, function(x){ x.classList.remove('on'); });
+      b.classList.add('on'); setScene(+b.dataset.i); DS.sfx.click();
+    };
+  });
+  DS.$('#pause').onclick = function(){
+    paused = !paused;
+    DS.$('#pause').textContent = paused ? '▶ 재생' : '⏸ 멈춤';
+    DS.sfx.tap(); draw();
+  };
+  DS.$('#clear').onclick = function(){ shots = []; updateHud(); draw(); DS.sfx.tap(); };
+  DS.$('#reset').onclick = function(){ setScene(scene); DS.sfx.bad(); };
+  DS.$('#addMode').onclick = function(){
+    addMode = !addMode;
+    DS.$('#addMode').textContent = addMode ? '🪐 놓는 중… (끄기)' : '🪐 행성 놓기';
+    DS.$('#addMode').classList.toggle('sel', addMode);
+    DS.sfx.click();
+  };
+
+  function loop(ts){
+    if(!lastFrame) lastFrame = ts;
+    var dt = Math.min(0.05, (ts - lastFrame) / 1000);
+    lastFrame = ts;
+    if(!paused){
+      var acc = 0, h = 1/120;
+      acc = dt;
+      var n = Math.min(6, Math.ceil(acc / h));
+      for(var i = 0; i < n; i++) stepPhysics(acc / n);
+    }
+    updateHud();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  window.__pend = {
+    scene: function(k){ setScene(k); Array.prototype.forEach.call(DS.$('#presets').children, function(x, i){ x.classList.toggle('on', i === k); }); },
+    launch: function(x, y, vx, vy){ shots.push({ x:x, y:y, vx:vx, vy:vy, trail:[[x,y]] }); updateHud(); draw(); },
+    state: function(){ return { scene:SCENES[scene].id, bodies:bodies.length, shots:shots.length, t:+t.toFixed(2), paused:paused, addMode:addMode }; },
+    bodies: function(){ return bodies.map(function(b){ return { x:+b.x.toFixed(1), y:+b.y.toFixed(1), m:b.m, vx:+b.vx.toFixed(1), vy:+b.vy.toFixed(1) }; }); },
+    step: function(n){ for(var i = 0; i < (n||60); i++) stepPhysics(1/120); updateHud(); draw(); }
+  };
+  V.onresize = function(){ draw(); };
+  setScene(0);
+  requestAnimationFrame(loop);
+})();
+</script>
+<script src="rest.js?v=45"></script>
+</body>
+</html>

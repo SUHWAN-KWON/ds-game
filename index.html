@@ -33,7 +33,7 @@
   }
   main{
     position:relative;max-width:600px;margin:0 auto;
-    padding:calc(30px + env(safe-area-inset-top)) 14px calc(28px + env(safe-area-inset-bottom));
+    padding:calc(26px + env(safe-area-inset-top)) 14px calc(26px + env(safe-area-inset-bottom));
   }
   .logo{display:grid;grid-template-columns:repeat(2,12px);gap:3px;margin:0 auto 12px;width:max-content}
   .logo i{width:12px;height:12px;border-radius:3px;box-shadow:0 0 8px currentColor}
@@ -42,50 +42,86 @@
   .logo i:nth-child(3){background:#ffd23f;color:#ffd23f}
   .logo i:nth-child(4){background:#ff5d73;color:#ff5d73}
   h1{
-    margin:0;text-align:center;font-size:clamp(38px,11vw,56px);font-weight:900;letter-spacing:.08em;
+    margin:0;text-align:center;font-size:clamp(36px,10.5vw,54px);font-weight:900;letter-spacing:.08em;
     color:#f4f2ff;text-shadow:0 0 14px rgba(62,240,221,.6),0 0 34px rgba(176,107,255,.45);
   }
   .tag{text-align:center;margin:9px 0 0;font-size:15px;font-weight:800;letter-spacing:.02em;color:#ffd23f;text-shadow:0 0 12px rgba(255,210,63,.45)}
   .tag small{display:block;margin-top:3px;font-size:12px;font-weight:600;color:#b9b6e8;text-shadow:none}
-  .sub{text-align:center;color:var(--dim);font-size:13px;margin:7px 0 16px}
+  .sub{text-align:center;color:var(--dim);font-size:13px;margin:8px 0 18px}
   .sub b{color:#fff}
+  .sub .pick{color:#cfcdf0}
 
-  /* genre tabs */
-  .tabs{
-    position:sticky;top:0;z-index:30;display:flex;gap:7px;overflow-x:auto;padding:9px 2px 10px;margin:0 -14px 6px;
-    padding-left:14px;padding-right:14px;scrollbar-width:none;
-    background:linear-gradient(180deg,rgba(8,8,15,.97),rgba(8,8,15,.86) 70%,rgba(8,8,15,0));
+  /* ---------- 장르 그룹 첫 화면 ---------- */
+  #groups{display:grid;grid-template-columns:1fr;gap:13px}
+  .gcard{
+    position:relative;display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;
+    padding:18px 16px;border-radius:22px;border:1px solid var(--g);
+    background:
+      radial-gradient(120% 150% at 0% 0%, var(--gs, rgba(62,240,221,.2)) 0%, rgba(0,0,0,0) 62%),
+      linear-gradient(180deg, rgba(36,34,70,.95), rgba(14,13,30,.96));
+    box-shadow:0 5px 0 rgba(0,0,0,.45), 0 0 26px -10px var(--g), inset 0 1px 0 rgba(255,255,255,.08);
+    color:var(--ink);font-family:var(--kor);
+    transition:transform .1s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  .gcard:hover{transform:translateY(-2px);box-shadow:0 7px 0 rgba(0,0,0,.45), 0 0 38px -8px var(--g), inset 0 1px 0 rgba(255,255,255,.1)}
+  .gcard:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.45), 0 0 24px -10px var(--g)}
+  .gem{
+    flex:0 0 auto;width:66px;height:66px;border-radius:20px;display:grid;place-items:center;font-size:34px;line-height:1;
+    background:radial-gradient(circle at 50% 28%, rgba(255,255,255,.16), rgba(8,8,18,.92) 76%);
+    border:2px solid var(--g);box-shadow:0 0 20px -4px var(--g), inset 0 0 20px rgba(255,255,255,.05);
+  }
+  .gtxt{min-width:0;flex:1 1 auto}
+  .gname{display:block;font-size:20px;font-weight:900;letter-spacing:.01em;color:#fff;text-shadow:0 0 16px var(--g)}
+  .gkk{display:block;margin-top:4px;font-size:12.5px;font-weight:700;color:#b9b6e8}
+  .gprev{display:block;margin-top:8px;font-size:15px;letter-spacing:.18em;filter:grayscale(.15);opacity:.9;white-space:nowrap;overflow:hidden}
+  .gnum{flex:0 0 auto;text-align:center;min-width:52px}
+  .gnum b{display:block;font:900 28px/1 var(--mono);color:var(--g);text-shadow:0 0 16px var(--g)}
+  .gnum small{display:block;margin-top:3px;font-size:10.5px;font-weight:800;color:var(--dim)}
+  .gtail{flex:0 0 auto;font-size:22px;font-weight:900;color:var(--g);opacity:.75;margin-left:-4px}
+  .newdot{position:absolute;top:11px;right:12px;display:flex;align-items:center;gap:4px;
+    font:900 10px var(--mono);letter-spacing:.08em;color:#1a1000;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    padding:3px 7px;border-radius:999px;box-shadow:0 0 12px rgba(255,210,63,.55)}
+  /* 위에서 뉴 배지를 오른쪽 위에 겹치지 않게 */
+  .gcard .newdot{top:9px;right:10px}
+
+  /* ---------- 그룹 안 게임 목록 ---------- */
+  #list{display:none}
+  #list.show{display:block}
+  .topbar{
+    position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:8px;
+    margin:0 -14px 12px;padding:9px 14px 10px;
+    background:linear-gradient(180deg,rgba(8,8,15,.98),rgba(8,8,15,.9) 72%,rgba(8,8,15,0));
     backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   }
-  .tabs::-webkit-scrollbar{display:none}
-  .tab{
-    flex:0 0 auto;display:flex;align-items:center;gap:5px;height:36px;padding:0 13px;border-radius:999px;cursor:pointer;
-    border:1px solid var(--line);background:rgba(255,255,255,.05);color:#cfcdf0;
-    font-family:var(--kor);font-size:13px;font-weight:800;white-space:nowrap;
-    transition:border-color .15s,background .15s,color .15s;
+  .backall{
+    flex:0 0 auto;display:flex;align-items:center;gap:5px;height:38px;padding:0 14px;border-radius:999px;cursor:pointer;
+    border:1px solid rgba(255,210,63,.5);background:rgba(255,210,63,.1);color:#ffe071;
+    font-family:var(--kor);font-size:13.5px;font-weight:900;white-space:nowrap;
   }
-  .tab .n{font:800 10.5px var(--mono);padding:1px 5px;border-radius:999px;background:rgba(255,255,255,.1);color:#b9b6e8}
-  .tab.on{color:#07070d;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 0 16px rgba(62,240,221,.45)}
-  .tab.on .n{background:rgba(4,18,15,.22);color:#04120f}
-  .tab[data-g="arcade"]{--g:#3ef0dd}
-  .tab[data-g="puzzle"]{--g:#b06bff}
-  .tab[data-g="board"]{--g:#ffd23f}
-  .tab[data-g="create"]{--g:#5df08a}
-  .tab[data-g="party"]{--g:#ff5d73}
-  .tab[data-g]:not(.on):hover{border-color:var(--g);color:#fff}
+  .backall:active{transform:translateY(1px)}
+  .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0;padding:2px 0}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:0 0 auto;height:34px;padding:0 11px;border-radius:999px;cursor:pointer;white-space:nowrap;
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:#cfcdf0;
+    font-family:var(--kor);font-size:12.5px;font-weight:800;transition:border-color .15s,color .15s,background .15s;
+  }
+  .chip .n{font:800 10px var(--mono);opacity:.75;margin-left:3px}
+  .chip:hover{border-color:var(--g);color:#fff}
+  .chip.on{color:#07070d;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent;box-shadow:0 0 16px rgba(62,240,221,.45)}
+  .chip.on .n{opacity:.7;color:#04120f}
 
-  section.sec{margin:0 0 22px}
-  .sec-h{display:flex;align-items:center;gap:9px;margin:14px 2px 10px}
-  .sec-h .em{font-size:19px;line-height:1;filter:drop-shadow(0 0 8px var(--g))}
-  .sec-h h2{margin:0;font-size:16px;font-weight:900;letter-spacing:.02em;color:#fff;white-space:nowrap}
+  .sec-h{display:flex;align-items:center;gap:9px;margin:2px 2px 12px;--g:#3ef0dd}
+  .sec-h .em{font-size:22px;line-height:1;filter:drop-shadow(0 0 8px var(--g))}
+  .sec-h h2{margin:0;font-size:18px;font-weight:900;letter-spacing:.02em;color:#fff;white-space:nowrap}
   .sec-h .c{font:800 11px var(--mono);color:var(--g);padding:2px 7px;border-radius:999px;border:1px solid var(--g);opacity:.9}
   .sec-h .ln{flex:1;height:1px;background:linear-gradient(90deg,var(--g),rgba(255,255,255,0))}
-  .sec-h .kk{font-size:11px;color:var(--dim);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .sec-h .kk{font-size:11.5px;color:var(--dim);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   @media (max-width:520px){.sec-h .kk{display:none}}
 
   .grid{display:grid;grid-template-columns:1fr;gap:10px}
   .card{
-    display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:16px;text-decoration:none;color:inherit;
+    position:relative;display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:16px;text-decoration:none;color:inherit;
     background:linear-gradient(180deg,rgba(36,34,70,.9),rgba(16,15,32,.92));border:1px solid var(--line);
     box-shadow:0 3px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);
     transition:transform .08s ease,border-color .15s ease,box-shadow .15s ease;
@@ -98,25 +134,32 @@
     border:1px solid var(--g);box-shadow:0 0 12px -3px var(--g),inset 0 0 16px rgba(255,255,255,.04);
   }
   .txt{min-width:0}
-  .txt b{display:block;font-size:16.5px;font-weight:900;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .txt b{display:flex;align-items:center;gap:6px;font-size:16.5px;font-weight:900;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .txt b .nw{flex:0 0 auto;font:900 9.5px var(--mono);letter-spacing:.06em;color:#1a1000;background:linear-gradient(180deg,#ffe071,#f5b81c);padding:2px 5px;border-radius:6px}
   .txt span{display:block;font-size:12px;color:var(--dim);margin-top:3px;line-height:1.4}
   .txt span i{font-style:normal;color:var(--g);opacity:.85}
   .go{margin-left:auto;font-size:20px;color:var(--g);opacity:.8;flex:0 0 auto}
-  .empty{padding:40px 0;text-align:center;color:var(--dim);font-size:14px}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:24px;line-height:1.7}
   footer b{color:#8f8db8}
 
+  @media (min-width:560px){
+    #groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .gcard{padding:20px 18px;min-height:126px}
+    .gem{width:70px;height:70px;font-size:36px}
+    .gname{font-size:21px}
+  }
   @media (min-width:720px){
     main{max-width:1040px;padding-left:22px;padding-right:22px}
-    .tabs{margin:0 -22px 4px;padding-left:22px;padding-right:22px}
+    .topbar{margin:0 -22px 12px;padding-left:22px;padding-right:22px}
     .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .card{padding:13px 14px}
     .icon{width:58px;height:58px;font-size:28px}
   }
   @media (min-width:1060px){
     main{max-width:1180px}
+    #groups{grid-template-columns:repeat(3,minmax(0,1fr))}
     .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-    h1{font-size:60px}
+    h1{font-size:58px}
   }
 </style>
 </head>
@@ -125,10 +168,17 @@
   <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <h1>DS GAMES</h1>
   <p class="tag">🕹️ 대성이네 오락실 · 입장료 0원!<small>숙제는 잠깐 미뤄 두고… 딱 한 판만 하는 거예요 😉</small></p>
-  <p class="sub">장르를 골라 보세요 · 모두 <b id="total">49</b>개 게임</p>
+  <p class="sub" id="sub">장르를 골라 보세요 · 모두 <b>53</b>개 게임</p>
 
-  <nav class="tabs" id="tabs" aria-label="장르 필터"></nav>
-  <div id="sections"></div>
+  <div id="groups" aria-label="장르 그룹"></div>
+
+  <div id="list">
+    <div class="topbar">
+      <button class="backall" id="backall" type="button">← 전체 장르</button>
+      <div class="chips" id="chips"></div>
+    </div>
+    <section id="gamesec"></section>
+  </div>
 
   <footer id="ver">DS GAMES</footer>
 </main>
@@ -169,7 +219,9 @@
     {f:'nonogram.html',   g:'puzzle', i:'🔳', t:'DS 노노그램',    d:'가로·세로 숫자 힌트만 보고<br>칸을 칠해 그림을 완성해요'},
     {f:'pipes.html',      g:'puzzle', i:'🔧', t:'DS 파이프 연결', d:'타일을 돌려 시작점에서 끝점까지<br>물길을 이어요'},
     {f:'puzzle15.html',   g:'puzzle', i:'🔢', t:'DS 15퍼즐',      d:'숫자를 밀어 순서대로!<br>3×3 · 4×4 선택'},
-    {f:'oneline.html',    g:'puzzle', i:'✏️', t:'DS 한붓그리기',  d:'모든 선을 한 번씩만 지나<br>도형을 완성해요'},
+    {f:'oneline.html',    g:'puzzle', i:'✏️', t:'DS 한붓그리기',  d:'모든 선을 한 번씩만 지나<br>도형을 완성해요 (25단계)'},
+    {f:'tangram.html',    g:'puzzle', i:'🧩', t:'DS 칠교놀이',    d:'일곱 조각을 돌리고 뒤집어<br>실루엣을 꼭 맞춰요 (10단계)', nw:1},
+    {f:'lightsout.html',  g:'puzzle', i:'💡', t:'DS 불 끄기',     d:'한 칸을 누르면 십자로 불이 반전<br>모든 불을 끄면 성공 (15단계)', nw:1},
     {f:'watersort.html',  g:'puzzle', i:'🧪', t:'DS 워터 소트',   d:'시험관 색 물감을 옮겨<br>같은 색끼리 모아요'},
     {f:'stroop.html',     g:'puzzle', i:'🎨', t:'DS 색깔 착시',   d:'글자 뜻이 아니라 글자 색을<br>빠르게 고르는 두뇌 테스트'},
 
@@ -190,6 +242,8 @@
     {f:'beatmaker.html',  g:'create', i:'🥁', t:'DS 비트 메이커', d:'16스텝 드럼·신스 패드로<br>나만의 비트를 만들어요'},
     {f:'pixelart.html',   g:'create', i:'🖼️', t:'DS 도트 스튜디오', d:'16×16 도트 그림을 그리고<br>PNG로 저장·움직여 봐요'},
     {f:'paperplane.html', g:'create', i:'✈️', t:'DS 종이비행기',  d:'각도·파워·바람을 계산해<br>목표 지점에 착지시켜요'},
+    {f:'pendulum.html',   g:'create', i:'🪐', t:'DS 궤도 실험실', d:'항성·행성을 놓고 발사체를 쏘아<br>공전·스윙바이 궤적을 그려요', nw:1},
+    {f:'symmetry.html',   g:'create', i:'❄️', t:'DS 대칭 아트',   d:'4·6·8·12축 만화경에 그려<br>네온 대칭 그림을 만들어요', nw:1},
 
     /* 🎯 파티 · 한판 승부 */
     {f:'roulette.html',   g:'party', i:'🎡', t:'DS 회전판',       d:'0점부터 100점까지 돌려서<br>점수판에 점수를 쌓아요'},
@@ -204,65 +258,129 @@
     {f:'fishing.html',    g:'party', i:'🎣', t:'DS 타이밍 낚시',  d:'찌가 푹 잠기는 순간 낚아채기!<br>물고기 도감을 모아요'}
   ];
 
-  var tabs = document.getElementById('tabs'), box = document.getElementById('sections');
-  document.getElementById('total').textContent = GAMES.length;
+  var TYPE_KEY = 'dsGenreView';   // session: 게임 갔다 ← 목록으로 돌아와도 그룹 유지
+  var $ = function(s){ return document.querySelector(s); };
+  var groupsEl = $('#groups'), listEl = $('#list'), chipsEl = $('#chips'), secEl = $('#gamesec'), subEl = $('#sub');
+  function subAll(){ subEl.innerHTML = '장르를 골라 보세요 · 모두 <b>' + GAMES.length + '</b>개 게임'; }
+  subAll();
 
-  function tab(id, em, name, n){
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'tab'; b.dataset.g = id;
-    b.innerHTML = (em ? '<span>' + em + '</span>' : '') + name + '<span class="n">' + n + '</span>';
-    b.addEventListener('click', function(){ setFilter(id); });
-    return b;
+  function hexA(hex, a){
+    var h = hex.replace('#', '');
+    if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+    var n = parseInt(h, 16);
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
   }
-  var allTab = tab('all', '🕹️', '전체', GAMES.length);
-  allTab.classList.add('on');
-  tabs.appendChild(allTab);
+  function byGenre(id){
+    return GAMES.filter(function(x){ return x.g === id; });
+  }
+  function genreOf(id){
+    for(var i = 0; i < GENRES.length; i++) if(GENRES[i].id === id) return GENRES[i];
+    return null;
+  }
+
+  /* ---------- 첫 화면: 큰 장르 그룹 버튼 ---------- */
   GENRES.forEach(function(g){
-    var n = GAMES.filter(function(x){ return x.g === g.id; }).length;
-    tabs.appendChild(tab(g.id, g.em, g.name, n));
+    var list = byGenre(g.id);
+    var fresh = list.filter(function(x){ return x.nw; }).length;
+    var prev = list.slice(0, 6).map(function(x){ return x.i; }).join(' ');
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'gcard'; b.dataset.g = g.id;
+    b.style.setProperty('--g', g.color);
+    b.style.setProperty('--gs', hexA(g.color, .22));
+    b.innerHTML =
+      (fresh ? '<span class="newdot">NEW ' + fresh + '</span>' : '') +
+      '<span class="gem">' + g.em + '</span>' +
+      '<span class="gtxt">' +
+        '<span class="gname">' + g.name + '</span>' +
+        '<span class="gkk">' + g.kk + '</span>' +
+        '<span class="gprev">' + prev + '</span>' +
+      '</span>' +
+      '<span class="gnum"><b>' + list.length + '</b><small>게임</small></span>' +
+      '<span class="gtail">›</span>';
+    b.addEventListener('click', function(){ showGenre(g.id); });
+    groupsEl.appendChild(b);
   });
 
+  /* ---------- 그룹 안: 장르 칩 바 ---------- */
   GENRES.forEach(function(g){
-    var list = GAMES.filter(function(x){ return x.g === g.id; });
-    var sec = document.createElement('section');
-    sec.className = 'sec'; sec.id = 'g-' + g.id; sec.dataset.g = g.id;
-    sec.style.setProperty('--g', g.color);
-    sec.innerHTML = '<div class="sec-h"><span class="em">' + g.em + '</span><h2>' + g.name + '</h2>' +
-      '<span class="c">' + list.length + '</span><span class="ln"></span><span class="kk">' + g.kk + '</span></div>' +
-      '<div class="grid">' + list.map(function(x){
-        return '<a class="card" data-href="' + x.f + '" href="' + x.f + '">' +
+    var c = document.createElement('button');
+    c.type = 'button'; c.className = 'chip'; c.dataset.g = g.id;
+    c.style.setProperty('--g', g.color);
+    c.innerHTML = '<span>' + g.em + '</span> ' + g.name.split(' · ')[0] + '<span class="n">' + byGenre(g.id).length + '</span>';
+    c.addEventListener('click', function(){ showGenre(g.id); });
+    chipsEl.appendChild(c);
+  });
+
+  function renderList(g){
+    secEl.innerHTML = '<div class="sec-h" style="--g:' + g.color + '">' +
+        '<span class="em">' + g.em + '</span><h2>' + g.name + '</h2>' +
+        '<span class="c">' + byGenre(g.id).length + '</span><span class="ln"></span><span class="kk">' + g.kk + '</span></div>' +
+      '<div class="grid">' + byGenre(g.id).map(function(x){
+        return '<a class="card" data-href="' + x.f + '" href="' + x.f + '" style="--g:' + g.color + '">' +
           '<div class="icon">' + x.i + '</div>' +
-          '<div class="txt"><b>' + x.t + '</b><span>' + x.d + '</span></div>' +
+          '<div class="txt"><b>' + x.t + (x.nw ? '<span class="nw">NEW</span>' : '') + '</b><span>' + x.d + '</span></div>' +
           '<div class="go">›</div></a>';
       }).join('') + '</div>';
-    box.appendChild(sec);
+    setLinks(currentBuild);
+  }
+
+  var currentBuild = '45';
+  function setLinks(v){
+    currentBuild = v || currentBuild;
+    Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
+      a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(currentBuild);
+    });
+  }
+
+  function showGenre(id, fromHash){
+    var g = genreOf(id); if(!g) return showAll();
+    renderList(g);
+    listEl.classList.add('show');
+    groupsEl.style.display = 'none';
+    Array.prototype.forEach.call(chipsEl.children, function(c){ c.classList.toggle('on', c.dataset.g === id); });
+    subEl.innerHTML = '<span class="pick">' + g.em + ' ' + g.name + '</span> · ' + byGenre(id).length + '개 게임';
+    try { sessionStorage.setItem(TYPE_KEY, id); } catch(e){}
+    if(!fromHash){ try { history.replaceState(null, '', '#' + id); } catch(e){ history.replaceState(null, '', location.pathname + location.search + '#' + id); } }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    var a = chipsEl.querySelector('.chip.on');
+    if(a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+  }
+
+  function showAll(){
+    listEl.classList.remove('show');
+    groupsEl.style.display = '';
+    secEl.innerHTML = '';
+    subAll();
+    try { sessionStorage.removeItem(TYPE_KEY); } catch(e){}
+    try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  $('#backall').addEventListener('click', showAll);
+  window.addEventListener('hashchange', function(){
+    var h = (location.hash || '').replace('#', '');
+    if(h && genreOf(h)) showGenre(h, true); else showAll();
   });
 
-  function setFilter(id){
-    Array.prototype.forEach.call(tabs.children, function(t){ t.classList.toggle('on', t.dataset.g === id); });
-    Array.prototype.forEach.call(box.children, function(sec){ sec.style.display = (id === 'all' || sec.dataset.g === id) ? '' : 'none'; });
-    try { history.replaceState(null, '', id === 'all' ? location.pathname + location.search : '#' + id); } catch(e){}
-    var a = tabs.querySelector('.tab.on'); if (a && a.scrollIntoView) a.scrollIntoView({ block:'nearest', inline:'center', behavior:'smooth' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-  var h = (location.hash || '').replace('#', '');
-  if (h && GENRES.some(function(g){ return g.id === h; })) setFilter(h);
+  /* 시작 위치: 해시 → 없으면 방금 보던 그룹(게임에서 돌아온 경우) */
+  (function(){
+    var h = (location.hash || '').replace('#', '');
+    if(h && genreOf(h)){ showGenre(h, true); return; }
+    var saved = '';
+    try { saved = sessionStorage.getItem(TYPE_KEY) || ''; } catch(e){}
+    if(saved && genreOf(saved)) showGenre(saved);
+  })();
 
   /* ---- version guard: shared link stays …/ds-game/ , links carry ?v=build ---- */
   (function(){
-    var B = '44';
-    function setLinks(v){
-      Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
-        a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
-      });
-    }
+    var B = '45';
     setLinks(B);
     try{
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
         .then(function(r){ return r.json(); })
         .then(function(j){
           var v = String(j.v), m = /[?&]v=([^&]+)/.exec(location.search);
-          if(v !== B && (!m || m[1] !== v)){ location.replace(location.pathname + '?v=' + encodeURIComponent(v)); return; }
+          if(v !== B && (!m || m[1] !== v)){ location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash); return; }
           setLinks(v);
           document.getElementById('ver').innerHTML = 'DS GAMES · <b>v' + v + '</b> · ' + GAMES.length + '개 게임 · 대성이네 오락실';
         })
