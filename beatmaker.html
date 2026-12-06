@@ -8,8 +8,9 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
 <title>DS 비트 메이커</title>
-<link rel="stylesheet" href="ds-core.css?v=43">
+<link rel="stylesheet" href="ds-core.css?v=44">
 <style>
+  .ds-stage{flex:0 0 auto;height:150px}
   .seq{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
   .trk{display:flex;align-items:center;gap:5px}
   .nm{width:40px;flex:0 0 auto;font:800 10px var(--kor);color:var(--dim);text-align:right;padding-right:3px}
@@ -49,7 +50,7 @@
   <div class="ds-hint">칸을 눌러 비트를 찍어요 · 4칸마다 한 박자, 초록 줄이 마디 시작</div>
 </div>
 <script>document.getElementById('backLink').href='index.html'+location.search;</script>
-<script src="ds-core.js?v=43"></script>
+<script src="ds-core.js?v=44"></script>
 <script>
 (function(){
   'use strict';
@@ -216,9 +217,13 @@
     play: start, stop: stop, setBpm: function(v){ bpm = v; DS.$('#bpmv').textContent = v; },
     state: function(){ return { playing: playing, bpm: bpm, step: step }; }
   };
-  build(); draw();
+  V.onresize = draw;
+  build();
+  // start with a beat already loaded so the first press of 재생 makes sound
+  (function(){ var p0 = PRESETS[0]; TRACKS.forEach(function(t){ pat[t.id] = (p0.p[t.id] || new Array(16).fill(false)).map(Boolean); }); })();
+  paint(); draw();
 })();
 </script>
-<script src="rest.js?v=43"></script>
+<script src="rest.js?v=44"></script>
 </body>
 </html>

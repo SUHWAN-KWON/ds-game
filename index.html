@@ -250,7 +250,7 @@
 
   /* ---- version guard: shared link stays …/ds-game/ , links carry ?v=build ---- */
   (function(){
-    var B = '43';
+    var B = '44';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);

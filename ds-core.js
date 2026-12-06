@@ -124,8 +124,8 @@
       s = Math.min(w / LW, h / LH); ox = (w - LW * s) / 2; oy = (h - LH * s) / 2;
     }
     resize();
-    window.addEventListener('resize', resize);
-    if (window.ResizeObserver) new ResizeObserver(resize).observe(cv);
+    window.addEventListener('resize', function(){ resize(); if (o && o.onresize) o.onresize(); });
+    if (window.ResizeObserver) new ResizeObserver(function(){ resize(); if (o && o.onresize) o.onresize(); }).observe(cv);
     var o = {
       lw: LW, lh: LH, ctx: c,
       get w() { return w; }, get h() { return h; }, get scale() { return s; },
@@ -141,7 +141,7 @@
         var r = cv.getBoundingClientRect();
         return { x: (e.clientX - r.left - ox) / s, y: (e.clientY - r.top - oy) / s };
       },
-      resize: resize
+      resize: resize, onresize: null
     };
     return o;
   }
