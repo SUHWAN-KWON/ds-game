@@ -75,7 +75,7 @@
       <div class="kick">DS GAMES · 과일 합치기</div>
       <h2>DS 과일 합치기</h2>
       <p>같은 과일이 닿으면 <b style="color:#ffd23f">한 단계 큰 과일</b>로 합쳐져요.<br>과일이 위험선을 넘지 않게 쌓아 올려 보세요!</p>
-      <p style="color:#8f8db8;font-size:12.5px">손가락으로 위치를 잡고 <b>떼면 떨어져요</b>.<br>많이 합칠수록 점수가 크게 올라가요.</p>
+      <p style="color:#8f8db8;font-size:12.5px">그냥 <b>톡</b> 누르면 지금 자리에 바로 떨어져요.<br>끌어서 옮기면 손 뗀 자리에 떨어져요.</p>
       <div class="keys"><i>드래그</i><i>탭</i><i>마우스</i></div>
       <button class="btn" id="startBtn" type="button">시작하기</button>
       <div class="recent" id="recentS"></div>
@@ -129,7 +129,7 @@
   var score = 0, best = 0, topLevel = 0;
   var state = 'idle';                       // idle | play | paused | over
   var curLevel = 0, nextLevel = 0;
-  var aimX = 0, aimOn = false, dropCool = 0;
+  var aimX = 0, dropCool = 0;
   var playTime = 0, overTimer = 0, dangerY = 0;
   var GRAV = 1500, REST = 0.06, MAXV = 2400;
   var last = 0, acc = 0, STEP = 1 / 120;
@@ -360,7 +360,7 @@
     fruits = []; parts = [];
     score = 0; topLevel = 0; overTimer = 0; playTime = 0; dropCool = 0.12;
     curLevel = randLevel(); nextLevel = randLevel();
-    aimX = W / 2; aimOn = false;
+    aimX = W / 2;
     state = 'play';
     $('pauseBtn').textContent = '일시정지';
     updatePreviews(); hud(); showRecent(); waitNote(false);
@@ -524,30 +524,36 @@
     requestAnimationFrame(loop);
   }
 
-  /* ---------------- input ---------------- */
+  /* ---------------- input ----------------
+     A light tap drops the fruit at the place it is already hovering at (no jump to the finger);
+     dragging moves the aim and releasing drops it where the finger is. */
+  var TAP_SLOP = 10;
   function localX(e){ return e.clientX - cv.getBoundingClientRect().left; }
   function setAim(x){ aimX = clamp(x, 6, W - 6); }
+  var down = null, dragging = false;
 
   cv.addEventListener('pointerdown', function(e){
     if(e.pointerType === 'mouse' && e.button !== 0) return;
-    aimOn = true;
-    setAim(localX(e));
+    down = { x: e.clientX, y: e.clientY };
+    dragging = false;
     try { if(cv.setPointerCapture) cv.setPointerCapture(e.pointerId); } catch(err){}
     if(e.cancelable) e.preventDefault();
   }, { passive: false });
   cv.addEventListener('pointermove', function(e){
-    if(!aimOn) return;
-    setAim(localX(e));
+    if(!down) return;
+    var dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if(!dragging && Math.sqrt(dx * dx + dy * dy) >= TAP_SLOP) dragging = true;
+    if(dragging) setAim(localX(e));
     if(e.cancelable) e.preventDefault();
   }, { passive: false });
   function endPointer(e){
-    if(!aimOn) return;
-    aimOn = false;
-    if(state === 'play') dropFruit(aimX);
+    if(!down) return;
+    down = null; dragging = false;
+    if(state === 'play') dropFruit(aimX);          // tap: aimX never moved · drag: aimX follows the finger
     if(e && e.cancelable) e.preventDefault();
   }
   cv.addEventListener('pointerup', function(e){ endPointer(e); }, { passive: false });
-  cv.addEventListener('pointercancel', function(e){ aimOn = false; if(e.cancelable) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('pointercancel', function(e){ down = null; dragging = false; if(e.cancelable) e.preventDefault(); }, { passive: false });
   cv.addEventListener('touchstart', function(e){ if(e.cancelable) e.preventDefault(); }, { passive: false });
   cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 
@@ -627,8 +633,8 @@
 })();
 </script>
 <script>
-(function(){var B='41';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='42';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
-<script src="rest.js?v=41"></script>
+<script src="rest.js?v=42"></script>
 </body>
 </html>
