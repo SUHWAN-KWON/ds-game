@@ -120,6 +120,13 @@
   .ldr i:nth-child(1){left:6px}.ldr i:nth-child(2){left:21px}.ldr i:nth-child(3){left:36px}
   .ldr b{position:absolute;height:3px;width:15px;background:#3ef0dd;border-radius:2px;box-shadow:0 0 6px #3ef0dd}
   .bmb{font-size:38px;line-height:1;filter:drop-shadow(0 0 8px rgba(255,93,115,.6))}
+  .bko{position:relative;width:54px;height:52px}
+  .bko .rw{display:flex;gap:3px;justify-content:center;margin-bottom:3px}
+  .bko .rw i{width:14px;height:7px;border-radius:2px}
+  .bko .rw:first-child i{background:#ff5d73;box-shadow:0 0 5px rgba(255,93,115,.8)}
+  .bko .rw:nth-child(2) i{background:#b06bff;box-shadow:0 0 5px rgba(176,107,255,.8)}
+  .bko .bl{position:absolute;left:24px;top:22px;width:7px;height:7px;border-radius:50%;background:#eaffff;box-shadow:0 0 8px #3ef0dd}
+  .bko .pd{position:absolute;left:7px;bottom:0;width:40px;height:6px;border-radius:3px;background:linear-gradient(180deg,#8dfff2,#1fb9a6);box-shadow:0 0 9px rgba(62,240,221,.7)}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -206,6 +213,11 @@
       <div class="txt"><b>DS 폭탄 돌리기</b><span>째깍째깍… 폭탄을 옆 사람에게!<br>터질 때 들고 있으면 벌칙</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="breakout.html" href="breakout.html">
+      <div class="icon"><div class="bko"><span class="rw"><i></i><i></i><i></i></span><span class="rw"><i></i><i></i><i></i></span><span class="bl"></span><span class="pd"></span></div></div>
+      <div class="txt"><b>DS 벽돌깨기</b><span>패들로 공을 튕겨 벽돌을 모두 깨요<br>손가락으로 끌거나 ←→ 키로 조작</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -215,7 +227,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '38';
+    var B = '39';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);
