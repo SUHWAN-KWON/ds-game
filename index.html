@@ -127,6 +127,27 @@
   .bko .rw:nth-child(2) i{background:#b06bff;box-shadow:0 0 5px rgba(176,107,255,.8)}
   .bko .bl{position:absolute;left:24px;top:22px;width:7px;height:7px;border-radius:50%;background:#eaffff;box-shadow:0 0 8px #3ef0dd}
   .bko .pd{position:absolute;left:7px;bottom:0;width:40px;height:6px;border-radius:3px;background:linear-gradient(180deg,#8dfff2,#1fb9a6);box-shadow:0 0 9px rgba(62,240,221,.7)}
+  .mg{display:grid;grid-template-columns:repeat(2,17px);gap:3px}
+  .mg i{width:17px;height:17px;border-radius:4px;display:grid;place-items:center;font:800 9.5px ui-monospace,Consolas,monospace;font-style:normal;
+    background:linear-gradient(180deg,#3a3670,#2c2958);color:#dedaff;border:1px solid rgba(180,170,255,.25)}
+  .mg i.b{background:linear-gradient(180deg,#7a3aa0,#572a78);color:#ffdca8;border-color:rgba(255,190,120,.4)}
+  .mg i.c{background:linear-gradient(180deg,#ffd23f,#d99b00);color:#2a1c00;border-color:rgba(255,240,180,.7);box-shadow:0 0 9px rgba(255,210,63,.7)}
+  .frt{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:25px;line-height:1;
+    background:radial-gradient(circle at 34% 30%,#a63a5e,#3a1030);border:2px solid rgba(255,140,175,.65);box-shadow:0 0 14px rgba(255,93,115,.5)}
+  .snk{position:relative;width:50px;height:50px}
+  .snk i{position:absolute;width:12px;height:12px;border-radius:4px;background:linear-gradient(180deg,#b6ffd0,#3fd97a);box-shadow:0 0 7px rgba(93,240,138,.75)}
+  .snk b{position:absolute;width:9px;height:9px;border-radius:50%;background:#ffd23f;box-shadow:0 0 9px rgba(255,210,63,.9)}
+  .jmp{position:relative;width:54px;height:48px}
+  .jmp i{position:absolute;top:0;bottom:0;width:5px;border-radius:3px;background:linear-gradient(180deg,#ff8ae4,#8c1f8c);box-shadow:0 0 8px rgba(255,79,216,.8)}
+  .jmp i.l{left:3px}.jmp i.r{right:3px}
+  .jmp b{position:absolute;left:50%;top:50%;width:18px;height:12px;margin:-6px 0 0 -9px;border-radius:50% 50% 42% 42%;
+    background:linear-gradient(180deg,#e9ffff,#3ef0dd);box-shadow:0 0 11px rgba(62,240,221,.9)}
+  .brg{position:relative;width:54px;height:48px}
+  .brg i{position:absolute;bottom:0;width:11px;height:40px;border-radius:2px;background:linear-gradient(180deg,#3a4370,#1a2040);border-top:1px solid rgba(150,200,255,.4)}
+  .brg i.l{left:0}.brg i.r{right:0}
+  .brg b{position:absolute;left:9px;right:9px;top:14px;height:4px;border-radius:2px;background:linear-gradient(90deg,#3ef0dd,#7f9bff);box-shadow:0 0 9px rgba(62,240,221,.8)}
+  .brg u{position:absolute;left:9px;right:9px;top:6px;height:2px;text-decoration:none;background:rgba(255,210,63,.85);box-shadow:0 0 6px rgba(255,210,63,.8)}
+  .brg s{position:absolute;left:26px;top:8px;width:2px;height:8px;text-decoration:none;background:rgba(255,210,63,.85)}
   footer{text-align:center;color:#5f5d88;font-size:11px;margin-top:26px}
 </style>
 </head>
@@ -218,6 +239,31 @@
       <div class="txt"><b>DS 벽돌깨기</b><span>패들로 공을 튕겨 벽돌을 모두 깨요<br>벽돌이 깨지면 떨어지는 아이템도 받아 보세요</span></div>
       <div class="go">›</div>
     </a>
+    <a class="card" data-href="merge2048.html" href="merge2048.html">
+      <div class="icon"><div class="mg"><i>2</i><i class="b">4</i><i class="b">8</i><i class="c">16</i></div></div>
+      <div class="txt"><b>DS 숫자 합치기</b><span>같은 숫자를 밀어서 합쳐요<br>2048까지 만들어 보세요</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="fruit.html" href="fruit.html">
+      <div class="icon"><div class="frt">🍒</div></div>
+      <div class="txt"><b>DS 과일 합치기</b><span>같은 과일이 닿으면 한 단계 커져요<br>굴러가는 과일을 쌓아 올려요</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="snake.html" href="snake.html">
+      <div class="icon"><div class="snk"><i style="left:5px;top:5px"></i><i style="left:17px;top:5px"></i><i style="left:29px;top:5px"></i><i style="left:29px;top:17px"></i><i style="left:17px;top:17px"></i><i style="left:17px;top:29px"></i><b style="left:6px;top:32px"></b></div></div>
+      <div class="txt"><b>DS 스네이크</b><span>먹이를 먹고 꼬리를 길게!<br>스와이프·방향 버튼으로 조종해요</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="jump.html" href="jump.html">
+      <div class="icon"><div class="jmp"><i class="l"></i><i class="r"></i><b></b></div></div>
+      <div class="txt"><b>DS 원터치 점프</b><span>드론을 부스트해 레이저 게이트를 통과!<br>60초 동안 최대한 많이 넘어요</span></div>
+      <div class="go">›</div>
+    </a>
+    <a class="card" data-href="bridge.html" href="bridge.html">
+      <div class="icon"><div class="brg"><i class="l"></i><i class="r"></i><u></u><s></s><b></b></div></div>
+      <div class="txt"><b>DS 다리 짓기</b><span>예산 안에서 다리를 설계하고<br>트럭이 건너가면 성공! (5단계)</span></div>
+      <div class="go">›</div>
+    </a>
   </nav>
 
   <footer id="ver">DS GAMES</footer>
@@ -227,7 +273,7 @@
   // latest build: if this copy is older it reloads itself once, and every game link carries ?v=<build>
   // so phones / KakaoTalk can't show an old cached game.
   (function(){
-    var B = '39';
+    var B = '41';
     function setLinks(v){
       Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
         a.href = a.getAttribute('data-href') + '?v=' + encodeURIComponent(v);

@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 다리 짓기</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--blue:#7f9bff;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;
+    background:radial-gradient(120% 70% at 50% -12%, #1b2a50 0%, rgba(10,10,22,0) 60%),radial-gradient(90% 60% at 105% 108%, #2a1040 0%, rgba(8,8,15,0) 60%),#08080f}
+  #app{max-width:520px;height:100%;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px}
+  .top{display:flex;align-items:center;gap:8px;height:38px;padding-left:98px;flex:0 0 auto}
+  h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.02em;white-space:nowrap;text-shadow:0 0 10px rgba(62,240,221,.5),0 0 22px rgba(127,155,255,.35)}
+  .pill{margin-left:auto;height:28px;padding:0 11px;border-radius:999px;border:1px solid rgba(255,210,63,.45);background:rgba(255,210,63,.1);color:var(--gold);
+    font-family:var(--kor);font-size:11.5px;font-weight:800;letter-spacing:.02em;cursor:pointer;flex:0 0 auto;-webkit-appearance:none;appearance:none}
+  .pill:active{transform:translateY(1px)}
+  .stats{display:flex;gap:6px;flex:0 0 auto}
+  .stats div{flex:1;padding:5px 3px;border-radius:10px;background:var(--panel);border:1px solid var(--line);text-align:center;overflow:hidden}
+  .stats small{display:block;font-size:10px;letter-spacing:.04em;color:var(--dim);margin-bottom:1px}
+  .stats b{font:800 15px var(--mono);color:#fff;display:block;line-height:1.2;white-space:nowrap}
+  .stats b.g{color:var(--gold)}
+  .stats b.st{color:var(--gold);font-size:13px;letter-spacing:1px}
+  .stage{flex:1;position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);touch-action:none;background:#0a0918;min-height:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .stageCap{position:absolute;left:12px;top:9px;z-index:1;max-width:62%;pointer-events:none;text-align:left}
+  .stageCap b{display:block;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:#9ff7ee;text-shadow:0 0 10px rgba(62,240,221,.4)}
+  .stageCap span{display:block;margin-top:2px;font-size:10.5px;line-height:1.35;color:rgba(175,172,215,.72);word-break:keep-all}
+  .toast{position:absolute;left:50%;top:12px;transform:translate(-50%,-8px);z-index:6;padding:7px 13px;border-radius:999px;
+    background:rgba(8,8,20,.88);border:1px solid rgba(255,210,63,.45);color:#ffe9a8;font-size:12.5px;font-weight:800;white-space:nowrap;
+    opacity:0;transition:opacity .2s,transform .2s;pointer-events:none}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px 16px;
+    background:rgba(6,6,14,.82);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .panel.hide{display:none}
+  .panel .kick{font:800 11px var(--mono);letter-spacing:.22em;color:var(--neon);margin-bottom:6px}
+  .panel h2{margin:0 0 6px;font-size:25px;line-height:1.25;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .panel p{margin:3px 0;font-size:13px;color:#cfcdf0;line-height:1.55;word-break:keep-all}
+  .panel .big{font:800 44px var(--mono);color:var(--gold);line-height:1.05;margin:2px 0;text-shadow:0 0 18px rgba(255,210,63,.45)}
+  .btn{height:46px;padding:0 26px;margin-top:12px;border-radius:12px;border:none;font-family:var(--kor);font-size:15.5px;font-weight:700;cursor:pointer;
+    color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 3px 0 #11806f;-webkit-appearance:none;appearance:none}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #11806f}
+  .btn.ghost{margin-top:9px;height:38px;font-size:13px;background:transparent;border:1px solid rgba(160,160,230,.35);color:#c9c6f0;box-shadow:none}
+  .lvlRow{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap;justify-content:center}
+  .lvlRow button{width:38px;height:38px;border-radius:10px;font-family:var(--mono);font-size:14px;font-weight:800;cursor:pointer;
+    color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.3);-webkit-appearance:none;appearance:none}
+  .lvlRow button.done{border-color:rgba(255,210,63,.6);color:#ffe9a8}
+  .lvlRow button:active{transform:translateY(1px)}
+  .tools{flex:0 0 auto;display:flex;flex-direction:column;gap:6px}
+  .mats{display:flex;gap:6px}
+  .mat{flex:1;min-width:0;height:44px;border-radius:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    font-family:var(--kor);background:rgba(255,255,255,.05);border:1px solid rgba(160,160,230,.28);color:#dcd8ff;-webkit-appearance:none;appearance:none}
+  .mat b{font-size:13px;font-weight:800;letter-spacing:.02em}
+  .mat span{font:700 10.5px var(--mono);color:#8f8db8}
+  .mat.sel{border-color:var(--neon);background:rgba(62,240,221,.14);box-shadow:0 0 14px rgba(62,240,221,.28)}
+  .mat.sel span{color:#9ff7ee}
+  .mat[data-mat="steel"].sel{border-color:var(--blue);background:rgba(127,155,255,.14);box-shadow:0 0 14px rgba(127,155,255,.3)}
+  .mat[data-mat="steel"].sel span{color:#b9c7ff}
+  .mat[data-mat="cable"].sel{border-color:var(--gold);background:rgba(255,210,63,.14);box-shadow:0 0 14px rgba(255,210,63,.28)}
+  .mat[data-mat="cable"].sel span{color:#ffe9a8}
+  .mat[data-mat="erase"].sel{border-color:var(--red);background:rgba(255,93,115,.14);box-shadow:0 0 14px rgba(255,93,115,.3)}
+  .acts{display:flex;gap:6px}
+  .acts button{flex:1;height:42px;border-radius:11px;font-family:var(--kor);font-size:13px;font-weight:800;letter-spacing:.01em;cursor:pointer;
+    color:#dcd8ff;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.3);-webkit-appearance:none;appearance:none}
+  .acts button:active{transform:translateY(1px)}
+  .acts button:disabled{opacity:.35}
+  .acts #testBtn{flex:1.5;color:#04120f;background:linear-gradient(180deg,#ffe071,#f5b81c);border:none;box-shadow:0 3px 0 #a87a0c}
+  .acts #testBtn:active{box-shadow:0 1px 0 #a87a0c;transform:translateY(2px)}
+  .acts #testBtn.stop{color:#fff;background:linear-gradient(180deg,#ff8a97,#e04256);box-shadow:0 3px 0 #8c1f2c}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+  @media (max-height:720px){ .mat{height:40px} .acts button{height:38px} }
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 다리 짓기</h1><button class="pill" id="stageBtn" type="button">1단계</button></header>
+  <div class="stats">
+    <div><small>예산</small><b id="budgetEl">150</b></div>
+    <div><small>사용</small><b class="g" id="costEl">0</b></div>
+    <div><small>별</small><b class="st" id="starEl">☆☆☆</b></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="stageCap"><b id="capName">1단계 · 짧은 계곡</b><span id="capHint"></span></div>
+    <div class="toast" id="toastEl"></div>
+
+    <div class="panel" id="startP">
+      <div class="kick">DS GAMES · 다리 짓기</div>
+      <h2>DS 다리 짓기</h2>
+      <p>예산 안에서 <b style="color:#3ef0dd">도로</b>와 <b style="color:#b9c7ff">강철</b>, <b style="color:#ffe9a8">케이블</b>을 이어<br>건너편 깃발까지 트럭이 지나갈 다리를 만드세요.</p>
+      <p style="color:#8f8db8;font-size:12px">점을 눌러 이어 붙이고, <b>테스트</b>로 무너지는지 확인!<br>부재가 빨갛게 변하면 하중이 너무 큰 거예요.</p>
+      <div class="lvlRow" id="lvlRow"></div>
+      <button class="btn" id="startBtn" type="button">1단계 시작</button>
+    </div>
+
+    <div class="panel hide" id="overP">
+      <div class="kick" id="overKick">RESULT</div>
+      <h2 id="overTitle">실패</h2>
+      <p id="overSub"></p>
+      <div class="big" id="starBig">☆☆☆</div>
+      <p id="overMsg"></p>
+      <button class="btn" id="againBtn" type="button">계속 고치기</button>
+      <button class="btn ghost" id="nextBtn" type="button">다음 단계</button>
+    </div>
+  </div>
+  <div class="tools">
+    <div class="mats" id="mats">
+      <button class="mat sel" type="button" data-mat="road"><b>도로</b><span>6 · 주행</span></button>
+      <button class="mat" type="button" data-mat="steel"><b>강철</b><span>8 · 튼튼</span></button>
+      <button class="mat" type="button" data-mat="cable"><b>케이블</b><span>3 · 가벼움</span></button>
+      <button class="mat" type="button" data-mat="erase"><b>지우개</b><span>환불</span></button>
+    </div>
+    <div class="acts">
+      <button id="undoBtn" type="button">↶ 되돌리기</button>
+      <button id="resetBtn" type="button">초기화</button>
+      <button id="testBtn" type="button">테스트 실행</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var cv = document.getElementById('cv'), cx = cv.getContext('2d'), stageEl = document.getElementById('stage');
+  function $(id){ return document.getElementById(id); }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+
+  /* =========================================================
+     materials · stages
+     ========================================================= */
+  var MATS = {
+    road:  { name: '도로',   cost: 6, color: '#3ef0dd', mass: 1.25, stiff: 1.00, brk: 132, road: true },
+    steel: { name: '강철',   cost: 8, color: '#7f9bff', mass: 0.30, stiff: 1.00, brk: 46 },
+    cable: { name: '케이블', cost: 3,  color: '#ffd23f', mass: 0.05, stiff: 0.98, brk: 78, tensionOnly: true }
+  };
+  var GRID = 26;
+
+  var STAGES = [
+    { name: '짧은 계곡', budget: 270, truck: 1.0, aL: [0.15, 0.46], aR: [0.85, 0.46], pillar: null, hint: '도로로 바닥을 깔고, 위쪽에 강철 삼각형을 보강하세요' },
+    { name: '넓은 강',   budget: 320, truck: 1.0, aL: [0.10, 0.44], aR: [0.90, 0.44], pillar: null, hint: '케이블로 매달면 훨씬 가볍게 버팁니다' },
+    { name: '가운데 기둥', budget: 310, truck: 1.1, aL: [0.07, 0.42], aR: [0.93, 0.42], pillar: [0.5, 0.55], hint: '가운데 기둥을 써서 두 칸으로 나눠 보세요' },
+    { name: '높은 건너편', budget: 350, truck: 1.35, aL: [0.08, 0.55], aR: [0.92, 0.33], pillar: null, hint: '오른쪽이 높아요. 도로가 끊기지 않게 올라가야 해요' },
+    { name: '예산 압박',  budget: 350, truck: 1.15, aL: [0.06, 0.46], aR: [0.94, 0.46], pillar: [0.5, 0.58], hint: '넓은 강 + 빠듯한 예산. 케이블을 아껴 쓰세요' }
+  ];
+
+  /* =========================================================
+     state
+     ========================================================= */
+  var W = 0, H = 0, dpr = 1;
+  var stage = 0, cfg = STAGES[0];
+  var nodes = [], beams = [], anchors = { L: null, R: null };
+  var mat = 'road';
+  var cost = 0, budget = 160, starBest = 0;
+  var selected = null, dragTo = null, dragging = false, pointer = null;
+  var undoStack = [];
+  var sim = null;
+  var result = null;
+  var toastTimer = null;
+
+  /* ---------------- storage ---------------- */
+  function rec(){
+    try {
+      var r = JSON.parse(localStorage.getItem('dsBridge') || 'null') || {};
+      if(!(r.stars instanceof Object)) r.stars = {};
+      if(!(r.cost instanceof Object)) r.cost = {};
+      return r;
+    } catch(e){ return { stars: {}, cost: {} }; }
+  }
+  function saveRec(r){ try { localStorage.setItem('dsBridge', JSON.stringify(r)); } catch(e){} }
+
+  /* ---------------- canvas ---------------- */
+  function layout(){
+    var rect = stageEl.getBoundingClientRect();
+    var nw = Math.max(280, Math.round(rect.width || 360));
+    var nh = Math.max(280, Math.round(rect.height || 520));
+    var sx = W ? nw / W : 1, sy = H ? nh / H : 1;
+    W = nw; H = nh;
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    GRID = Math.max(22, Math.round(W / 11));
+    if(sx !== 1 || sy !== 1){
+      for(var i = 0; i < nodes.length; i++){ nodes[i].x *= sx; nodes[i].y *= sy; nodes[i].px *= sx; nodes[i].py *= sy; }
+    }
+    if(anchors.L) anchorToY();
+  }
+  function anchorToY(){
+    // anchors are defined in normalised coords; keep them pinned on resize
+    anchors.L.x = cfg.aL[0] * W; anchors.L.y = cfg.aL[1] * H;
+    anchors.R.x = cfg.aR[0] * W; anchors.R.y = cfg.aR[1] * H;
+  }
+
+  /* ---------------- nodes / beams ---------------- */
+  function mkNode(x, y, kind){
+    var n = { x: x, y: y, px: x, py: y, fixed: (kind === 'anchor' || kind === 'pillar'), kind: kind || 'free', m: 1, beams: [] };
+    nodes.push(n);
+    return n;
+  }
+  function stageSetup(idx){
+    stage = clamp(idx, 0, STAGES.length - 1);
+    cfg = STAGES[stage];
+    nodes = []; beams = []; cost = 0; selected = null; dragTo = null; undoStack = []; sim = null; result = null;
+    budget = cfg.budget;
+    anchors.L = mkNode(cfg.aL[0] * W, cfg.aL[1] * H, 'anchor');
+    anchors.R = mkNode(cfg.aR[0] * W, cfg.aR[1] * H, 'anchor');
+    if(cfg.pillar) mkNode(cfg.pillar[0] * W, cfg.pillar[1] * H, 'pillar');
+    var r = rec();
+    starBest = r.stars[stage] || 0;
+    $('stageBtn').textContent = (stage + 1) + '단계';
+    $('capName').textContent = (stage + 1) + '단계 · ' + cfg.name;
+    $('capHint').textContent = cfg.hint;
+    $('budgetEl').textContent = budget;
+    $('costEl').textContent = 0;
+    refreshStars(0);
+    $('undoBtn').disabled = true;
+    buildLevelRow();
+  }
+  function refreshStars(n){
+    var s = Math.max(starBest, n || 0);
+    $('starEl').textContent = '★★★☆☆☆'.slice(3 - s, 6 - s);
+  }
+  function buildLevelRow(){
+    var row = $('lvlRow');
+    row.innerHTML = '';
+    var r = rec();
+    for(var i = 0; i < STAGES.length; i++){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = (i + 1);
+      if(r.stars[i]) b.className = 'done';
+      if(i === stage) b.style.borderColor = '#3ef0dd';
+      (function(k){ b.addEventListener('click', function(){ startStage(k); }); })(i);
+      row.appendChild(b);
+    }
+  }
+  function massOf(n){
+    var m = 1;
+    for(var i = 0; i < n.beams.length; i++){
+      var b = n.beams[i];
+      if(b.dead) continue;
+      m += MATS[b.type].mass * 0.5;
+    }
+    return m;
+  }
+  function snapshot(){
+    var idx = new Map();
+    nodes.forEach(function(n, i){ idx.set(n, i); });
+    return {
+      nodes: nodes.map(function(n){ return { x: n.x, y: n.y, px: n.px, py: n.py, fixed: n.fixed, kind: n.kind }; }),
+      beams: beams.filter(function(b){ return !b.dead; }).map(function(b){ return { a: idx.get(b.a), b: idx.get(b.b), type: b.type }; }),
+      cost: cost
+    };
+  }
+  function restore(snap){
+    nodes = []; beams = [];
+    snap.nodes.forEach(function(n){ nodes.push({ x: n.x, y: n.y, px: n.px, py: n.py, fixed: n.fixed, kind: n.kind, m: 1, beams: [] }); });
+    snap.beams.forEach(function(b){ addBeam(nodes[b.a], nodes[b.b], b.type, true); });
+    cost = snap.cost;
+    anchors.L = nodes[0]; anchors.R = nodes[1];
+    selected = null; dragTo = null;
+    $('costEl').textContent = cost;
+    updateUndoBtn();
+  }
+  function pushUndo(){
+    undoStack.push(snapshot());
+    if(undoStack.length > 24) undoStack.shift();
+    updateUndoBtn();
+  }
+  function updateUndoBtn(){ $('undoBtn').disabled = !undoStack.length || !!sim; }
+
+  function addBeam(a, b, type, silent){
+    var def = MATS[type];
+    var len = Math.hypot(b.x - a.x, b.y - a.y);
+    if(len < 1) return null;
+    var beam = { a: a, b: b, type: type, rest: len, len: len, strain: 0, dead: false, cap: def.brk };
+    beams.push(beam);
+    a.beams.push(beam); b.beams.push(beam);
+    if(!silent){
+      cost += def.cost;
+      $('costEl').textContent = cost;
+    }
+    return beam;
+  }
+  function removeBeam(beam){
+    if(beam.dead) return;
+    beam.dead = true;
+    var def = MATS[beam.type];
+    cost -= def.cost;
+    if(cost < 0) cost = 0;
+    $('costEl').textContent = cost;
+  }
+  function nodeAt(x, y, r){
+    var best = null, bd = r || 22;
+    for(var i = 0; i < nodes.length; i++){
+      var n = nodes[i];
+      var d = Math.hypot(n.x - x, n.y - y);
+      if(d <= bd){ bd = d; best = n; }
+    }
+    return best;
+  }
+  function gridPoint(x, y){
+    if(!anchors.L) return null;
+    var ox = anchors.L.x, oy = anchors.L.y;
+    var gx = Math.round((x - ox) / GRID) * GRID + ox;
+    var gy = Math.round((y - oy) / GRID) * GRID + oy;
+    if(gy > H * 0.90 || gy < 16) return null;
+    if(gx < 8 || gx > W - 8) return null;
+    // don't stack two nodes on the same spot
+    if(nodeAt(gx, gy, GRID * 0.45)) return null;
+    return { x: gx, y: gy };
+  }
+  function beamAt(x, y, r){
+    var best = null, bd = r || 13;
+    for(var i = 0; i < beams.length; i++){
+      var b = beams[i];
+      if(b.dead) continue;
+      var mx = (b.a.x + b.b.x) / 2, my = (b.a.y + b.b.y) / 2;
+      var dx = b.b.x - b.a.x, dy = b.b.y - b.a.y;
+      var l2 = dx * dx + dy * dy || 1;
+      var t = clamp(((x - b.a.x) * dx + (y - b.a.y) * dy) / l2, 0, 1);
+      var px = b.a.x + dx * t, py = b.a.y + dy * t;
+      var d = Math.hypot(x - px, y - py);
+      if(d <= bd){ bd = d; best = b; }
+    }
+    return best;
+  }
+  function maxLen(){ return GRID * 3.35; }
+
+  /* ---------------- building ---------------- */
+  function tryBuild(from, px, py){
+    if(!from) return null;
+    var target = nodeAt(px, py, 24);
+    if(target === from) target = null;
+    if(!target){
+      var gp = gridPoint(px, py);
+      if(!gp) return null;
+      target = mkNode(gp.x, gp.y, 'free');     // provisional; removed again if the beam is not allowed
+    }
+    var len = Math.hypot(target.x - from.x, target.y - from.y);
+    if(len < GRID * 0.55 || len > maxLen()){ if(!target.fixed && target.kind === 'free') nodes.pop(); return null; }
+    for(var i = 0; i < beams.length; i++){
+      var b = beams[i];
+      if(b.dead) continue;
+      if((b.a === from && b.b === target) || (b.a === target && b.b === from)){
+        if(!target.fixed && target.kind === 'free') nodes.pop();
+        return null;
+      }
+    }
+    if(cost + MATS[mat].cost > budget){ if(!target.fixed && target.kind === 'free') nodes.pop(); toast('예산이 부족해요'); return null; }
+    pushUndo();
+    var beam = addBeam(from, target, mat);
+    return beam;
+  }
+
+  /* ---------------- toast ---------------- */
+  function toast(msg){
+    var el = $('toastEl');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('on'); }, 1500);
+  }
+
+  /* =========================================================
+     physics — Verlet + distance constraints
+     ========================================================= */
+  var GRAV = 1450, ITER = 8, DAMP = 0.995, DT = 1 / 120;
+  var truckF = 0;
+
+  function simulateStep(dt){
+    var i, n, b;
+    // node rest state
+    for(i = 0; i < nodes.length; i++) n = nodes[i];
+    var load = sim ? sim.load : null;
+    for(i = 0; i < nodes.length; i++){
+      n = nodes[i];
+      if(n.fixed){ n.px = n.x; n.py = n.y; continue; }
+      var vx = (n.x - n.px) * DAMP;
+      var vy = (n.y - n.py) * DAMP;
+      n.px = n.x; n.py = n.y;
+      var m = massOf(n);
+      n.m = m;
+      var extra = load ? (load.map.get(n) || 0) : 0;
+      n.x += vx;
+      n.y += vy + (GRAV + extra / m) * dt * dt;
+    }
+    // constraints — the sum of the per-iteration corrections works as the member force
+    for(i = 0; i < beams.length; i++){ if(!beams[i].dead) beams[i].imp = 0; }
+    for(var it = 0; it < ITER; it++){
+      for(i = 0; i < beams.length; i++){
+        b = beams[i];
+        if(b.dead) continue;
+        var a = b.a, c = b.b;
+        var dx = c.x - a.x, dy = c.y - a.y;
+        var d = Math.sqrt(dx * dx + dy * dy) || 0.0001;
+        if(MATS[b.type].tensionOnly && d < b.rest){ b.slack = true; continue; }  // a cable can't push
+        var wa = a.fixed ? 0 : 1 / a.m, wc = c.fixed ? 0 : 1 / c.m;
+        var tot = wa + wc;
+        if(!tot) continue;
+        var k = MATS[b.type].stiff;
+        var lam = (d - b.rest) / tot;
+        var f = lam / tot;
+        var move = (d - b.rest) * (wa / tot) * k;
+        var move2 = (d - b.rest) * (wc / tot) * k;
+        a.x += dx / d * move; a.y += dy / d * move;
+        c.x -= dx / d * move2; c.y -= dy / d * move2;
+        b.imp += Math.abs(lam) * k;
+      }
+      if(it === 2 || it === ITER - 1){
+        // clamp nodes inside the world while solving
+        for(i = 0; i < nodes.length; i++){
+          n = nodes[i];
+          if(n.fixed) continue;
+          if(n.x < 6){ n.x = 6; }
+          if(n.x > W - 6){ n.x = W - 6; }
+          if(n.y > H - 4){ n.y = H - 4; }
+        }
+      }
+    }
+    // force proxy -> stress ratio (1 = the member snaps)
+    for(i = 0; i < beams.length; i++){
+      b = beams[i];
+      if(b.dead) continue;
+      var dx2 = b.b.x - b.a.x, dy2 = b.b.y - b.a.y;
+      var d2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+      b.len = d2;
+      b.strain = (d2 - b.rest) / b.rest;
+      b.force = (b.imp || 0) / (dt * dt) / 1000;
+      var target = b.force / b.cap;
+      b.stress = (b.stress || 0) * 0.92 + target * 0.08;      // smoothed, so one settling frame can't snap a member
+      if(b.stress > 1 && sim && !sim.grace){
+        b.dead = true; b.brokenAt = performance.now();
+        if(!sim.broken){ sim.broken = true; sim.brokenAt = sim.t; sim.brokenBeam = b; }
+      }
+    }
+  }
+
+  /* ---------------- road path & truck ---------------- */
+  function roadPath(){
+    var start = anchors.L, goal = anchors.R;
+    var prevMap = new Map();
+    var q = [start], seen = new Set([start]);
+    while(q.length){
+      var n = q.shift();
+      if(n === goal) break;
+      for(var i = 0; i < n.beams.length; i++){
+        var b = n.beams[i];
+        if(b.dead || !MATS[b.type].road) continue;
+        var other = b.a === n ? b.b : b.a;
+        if(seen.has(other)) continue;
+        seen.add(other); prevMap.set(other, { from: n, beam: b });
+        q.push(other);
+      }
+    }
+    if(!seen.has(goal)) return null;
+    var chain = [], cur = goal;
+    while(cur !== start){
+      var p = prevMap.get(cur);
+      if(!p) return null;
+      chain.unshift({ from: p.from, to: cur, beam: p.beam });
+      cur = p.from;
+    }
+    var segs = [], total = 0;
+    for(var k = 0; k < chain.length; k++){
+      var c = chain[k];
+      var len = Math.hypot(c.to.x - c.from.x, c.to.y - c.from.y);
+      segs.push({ a: c.from, b: c.to, len: len, start: total });
+      total += len;
+    }
+    return { segs: segs, total: total };
+  }
+  function truckAt(path, s){
+    for(var i = 0; i < path.segs.length; i++){
+      var sg = path.segs[i];
+      if(s <= sg.start + sg.len || i === path.segs.length - 1){
+        var t = clamp((s - sg.start) / sg.len, 0, 1);
+        return {
+          x: sg.a.x + (sg.b.x - sg.a.x) * t,
+          y: sg.a.y + (sg.b.y - sg.a.y) * t,
+          ang: Math.atan2(sg.b.y - sg.a.y, sg.b.x - sg.a.x),
+          a: sg.a, b: sg.b, t: t
+        };
+      }
+    }
+    return null;
+  }
+
+  function startTest(){
+    if(sim) return;
+    var path = roadPath();
+    if(!path){ toast('도로가 이어지지 않았어요'); shakeMsg('도로가 이어지지 않았어요'); return; }
+    selected = null; dragTo = null;
+    // remember the built shape (a failed test puts it back so the player can fix it)
+    var base = nodes.map(function(n){ return { x: n.x, y: n.y, fixed: n.fixed }; });
+    nodes.forEach(function(n){ n.px = n.x; n.py = n.y; });
+    sim = {
+      t: 0, s: 0, path: path, truck: truckAt(path, 0),
+      load: { map: new Map() }, speed: Math.max(52, W * 0.15),
+      broken: false, brokenAt: 0, done: false, fail: null, wobble: 0, grace: true, base: base
+    };
+    $('testBtn').textContent = '멈추기';
+    $('testBtn').classList.add('stop');
+    $('undoBtn').disabled = true;
+    $('resetBtn').disabled = true;
+    MAT_MODE_LOCK(true);
+    toast('테스트! 트럭이 건너갑니다');
+  }
+  function shakeMsg(){ toast('도로가 이어지지 않았어요'); }
+  function MAT_MODE_LOCK(on){
+    Array.prototype.forEach.call(document.querySelectorAll('.mat'), function(b){ b.disabled = on; });
+  }
+  function stopTest(failMsg, win){
+    if(!sim) return;
+    var s0 = sim;
+    $('testBtn').textContent = '테스트 실행';
+    $('testBtn').classList.remove('stop');
+    $('resetBtn').disabled = false;
+    MAT_MODE_LOCK(false);
+    updateUndoBtn();
+    // put the built bridge back, so a failed test is a lesson rather than a wipe-out
+    if(s0.base){
+      for(var i = 0; i < nodes.length && i < s0.base.length; i++){
+        nodes[i].x = s0.base[i].x; nodes[i].y = s0.base[i].y;
+        nodes[i].px = nodes[i].x; nodes[i].py = nodes[i].y;
+      }
+    }
+    beams.forEach(function(b){ b.dead = false; b.stress = 0; b.strain = 0; b.imp = 0; b.brokenAt = 0; });
+    finishStage(win, win ? null : (failMsg || '다리가 무너졌어요'));
+    sim = null;
+    updateUndoBtn();
+  }
+  function finishStage(win, msg){
+    var used = cost, r = rec();
+    var stars = 0;
+    if(win){
+      var ratio = used / budget;
+      stars = ratio <= 0.75 ? 3 : ratio <= 0.92 ? 2 : 1;
+    }
+    if(win && stars > (r.stars[stage] || 0)) r.stars[stage] = stars;
+    if(win && (!r.cost[stage] || used < r.cost[stage])) r.cost[stage] = used;
+    saveRec(r);
+    starBest = r.stars[stage] || 0;
+    refreshStars(stars);
+    buildLevelRow();
+
+    $('overKick').textContent = win ? 'BRIDGE CLEAR' : 'TEST FAILED';
+    $('overTitle').textContent = win ? '건너갔어요! 🎉' : '실패';
+    $('overSub').textContent = win ? (stage + 1) + '단계 · ' + cfg.name + ' 완성' : (msg || '다시 도전해 보세요');
+    $('starBig').textContent = '★★★☆☆☆'.slice(3 - stars, 6 - stars);
+    $('overMsg').innerHTML = win
+      ? '사용 예산 <b>' + used + '</b> / ' + budget + ' · 남은 ' + (budget - used) + '<br><span style="color:#8f8db8;font-size:12px">3★는 예산의 75% 이하로 지으면 받을 수 있어요</span>'
+      : '사용 예산 ' + used + ' / ' + budget + '<br><span style="color:#8f8db8;font-size:12px">빨갛게 변한 부재를 보강하거나, 아래쪽 도로를 더 단단히 받쳐 주세요</span>';
+    $('nextBtn').style.display = win && stage < STAGES.length - 1 ? '' : 'none';
+    setTimeout(function(){ $('overP').classList.remove('hide'); }, 420);
+  }
+  function startStage(idx){
+    $('overP').classList.add('hide');
+    $('startP').classList.add('hide');
+    if(sim){ sim = null; $('testBtn').textContent = '테스트 실행'; $('testBtn').classList.remove('stop'); MAT_MODE_LOCK(false); }
+    stageSetup(idx);
+  }
+
+  /* ---------------- simulation tick ---------------- */
+  function simStep(dt){
+    if(!sim) return;
+    sim.t += dt;
+    if(sim.t >= 0.30) sim.grace = false;          // the bridge settles before the truck adds weight
+    if(!sim.grace) sim.s += sim.speed * dt;
+    var tr = truckAt(sim.path, Math.min(sim.s, sim.path.total));
+    sim.truck = tr;
+    // distribute the truck's weight over the two nodes of the road it stands on
+    sim.load.map = new Map();
+    if(tr && !sim.grace){
+      var ramp = Math.min(1, Math.max(0, (sim.t - 0.30) / 0.45));     // the truck eases its weight on
+      var F = 5200 * cfg.truck * ramp;
+      var shareA = (1 - tr.t), shareB = tr.t;
+      sim.load.map.set(tr.a, F * shareA);
+      sim.load.map.set(tr.b, F * shareB);
+    }
+    var sub = 2;
+    for(var i = 0; i < sub; i++) simulateStep(dt / sub);
+
+    // failure checks
+    for(var k = 0; k < nodes.length; k++){
+      var n = nodes[k];
+      if(!n.fixed && n.y > H * 0.97){ sim.fail = '다리가 강물에 잠겼어요'; }
+    }
+    if(sim.broken && !sim.fail){ sim.fail = '부재가 끊어졌어요'; }
+    if(sim.fail && sim.t - (sim.brokenAt || 0) > 1.1){ stopTest(sim.fail, false); return; }
+    if(!sim.broken && sim.s >= sim.path.total - 2){ stopTest(null, true); return; }
+    if(sim.t > 22){ stopTest('트럭이 너무 오래 걸려요', false); return; }
+    if(sim.fail && sim.t > 6){ stopTest(sim.fail, false); return; }
+  }
+
+  /* =========================================================
+     drawing
+     ========================================================= */
+  function terrainY(x){ return anchors.L ? anchors.L.y : H * 0.46; }
+  function drawScene(){
+    var g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#1a2450'); g.addColorStop(0.42, '#141a3c'); g.addColorStop(0.75, '#0b0d22'); g.addColorStop(1, '#05060f');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+
+    // moon + haze
+    cx.save();
+    cx.globalAlpha = 0.5;
+    var mg = cx.createRadialGradient(W * 0.78, H * 0.15, 2, W * 0.78, H * 0.15, 70);
+    mg.addColorStop(0, 'rgba(200,225,255,.8)'); mg.addColorStop(0.25, 'rgba(140,170,255,.28)'); mg.addColorStop(1, 'rgba(120,150,255,0)');
+    cx.fillStyle = mg; cx.beginPath(); cx.arc(W * 0.78, H * 0.15, 70, 0, 6.2832); cx.fill();
+    cx.restore();
+
+    // distant city
+    cx.fillStyle = 'rgba(18,22,52,.85)';
+    var bx = 0, seed = 1;
+    while(bx < W){
+      seed = (seed * 9301 + 49297) % 233280;
+      var bw = 12 + (seed % 26), bh = 18 + (seed % 60);
+      cx.fillRect(bx, H * 0.42 - bh, bw, bh);
+      bx += bw + 5;
+    }
+
+    var ly = anchors.L ? anchors.L.y : H * 0.46;
+    var ry = anchors.R ? anchors.R.y : H * 0.46;
+    var lx = anchors.L ? anchors.L.x : W * 0.15;
+    var rx = anchors.R ? anchors.R.x : W * 0.85;
+
+    // canyon water
+    var wTop = Math.max(ly, ry) + 26;
+    var wg = cx.createLinearGradient(0, wTop, 0, H);
+    wg.addColorStop(0, 'rgba(20,60,110,.55)'); wg.addColorStop(1, 'rgba(6,16,40,.95)');
+    cx.fillStyle = wg; cx.fillRect(lx, wTop, rx - lx, H - wTop);
+    var tt = performance.now() / 900;
+    cx.strokeStyle = 'rgba(120,200,255,.16)';
+    cx.lineWidth = 1;
+    for(var i = 0; i < 7; i++){
+      var yy = wTop + 14 + i * ((H - wTop - 20) / 7);
+      cx.beginPath();
+      for(var x = lx; x <= rx; x += 8){
+        var wy = yy + Math.sin((x / 34) + tt + i) * 2.2;
+        if(x === lx) cx.moveTo(x, wy); else cx.lineTo(x, wy);
+      }
+      cx.stroke();
+    }
+
+    // cliffs
+    function cliff(x0, x1, topY){
+      cx.beginPath();
+      cx.moveTo(x0, 0);
+      cx.lineTo(x0, topY);
+      cx.lineTo(x1, topY);
+      cx.lineTo(x1, 0);
+      cx.closePath();
+      var cg = cx.createLinearGradient(0, topY - 40, 0, topY + 200);
+      cg.addColorStop(0, '#242a52'); cg.addColorStop(1, '#12152f');
+      cx.fillStyle = cg;
+      cx.fill();
+      cx.strokeStyle = 'rgba(120,200,255,.5)';
+      cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(x0, topY); cx.lineTo(x1, topY); cx.stroke();
+    }
+    // the left and right land masses (top edge at the anchor height)
+    cliff(0, lx, ly);
+    cliff(rx, W, ry);
+    // body of the cliffs down into the canyon
+    cx.fillStyle = '#12152f';
+    cx.beginPath();
+    cx.moveTo(0, ly); cx.lineTo(lx, ly); cx.lineTo(lx, H); cx.lineTo(0, H); cx.closePath(); cx.fill();
+    cx.beginPath();
+    cx.moveTo(rx, ry); cx.lineTo(W, ry); cx.lineTo(W, H); cx.lineTo(rx, H); cx.closePath(); cx.fill();
+    cx.strokeStyle = 'rgba(120,200,255,.14)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(lx, ly); cx.lineTo(lx, H); cx.moveTo(rx, ry); cx.lineTo(rx, H); cx.stroke();
+
+    // grid dots
+    if(anchors.L){
+      cx.fillStyle = 'rgba(150,180,255,.16)';
+      for(var gy = anchors.L.y - GRID * 5; gy < H * 0.9; gy += GRID){
+        for(var gx2 = anchors.L.x - GRID * 1; gx2 < W; gx2 += GRID){
+          if(gx2 < 6 || gx2 > W - 6) continue;
+          if(gy < 14) continue;
+          cx.beginPath(); cx.arc(gx2, gy, 1.1, 0, 6.2832); cx.fill();
+        }
+      }
+    }
+
+    // flag on the far side
+    if(anchors.R){
+      var fx = anchors.R.x + 10, fy = anchors.R.y;
+      cx.strokeStyle = '#b9c7ff'; cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(fx, fy); cx.lineTo(fx, fy - 34); cx.stroke();
+      cx.fillStyle = '#3ef0dd';
+      cx.beginPath(); cx.moveTo(fx, fy - 34); cx.lineTo(fx + 20, fy - 28); cx.lineTo(fx, fy - 21); cx.closePath(); cx.fill();
+    }
+  }
+  function stressColor(t){
+    t = clamp(t, 0, 1);
+    var r, g, b;
+    if(t < 0.5){
+      var u = t / 0.5;
+      r = Math.round(90 + 120 * u); g = Math.round(200 + 10 * u); b = Math.round(255 - 130 * u);
+    } else {
+      var v = (t - 0.5) / 0.5;
+      r = 210 + Math.round(45 * v); g = Math.round(210 - 160 * v); b = Math.round(125 - 85 * v);
+    }
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+  function drawBeams(){
+    for(var i = 0; i < beams.length; i++){
+      var b = beams[i];
+      if(b.dead && !b.brokenAt) continue;
+      var def = MATS[b.type];
+      var st = b.dead ? 9 : (b.stress || 0);
+      var col = sim ? stressColor(st) : def.color;
+      var w = def.road ? 6 : def.mass < 0.2 ? 2.2 : 3.6;
+      if(b.dead){
+        cx.save();
+        cx.globalAlpha = Math.max(0, 1 - (performance.now() - b.brokenAt) / 900);
+        cx.strokeStyle = '#ff5d73'; cx.lineWidth = 2;
+        cx.setLineDash([3, 4]);
+        cx.beginPath(); cx.moveTo(b.a.x, b.a.y); cx.lineTo(b.b.x, b.b.y); cx.stroke();
+        cx.restore();
+        continue;
+      }
+      cx.save();
+      if(sim){
+        var hot = clamp(b.stress || 0, 0, 1);
+        if(hot > 0.55){ cx.shadowColor = 'rgba(255,140,80,.9)'; cx.shadowBlur = 10 + hot * 12; }
+      }
+      cx.strokeStyle = col;
+      cx.lineWidth = w;
+      cx.lineCap = 'round';
+      if(def.tensionOnly){
+        cx.setLineDash([5, 3]);
+        cx.lineWidth = 2.1;
+      }
+      cx.beginPath(); cx.moveTo(b.a.x, b.a.y); cx.lineTo(b.b.x, b.b.y); cx.stroke();
+      cx.restore();
+      if(def.road){
+        cx.strokeStyle = sim ? 'rgba(255,255,255,' + (0.2 + 0.4 * clamp(1 - (b.stress || 0), 0, 1)).toFixed(2) + ')' : 'rgba(255,255,255,.35)';
+        cx.lineWidth = 1.4;
+        cx.beginPath(); cx.moveTo(b.a.x, b.a.y); cx.lineTo(b.b.x, b.b.y); cx.stroke();
+      }
+    }
+  }
+  function drawNodes(){
+    for(var i = 0; i < nodes.length; i++){
+      var n = nodes[i];
+      if(n.kind === 'anchor'){
+        cx.save();
+        cx.shadowColor = 'rgba(255,210,63,.9)'; cx.shadowBlur = 16;
+        cx.fillStyle = '#ffd23f';
+        cx.beginPath(); cx.arc(n.x, n.y, 7, 0, 6.2832); cx.fill();
+        cx.fillStyle = '#2a1c00';
+        cx.beginPath(); cx.arc(n.x, n.y, 2.6, 0, 6.2832); cx.fill();
+        cx.restore();
+      } else if(n.kind === 'pillar'){
+        cx.save();
+        cx.fillStyle = 'rgba(180,200,255,.22)';
+        cx.strokeStyle = 'rgba(180,200,255,.6)';
+        cx.lineWidth = 1.4;
+        cx.beginPath(); cx.arc(n.x, n.y, 6.5, 0, 6.2832); cx.fill(); cx.stroke();
+        cx.restore();
+        cx.strokeStyle = 'rgba(180,200,255,.25)';
+        cx.lineWidth = 3;
+        cx.beginPath(); cx.moveTo(n.x, n.y); cx.lineTo(n.x, H); cx.stroke();
+      } else {
+        cx.fillStyle = 'rgba(220,225,255,.7)';
+        cx.beginPath(); cx.arc(n.x, n.y, 3.2, 0, 6.2832); cx.fill();
+      }
+    }
+    if(selected){
+      cx.save();
+      cx.strokeStyle = 'rgba(62,240,221,.9)';
+      cx.lineWidth = 2;
+      cx.beginPath(); cx.arc(selected.x, selected.y, 11, 0, 6.2832); cx.stroke();
+      cx.restore();
+    }
+  }
+  function drawPreview(){
+    if(!selected || !pointer) return;
+    var tx = pointer.x, ty = pointer.y;
+    var target = nodeAt(tx, ty, 24);
+    var gp = null;
+    if(!target){ gp = gridPoint(tx, ty); if(gp){ tx = gp.x; ty = gp.y; } }
+    else { tx = target.x; ty = target.y; }
+    var len = Math.hypot(tx - selected.x, ty - selected.y);
+    var ok = len >= GRID * 0.55 && len <= maxLen() && cost + (MATS[mat] || MATS.road).cost <= budget;
+    var col = mat === 'erase' ? '#ff5d73' : ok ? MATS[mat].color : '#ff5d73';
+    cx.save();
+    cx.strokeStyle = col;
+    cx.globalAlpha = 0.75;
+    cx.lineWidth = 2;
+    cx.setLineDash([6, 5]);
+    cx.beginPath(); cx.moveTo(selected.x, selected.y); cx.lineTo(tx, ty); cx.stroke();
+    cx.restore();
+    if(gp){
+      cx.strokeStyle = ok ? 'rgba(62,240,221,.8)' : 'rgba(255,93,115,.7)';
+      cx.lineWidth = 1.4;
+      cx.beginPath(); cx.arc(gp.x, gp.y, 6, 0, 6.2832); cx.stroke();
+    }
+  }
+  function drawTruck(){
+    if(!sim || !sim.truck) return;
+    var t = sim.truck;
+    cx.save();
+    cx.translate(t.x, t.y - 9);
+    cx.rotate(t.ang);
+    cx.shadowColor = 'rgba(255,210,63,.8)'; cx.shadowBlur = 12;
+    cx.fillStyle = '#ffd23f';
+    cx.beginPath();
+    if(cx.roundRect) { cx.roundRect(-14, -9, 28, 13, 3); } else { cx.rect(-14, -9, 28, 13); }
+    cx.fill();
+    cx.shadowBlur = 0;
+    cx.fillStyle = '#1a1200';
+    cx.fillRect(-5, -6, 8, 6);
+    cx.fillStyle = '#ff5d73';
+    cx.fillRect(-13, -7, 5, 8);
+    cx.fillStyle = '#0a0a12';
+    cx.beginPath(); cx.arc(-7, 5, 3.4, 0, 6.2832); cx.fill();
+    cx.beginPath(); cx.arc(7, 5, 3.4, 0, 6.2832); cx.fill();
+    cx.restore();
+  }
+  function draw(){
+    if(!W) return;
+    drawScene();
+    drawBeams();
+    drawPreview();
+    drawNodes();
+    drawTruck();
+    if(sim){
+      // progress bar of the crossing
+      var p = clamp(sim.s / sim.path.total, 0, 1);
+      cx.fillStyle = 'rgba(255,255,255,.14)';
+      cx.fillRect(10, H - 12, W - 20, 4);
+      cx.fillStyle = sim.broken ? '#ff5d73' : '#ffd23f';
+      cx.fillRect(10, H - 12, (W - 20) * p, 4);
+    }
+    if(selected && !pointer){ }
+  }
+
+  /* =========================================================
+     input
+     ========================================================= */
+  function local(e){
+    var r = cv.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function onDown(e){
+    if(sim) return;
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    var p = local(e);
+    pointer = p;
+    if(mat === 'erase'){
+      var b = beamAt(p.x, p.y, 16);
+      if(b){ pushUndo(); removeBeam(b); selected = null; }
+      if(e.cancelable) e.preventDefault();
+      return;
+    }
+    var n = nodeAt(p.x, p.y, 26);
+    if(n){
+      if(selected && selected !== n){
+        var ok = tryBuild(selected, n.x, n.y);
+        if(ok) selected = null;
+        else selected = n;
+        if(ok) toast(MATS[mat].name + ' 설치');
+      } else {
+        selected = n;
+      }
+      dragging = true;
+    } else if(selected){
+      dragging = true;
+    } else {
+      selected = null;
+    }
+    if(e.cancelable) e.preventDefault();
+  }
+  function onMove(e){
+    if(sim) return;
+    var p = local(e);
+    pointer = p;
+    if(e.cancelable) e.preventDefault();
+  }
+  function onUp(e){
+    if(sim) return;
+    var p = pointer || local(e);
+    if(mat !== 'erase' && selected && dragging){
+      var len = Math.hypot(p.x - selected.x, p.y - selected.y);
+      if(len > GRID * 0.5){
+        var target = nodeAt(p.x, p.y, 24);
+        var built = tryBuild(selected, target ? target.x : p.x, target ? target.y : p.y);
+        if(built){ selected = null; toast(MATS[mat].name + ' 설치'); }
+      }
+    }
+    dragging = false;
+    pointer = null;
+    if(e.cancelable) e.preventDefault();
+  }
+  cv.addEventListener('pointerdown', onDown, { passive: false });
+  cv.addEventListener('pointermove', onMove, { passive: false });
+  cv.addEventListener('pointerup', onUp, { passive: false });
+  cv.addEventListener('pointercancel', function(e){ dragging = false; pointer = null; if(e.cancelable) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('touchstart', function(e){ if(e.cancelable) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.mat'), function(b){
+    b.addEventListener('click', function(){
+      if(sim) return;
+      mat = b.getAttribute('data-mat');
+      Array.prototype.forEach.call(document.querySelectorAll('.mat'), function(o){ o.classList.remove('sel'); });
+      b.classList.add('sel');
+      selected = null;
+      toast(mat === 'erase' ? '지우고 싶은 부재를 톡 누르세요' : MATS[mat].name + ' 선택 · 점을 이어 보세요');
+    });
+  });
+
+  function on(el, fn){
+    if(!el) return;
+    el.addEventListener('pointerdown', function(e){ e.stopPropagation(); }, { passive: true });
+    el.addEventListener('click', function(e){ e.stopPropagation(); fn(); });
+  }
+  on($('startBtn'), function(){ startStage(stage); });
+  on($('stageBtn'), function(){
+    $('overP').classList.add('hide');
+    $('startP').classList.remove('hide');
+  });
+  on($('againBtn'), function(){ $('overP').classList.add('hide'); });
+  on($('nextBtn'), function(){ startStage(Math.min(STAGES.length - 1, stage + 1)); });
+  on($('undoBtn'), function(){
+    if(sim || !undoStack.length) return;
+    restore(undoStack.pop());
+    updateUndoBtn();
+  });
+  on($('resetBtn'), function(){
+    if(sim) return;
+    pushUndo();
+    beams = []; nodes = [anchors.L, anchors.R];
+    nodes.forEach(function(n){ n.beams = []; n.px = n.x; n.py = n.y; });
+    if(cfg.pillar){
+      var pn = mkNode(cfg.pillar[0] * W, cfg.pillar[1] * H, 'pillar');
+      nodes.push(pn);
+    }
+    anchors.L = nodes[0]; anchors.R = nodes[1];
+    cost = 0; $('costEl').textContent = 0;
+    selected = null;
+    toast('처음 상태로 돌아왔어요');
+  });
+  on($('testBtn'), function(){ if(sim) stopTest('직접 멈췄어요', false); else startTest(); });
+
+  window.addEventListener('keydown', function(e){
+    if(e.key === 'z' || e.key === 'Z'){ if(!sim && undoStack.length){ restore(undoStack.pop()); updateUndoBtn(); } }
+    else if(e.key === 'Escape'){ selected = null; }
+    else if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); if(sim) stopTest('직접 멈췄어요', false); else startTest(); }
+  });
+
+  document.addEventListener('visibilitychange', function(){ /* the build waits; a running test keeps its state */ });
+
+  var rz = null;
+  window.addEventListener('resize', function(){
+    clearTimeout(rz);
+    rz = setTimeout(function(){ layout(); draw(); }, 130);
+  });
+  window.addEventListener('orientationchange', function(){ setTimeout(function(){ layout(); draw(); }, 210); });
+
+  /* ---------------- loop ---------------- */
+  var lastT = 0, accT = 0;
+  function loop(ts){
+    var dt = lastT ? Math.min(0.05, (ts - lastT) / 1000) : 0.016;
+    lastT = ts;
+    if(sim){
+      accT += dt;
+      var guard = 0;
+      while(accT >= DT && guard < 10){ simStep(DT); accT -= DT; guard++; if(!sim) break; }
+      if(!sim) accT = 0;
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------------- boot ---------------- */
+  layout();
+  stageSetup(0);
+  requestAnimationFrame(loop);
+
+  /* test hooks (used by the local Playwright check) */
+  window.__bd = {
+    info: function(){
+      return { stage: stage, budget: budget, cost: cost, nodes: nodes.length, beams: beams.filter(function(b){ return !b.dead; }).length,
+        mat: mat, sim: !!sim, t: sim ? Math.round(sim.t * 100) / 100 : 0, s: sim ? Math.round(sim.s) : 0,
+        pathLen: sim ? Math.round(sim.path.total) : 0, broken: sim ? !!sim.broken : false, fail: sim ? sim.fail : null,
+        field: { W: W, H: H, grid: GRID }, anchors: { L: { x: Math.round(anchors.L.x), y: Math.round(anchors.L.y) }, R: { x: Math.round(anchors.R.x), y: Math.round(anchors.R.y) } },
+        maxStress: Math.round(beams.filter(function(b){ return !b.dead; }).reduce(function(m, b){ return Math.max(m, b.stress || 0); }, 0) * 1000) / 1000 };
+    },
+    setMat: function(m){ mat = m; return mat; },
+    nodeAt: function(x, y){ var n = nodeAt(x, y, 26); return n ? { x: Math.round(n.x), y: Math.round(n.y), kind: n.kind } : null; },
+    build: function(ax, ay, bx, by, type){
+      var a = nodeAt(ax, ay, 14);
+      if(!a){ var gp = gridPoint(ax, ay); if(!gp) return { ok: false, why: 'no src' }; a = mkNode(gp.x, gp.y, 'free'); }
+      var t = nodeAt(bx, by, 14);
+      if(!t){ var gp2 = gridPoint(bx, by); if(!gp2) return { ok: false, why: 'no dst' }; t = mkNode(gp2.x, gp2.y, 'free'); }
+      for(var bi = 0; bi < beams.length; bi++){
+        var eb = beams[bi];
+        if(eb.dead) continue;
+        if((eb.a === a && eb.b === t) || (eb.a === t && eb.b === a)) return { ok: false, why: 'dup' };
+      }
+      var len = Math.hypot(t.x - a.x, t.y - a.y);
+      if(len < GRID * 0.5) return { ok: false, why: 'too short', len: len };
+      if(len > maxLen()) return { ok: false, why: 'too long', len: len };
+      if(cost + MATS[type].cost > budget) return { ok: false, why: 'budget' };
+      pushUndo();
+      addBeam(a, t, type);
+      return { ok: true, a: { x: Math.round(a.x), y: Math.round(a.y) }, b: { x: Math.round(t.x), y: Math.round(t.y) }, cost: cost };
+    },
+    buildByIndex: function(ia, ib, type){
+      var a = nodes[ia], b = nodes[ib];
+      if(!a || !b) return { ok: false };
+      if(cost + MATS[type].cost > budget) return { ok: false, why: 'budget' };
+      pushUndo(); addBeam(a, b, type); return { ok: true, cost: cost };
+    },
+    beams: function(){ return beams.filter(function(b){ return !b.dead; }).map(function(b){
+      return { a: { x: Math.round(b.a.x), y: Math.round(b.a.y) }, b: { x: Math.round(b.b.x), y: Math.round(b.b.y) }, type: b.type, stress: Math.round((b.stress || 0) * 100) / 100, force: Math.round((b.force || 0) * 10) / 10 };
+    }); },
+    nodes: function(){ return nodes.map(function(n){ return { x: Math.round(n.x), y: Math.round(n.y), kind: n.kind }; }); },
+    test: function(){ startTest(); return !!sim; },
+    stop: function(){ if(sim) stopTest('직접 멈췄어요', false); },
+    setBudget: function(v){ budget = v; $('budgetEl').textContent = v; return budget; },
+    setCap: function(m){ Object.keys(MATS).forEach(function(k){ MATS[k].brk *= m; }); return { road: MATS.road.brk, steel: MATS.steel.brk, cable: MATS.cable.brk }; },
+    stage: function(i){ startStage(i); return this.info(); },
+    roadPath: function(){ var p = roadPath(); return p ? { segs: p.segs.length, total: Math.round(p.total) } : null; },
+    result: function(){ return result; }
+  };
+})();
+</script>
+<script>
+(function(){var B='41';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+<script src="rest.js?v=41"></script>
+</body>
+</html>

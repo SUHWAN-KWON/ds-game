@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 원터치 점프</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;--mag:#ff4fd8;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;
+    background:radial-gradient(120% 70% at 50% -12%, #2a1140 0%, rgba(10,10,22,0) 60%),radial-gradient(90% 60% at 105% 108%, #101d50 0%, rgba(8,8,15,0) 60%),#08080f}
+  #app{max-width:520px;height:100%;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+  .top{display:flex;align-items:center;gap:8px;height:40px;padding-left:98px;flex:0 0 auto}
+  h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.02em;white-space:nowrap;text-shadow:0 0 10px rgba(255,79,216,.5),0 0 22px rgba(62,240,221,.3)}
+  .pauseBtn{margin-left:auto;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,210,63,.45);background:rgba(255,210,63,.1);color:var(--gold);
+    font-family:var(--kor);font-size:12px;font-weight:800;letter-spacing:.02em;cursor:pointer;flex:0 0 auto;-webkit-appearance:none;appearance:none}
+  .pauseBtn:active{transform:translateY(1px)}
+  .stats{display:flex;gap:6px;flex:0 0 auto}
+  .stats div{flex:1;padding:6px 3px;border-radius:11px;background:var(--panel);border:1px solid var(--line);text-align:center;overflow:hidden}
+  .stats small{display:block;font-size:10px;letter-spacing:.04em;color:var(--dim);margin-bottom:1px}
+  .stats b{font:800 16px var(--mono);color:#fff;display:block;line-height:1.2;white-space:nowrap}
+  .stats b.g{color:var(--gold)}
+  .stats b.t{color:var(--neon)}
+  .stats b.warn{color:var(--red);animation:blink .7s steps(2) infinite}
+  @keyframes blink{50%{opacity:.35}}
+  .stage{flex:1;position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);touch-action:none;cursor:pointer;background:#0a0918}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .hint{position:absolute;left:0;right:0;bottom:46px;text-align:center;font-size:12.5px;font-weight:800;color:rgba(220,216,255,.7);pointer-events:none;
+    text-shadow:0 2px 8px #000;transition:opacity .3s}
+  .hint.off{opacity:0}
+  .panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px 18px;
+    background:rgba(6,6,14,.78);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .panel.hide{display:none}
+  .panel .kick{font:800 11px var(--mono);letter-spacing:.22em;color:var(--neon);margin-bottom:7px}
+  .panel h2{margin:0 0 8px;font-size:27px;line-height:1.25;text-shadow:0 0 14px rgba(255,79,216,.4)}
+  .panel p{margin:4px 0;font-size:14px;color:#cfcdf0;line-height:1.6;word-break:keep-all}
+  .panel .big{font:800 50px var(--mono);color:var(--gold);line-height:1.05;margin:2px 0;text-shadow:0 0 18px rgba(255,210,63,.45)}
+  .btn{height:50px;padding:0 30px;margin-top:16px;border-radius:12px;border:none;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer;
+    color:#1a0022;background:linear-gradient(180deg,#8ef7ff,#22c9e6);box-shadow:0 3px 0 #0f6f86;-webkit-appearance:none;appearance:none}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0f6f86}
+  .btn.ghost{margin-top:13px;height:42px;font-size:14px;background:transparent;border:1px solid rgba(160,160,230,.35);color:#c9c6f0;box-shadow:none}
+  .recent{font:600 12px var(--mono);color:var(--dim);margin-top:12px;min-height:15px}
+  .keys{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+  .keys i{font-family:var(--mono);font-style:normal;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid var(--line);color:#dcd8ff}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 원터치 점프</h1><button class="pauseBtn" id="pauseBtn" type="button">일시정지</button></header>
+  <div class="stats">
+    <div><small>게이트</small><b id="scoreEl">0</b></div>
+    <div><small>최고</small><b class="g" id="bestEl">0</b></div>
+    <div><small>남은 시간</small><b class="t" id="timeEl">1:00</b></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="hint" id="hintEl">화면을 누르고 있으면 부스트!</div>
+
+    <div class="panel" id="startP">
+      <div class="kick">DS GAMES · 원터치 점프</div>
+      <h2>DS 원터치 점프</h2>
+      <p>네온 드론을 <b style="color:#3ef0dd">부스트</b>시켜<br>레이저 게이트 사이를 통과하세요.</p>
+      <p style="color:#8f8db8;font-size:12.5px">화면을 누르고 있으면 떠오르고,<br>손을 떼면 가라앉아요. 60초 동안 최대한 많이!</p>
+      <div class="keys"><i>탭 · 길게</i><i>클릭</i><i>Space</i></div>
+      <button class="btn" id="startBtn" type="button">시작하기</button>
+      <div class="recent" id="recentS"></div>
+    </div>
+
+    <div class="panel hide" id="pauseP">
+      <div class="kick">잠깐 멈춤</div>
+      <h2>일시정지</h2>
+      <p>60초는 멈춰 있어요.</p>
+      <button class="btn" id="resumeBtn" type="button">계속하기</button>
+      <button class="btn ghost" id="restartBtn" type="button">처음부터 다시</button>
+    </div>
+
+    <div class="panel hide" id="overP">
+      <div class="kick" id="overKick">CRASHED</div>
+      <h2 id="overTitle">레이저에 닿았어요</h2>
+      <p>통과한 게이트</p>
+      <div class="big" id="finalEl">0</div>
+      <p id="overMsg"></p>
+      <button class="btn" id="againBtn" type="button">다시 하기</button>
+      <div class="recent" id="recentO"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var cv = document.getElementById('cv'), cx = cv.getContext('2d'), stageEl = document.getElementById('stage');
+  function $(id){ return document.getElementById(id); }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+
+  var W = 0, H = 0, dpr = 1, U = 1;          // U: size unit, 1 at H = 640
+  var drone = { x: 0, y: 0, vy: 0, r: 11, rot: 0 };
+  var gates = [], parts = [], stars = [];
+  var score = 0, best = 0, timeLeft = 60, runTime = 0;
+  var state = 'idle';                         // idle | play | paused | over
+  var thrust = false, last = 0, shake = 0, overKind = 'crash';
+  var GRAV = 1750, THRUST = 4700, MAXUP = -650, MAXDOWN = 980;
+  var gateW = 26, gapH = 190, speed = 190, spawnGap = 300, nextSpawn = 0;
+
+  /* ---------------- storage ---------------- */
+  function rec(){
+    try { var r = JSON.parse(localStorage.getItem('dsJump') || 'null') || {}; if(!(r.hist instanceof Array)) r.hist = []; return r; }
+    catch(e){ return { best: 0, hist: [] }; }
+  }
+  function saveRec(r){ try { localStorage.setItem('dsJump', JSON.stringify(r)); } catch(e){} }
+
+  /* ---------------- layout ---------------- */
+  function layout(){
+    var rect = stageEl.getBoundingClientRect();
+    W = Math.max(260, Math.round(rect.width || 360));
+    H = Math.max(320, Math.round(rect.height || 560));
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    U = clamp(H / 640, 0.55, 1.6);
+    drone.r = 11 * U;
+    drone.x = W * 0.26;
+    if(!drone.y) drone.y = H * 0.45;
+    drone.y = clamp(drone.y, drone.r + 6, H - drone.r - 6);
+    makeStars();
+  }
+  function makeStars(){
+    stars = [];
+    var n = Math.round(W * H / 9000);
+    for(var i = 0; i < n; i++){
+      stars.push({ x: Math.random() * W, y: Math.random() * H, z: 0.3 + Math.random() * 0.9, r: 0.6 + Math.random() * 1.4 });
+    }
+  }
+
+  /* ---------------- hud ---------------- */
+  function fmt(s){
+    s = Math.max(0, Math.ceil(s));
+    return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+  function hud(){
+    $('scoreEl').textContent = score;
+    $('bestEl').textContent = Math.max(best, score);
+    var t = $('timeEl');
+    t.textContent = fmt(timeLeft);
+    if(timeLeft <= 10 && state === 'play') t.classList.add('warn'); else t.classList.remove('warn');
+  }
+  function showRecent(){
+    var r = rec();
+    var s = r.hist && r.hist.length ? '최근 기록: ' + r.hist.join(' · ') : '';
+    $('recentS').textContent = s; $('recentO').textContent = s;
+  }
+
+  /* ---------------- flow ---------------- */
+  function startGame(){
+    ['startP', 'pauseP', 'overP'].forEach(function(id){ $(id).classList.add('hide'); });
+    gates = []; parts = [];
+    score = 0; timeLeft = 60; runTime = 0; shake = 0; thrust = false;
+    drone.y = H * 0.45; drone.vy = 0; drone.rot = 0;
+    speed = 190 * U; spawnGap = 300 * U; nextSpawn = 0.7;
+    state = 'play';
+    $('pauseBtn').textContent = '일시정지';
+    $('hintEl').classList.remove('off');
+    hud(); showRecent();
+  }
+  function pause(){
+    if(state !== 'play') return;
+    state = 'paused'; thrust = false;
+    $('pauseP').classList.remove('hide');
+    $('pauseBtn').textContent = '계속하기';
+  }
+  function resume(){
+    if(state !== 'paused') return;
+    state = 'play';
+    $('pauseP').classList.add('hide');
+    $('pauseBtn').textContent = '일시정지';
+    last = performance.now();
+  }
+  function togglePause(){ if(state === 'paused') resume(); else pause(); }
+  function finish(kind){
+    if(state !== 'play') return;
+    state = 'over'; overKind = kind; thrust = false;
+    var r = rec(), nb = score > (r.best || 0);
+    if(nb) r.best = score;
+    r.hist = [score].concat(r.hist || []).slice(0, 6);
+    saveRec(r); best = r.best || 0;
+    $('overKick').textContent = kind === 'time' ? 'TIME UP · 1분 완주' : 'CRASHED';
+    $('overTitle').textContent = kind === 'time' ? '1분 완주! 🎉' : '레이저에 닿았어요';
+    $('finalEl').textContent = score;
+    $('overMsg').innerHTML = (nb ? '<b style="color:#ffd23f">새 최고 기록!</b> · ' : '최고 ' + best + '개 · ') +
+      (kind === 'time' ? '60초 동안 잘 버텼어요' : '가라앉거나 부딪히지 않게 조심!');
+    hud(); showRecent();
+    setTimeout(function(){ $('overP').classList.remove('hide'); }, 520);
+  }
+
+  /* ---------------- world ---------------- */
+  function spawnGate(){
+    var progress = 1 - timeLeft / 60;
+    var room = H - 2 * 34 * U;
+    var gy = 34 * U + room * (0.18 + Math.random() * 0.64);
+    gapH = H * (0.40 - 0.13 * progress);
+    var g = { x: W + gateW * U, gapY: gy, gapH: gapH, passed: false, born: runTime, hue: Math.random() < 0.5 ? 310 : 190 };
+    gates.push(g);
+    return g;
+  }
+  function hitGate(){
+    var r = drone.r;
+    for(var i = 0; i < gates.length; i++){
+      var g = gates[i];
+      var gw = gateW * U;
+      if(drone.x + r < g.x || drone.x - r > g.x + gw) continue;
+      var top = g.gapY - g.gapH / 2, bot = g.gapY + g.gapH / 2;
+      if(drone.y - r < top || drone.y + r > bot) return true;
+    }
+    return false;
+  }
+  function update(dt){
+    runTime += dt;
+    timeLeft = Math.max(0, 60 - runTime);
+    speed = (190 + 130 * (1 - timeLeft / 60)) * U;
+
+    // drone
+    if(thrust) drone.vy -= THRUST * U * dt;
+    drone.vy += GRAV * U * dt;
+    if(thrust) drone.vy = Math.max(MAXUP * U, drone.vy);
+    drone.vy = clamp(drone.vy, MAXUP * U, MAXDOWN * U);
+    drone.vy *= 0.995;
+    drone.y += drone.vy * dt;
+    drone.rot = clamp(drone.vy / (600 * U), -0.42, 0.6);
+    if(drone.y - drone.r < 0){ drone.y = drone.r; if(drone.vy < 0) drone.vy *= 0.2; }
+    if(drone.y + drone.r > H){ drone.y = H - drone.r; if(drone.vy > 0) drone.vy *= -0.15; }
+    if(drone.y + drone.r >= H - 0.5 && Math.abs(drone.vy) > 40) { /* floor touch is not fatal here */ }
+
+    // motion trail
+    if(Math.random() < 0.7 + (thrust ? 0.3 : 0)){
+      parts.push({ x: drone.x - drone.r * 0.9, y: drone.y + (Math.random() - 0.5) * drone.r * 0.6,
+        vx: -speed * 0.35 - Math.random() * 40, vy: (Math.random() - 0.5) * 30,
+        life: thrust ? 1 : 0.6, r: (1.2 + Math.random() * 1.8) * U,
+        hue: thrust ? 190 : 'A' });
+    }
+
+    // gates
+    nextSpawn -= dt;
+    if(nextSpawn <= 0){
+      spawnGate();
+      nextSpawn = (spawnGap / speed) * (0.92 + Math.random() * 0.3);
+    }
+    for(var i = gates.length - 1; i >= 0; i--){
+      var g = gates[i];
+      g.x -= speed * dt;
+      if(!g.passed && g.x + gateW * U < drone.x - drone.r){
+        g.passed = true; score++;
+        for(var p = 0; p < 10; p++){
+          parts.push({ x: g.x + gateW * U, y: g.gapY + (Math.random() - 0.5) * g.gapH,
+            vx: -60 - Math.random() * 160, vy: (Math.random() - 0.5) * 120, life: 1,
+            r: (1 + Math.random() * 2.2) * U, hue: g.hue });
+        }
+      }
+      if(g.x < -gateW * U - 10) gates.splice(i, 1);
+    }
+
+    if(hitGate()){ shake = 1; finish('crash'); return; }
+    if(timeLeft <= 0) finish('time');
+
+    if(score > 0) $('hintEl').classList.add('off');
+  }
+
+  /* ---------------- particles ---------------- */
+  function updateParts(dt){
+    for(var i = parts.length - 1; i >= 0; i--){
+      var p = parts[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.97; p.vy *= 0.97;
+      p.life -= dt * (p.hue === 'A' ? 1.6 : 2.2);
+      if(p.life <= 0) parts.splice(i, 1);
+    }
+    if(parts.length > 260) parts.splice(0, parts.length - 260);
+  }
+
+  /* ---------------- drawing ---------------- */
+  function roundRect(x, y, w, h, r){
+    r = Math.min(r, w / 2, h / 2);
+    cx.beginPath();
+    cx.moveTo(x + r, y);
+    cx.arcTo(x + w, y, x + w, y + h, r);
+    cx.arcTo(x + w, y + h, x, y + h, r);
+    cx.arcTo(x, y + h, x, y, r);
+    cx.arcTo(x, y, x + w, y, r);
+    cx.closePath();
+  }
+  function drawGate(g){
+    var gw = gateW * U;
+    var top = g.gapY - g.gapH / 2, bot = g.gapY + g.gapH / 2;
+    var hue = g.hue;
+    var pulse = 0.5 + 0.5 * Math.sin(performance.now() / 180 + g.x * 0.02);
+    cx.save();
+    // beams
+    for(var side = 0; side < 2; side++){
+      var y0 = side === 0 ? 0 : bot;
+      var y1 = side === 0 ? top : H;
+      if(y1 - y0 <= 0) continue;
+      cx.shadowColor = 'hsla(' + hue + ',100%,64%,.85)';
+      cx.shadowBlur = 18 * U;
+      var grd = cx.createLinearGradient(g.x, 0, g.x + gw, 0);
+      grd.addColorStop(0, 'hsla(' + hue + ',100%,42%,.95)');
+      grd.addColorStop(0.5, 'hsla(' + hue + ',100%,66%,1)');
+      grd.addColorStop(1, 'hsla(' + hue + ',100%,42%,.95)');
+      cx.fillStyle = grd;
+      roundRect(g.x, y0, gw, y1 - y0, 6 * U); cx.fill();
+      cx.shadowBlur = 0;
+      // laser core
+      cx.fillStyle = 'rgba(255,255,255,' + (0.55 + 0.3 * pulse).toFixed(2) + ')';
+      cx.fillRect(g.x + gw * 0.42, y0, gw * 0.16, y1 - y0);
+    }
+    // end caps
+    cx.shadowColor = 'hsla(' + hue + ',100%,70%,.9)';
+    cx.shadowBlur = 16 * U;
+    cx.fillStyle = 'hsla(' + hue + ',100%,78%,1)';
+    roundRect(g.x - 5 * U, top - 9 * U, gw + 10 * U, 9 * U, 4 * U); cx.fill();
+    roundRect(g.x - 5 * U, bot, gw + 10 * U, 9 * U, 4 * U); cx.fill();
+    cx.restore();
+    // gap marker
+    cx.strokeStyle = 'hsla(' + hue + ',100%,86%,' + (0.25 + 0.25 * pulse).toFixed(2) + ')';
+    cx.lineWidth = 1;
+    cx.setLineDash([3 * U, 6 * U]);
+    cx.beginPath(); cx.moveTo(g.x + gw / 2, top); cx.lineTo(g.x + gw / 2, bot); cx.stroke();
+    cx.setLineDash([]);
+  }
+  function drawDrone(){
+    var r = drone.r;
+    cx.save();
+    cx.translate(drone.x, drone.y);
+    cx.rotate(drone.rot);
+    // thruster flame
+    if(thrust || state === 'play'){
+      var fl = (thrust ? 1 : 0.45) * (0.8 + Math.random() * 0.5);
+      var fg = cx.createLinearGradient(-r * 1.1, 0, -r * 3.2 * fl, 0);
+      fg.addColorStop(0, 'rgba(140,250,255,.95)');
+      fg.addColorStop(0.5, 'rgba(62,240,221,.55)');
+      fg.addColorStop(1, 'rgba(62,240,221,0)');
+      cx.fillStyle = fg;
+      cx.beginPath();
+      cx.moveTo(-r * 0.9, -r * 0.34);
+      cx.lineTo(-r * (1.6 + 1.7 * fl), 0);
+      cx.lineTo(-r * 0.9, r * 0.34);
+      cx.closePath(); cx.fill();
+    }
+    cx.shadowColor = 'rgba(120,245,255,.9)';
+    cx.shadowBlur = 18 * U;
+    var body = cx.createLinearGradient(0, -r, 0, r);
+    body.addColorStop(0, '#e9ffff');
+    body.addColorStop(0.5, '#5dfbe8');
+    body.addColorStop(1, '#178f9e');
+    cx.fillStyle = body;
+    cx.beginPath();
+    cx.moveTo(r * 1.24, 0);
+    cx.lineTo(r * 0.2, -r * 0.92);
+    cx.lineTo(-r * 0.8, -r * 0.5);
+    cx.lineTo(-r * 0.8, r * 0.5);
+    cx.lineTo(r * 0.2, r * 0.92);
+    cx.closePath(); cx.fill();
+    cx.shadowBlur = 0;
+    // cockpit
+    cx.fillStyle = '#08222a';
+    cx.beginPath(); cx.ellipse(r * 0.12, 0, r * 0.34, r * 0.44, 0, 0, 6.2832); cx.fill();
+    cx.fillStyle = 'rgba(180,255,255,.85)';
+    cx.beginPath(); cx.ellipse(r * 0.18, -r * 0.12, r * 0.12, r * 0.16, 0, 0, 6.2832); cx.fill();
+    cx.restore();
+  }
+  function draw(){
+    if(!W) return;
+    var sh = shake > 0 ? shake : 0;
+    cx.save();
+    if(sh) cx.translate((Math.random() - 0.5) * 12 * sh, (Math.random() - 0.5) * 12 * sh);
+
+    var g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#241046'); g.addColorStop(0.45, '#101033'); g.addColorStop(1, '#05060f');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+
+    // stars / parallax
+    var t = performance.now() / 1000;
+    for(var i = 0; i < stars.length; i++){
+      var s = stars[i];
+      var sx = ((s.x - (state === 'play' ? (runTime * 14 * s.z) : t * 4 * s.z)) % W + W) % W;
+      cx.fillStyle = 'rgba(190,210,255,' + (0.12 + 0.28 * s.z).toFixed(2) + ')';
+      cx.beginPath(); cx.arc(sx, s.y, s.r * U, 0, 6.2832); cx.fill();
+    }
+
+    // perspective grid
+    cx.strokeStyle = 'rgba(150,110,255,.10)';
+    cx.lineWidth = 1;
+    cx.beginPath();
+    var off = state === 'play' ? (runTime * 90) % (56 * U) : 0;
+    for(var x = -off; x < W + 56 * U; x += 56 * U){ cx.moveTo(x, 0); cx.lineTo(x, H); }
+    for(var y = 0; y < H; y += 56 * U){ cx.moveTo(0, y); cx.lineTo(W, y); }
+    cx.stroke();
+
+    // danger floor glow
+    var fg2 = cx.createLinearGradient(0, H - 26 * U, 0, H);
+    fg2.addColorStop(0, 'rgba(255,79,216,0)');
+    fg2.addColorStop(1, 'rgba(255,79,216,.22)');
+    cx.fillStyle = fg2; cx.fillRect(0, H - 26 * U, W, 26 * U);
+
+    for(var gi = 0; gi < gates.length; gi++) drawGate(gates[gi]);
+
+    // particles
+    for(var p = 0; p < parts.length; p++){
+      var pt = parts[p];
+      var col = pt.hue === 'A' ? 'rgba(120,240,255,' : 'hsla(' + pt.hue + ',100%,72%,';
+      cx.fillStyle = col + Math.max(0, pt.life).toFixed(2) + ')';
+      cx.beginPath(); cx.arc(pt.x, pt.y, pt.r, 0, 6.2832); cx.fill();
+    }
+
+    if(state !== 'over') drawDrone();
+
+    // timer ring in the corner
+    if(state === 'play' || state === 'paused'){
+      var frac = timeLeft / 60;
+      cx.save();
+      cx.translate(W - 30 * U, H - 30 * U);
+      cx.strokeStyle = 'rgba(255,255,255,.12)';
+      cx.lineWidth = 3 * U;
+      cx.beginPath(); cx.arc(0, 0, 15 * U, 0, 6.2832); cx.stroke();
+      cx.strokeStyle = timeLeft <= 10 ? '#ff5d73' : '#3ef0dd';
+      cx.shadowColor = cx.strokeStyle; cx.shadowBlur = 10 * U;
+      cx.beginPath(); cx.arc(0, 0, 15 * U, -Math.PI / 2, -Math.PI / 2 + 6.2832 * frac); cx.stroke();
+      cx.restore();
+      cx.fillStyle = 'rgba(220,240,255,.8)';
+      cx.font = '800 ' + Math.round(10 * U + 2) + 'px ui-monospace,Consolas,monospace';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(String(Math.ceil(timeLeft)), W - 30 * U, H - 30 * U + 0.5);
+    }
+    cx.restore();
+  }
+
+  /* ---------------- loop ---------------- */
+  function loop(ts){
+    var dt = last ? Math.min(0.04, (ts - last) / 1000) : 0.016;
+    last = ts;
+    if(state === 'play'){
+      update(dt);
+      updateParts(dt);
+      hud();
+      if(shake > 0) shake = Math.max(0, shake - dt * 2.2);
+    } else {
+      updateParts(dt);
+      if(shake > 0) shake = Math.max(0, shake - dt * 2.2);
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------------- input ---------------- */
+  function localY(e){ return e.clientY - cv.getBoundingClientRect().top; }
+  cv.addEventListener('pointerdown', function(e){
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    if(state === 'play'){ thrust = true; }
+    else if(state === 'idle'){ startGame(); }
+    else if(state === 'paused'){ resume(); }
+    if(e.cancelable) e.preventDefault();
+  }, { passive: false });
+  function release(e){
+    thrust = false;
+    if(e && e.cancelable) e.preventDefault();
+  }
+  window.addEventListener('pointerup', release, { passive: false });
+  window.addEventListener('pointercancel', release, { passive: false });
+  cv.addEventListener('touchstart', function(e){ if(e.cancelable) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  window.addEventListener('keydown', function(e){
+    if(e.code === 'Space' || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W'){
+      e.preventDefault();
+      if(state === 'play') thrust = true;
+      else if(state === 'idle') startGame();
+      else if(state === 'paused') resume();
+      else if(state === 'over') startGame();
+    } else if(e.key === 'Escape' || e.key === 'p' || e.key === 'P'){ e.preventDefault(); togglePause(); }
+  });
+  window.addEventListener('keyup', function(e){
+    if(e.code === 'Space' || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') thrust = false;
+  });
+
+  function on(el, fn){
+    if(!el) return;
+    el.addEventListener('pointerdown', function(e){ e.stopPropagation(); }, { passive: true });
+    el.addEventListener('click', function(e){ e.stopPropagation(); fn(); });
+  }
+  on($('startBtn'), startGame);
+  on($('againBtn'), startGame);
+  on($('resumeBtn'), resume);
+  on($('restartBtn'), startGame);
+  on($('pauseBtn'), togglePause);
+  ['startP', 'pauseP', 'overP'].forEach(function(id){ $(id).addEventListener('pointerdown', function(e){ e.stopPropagation(); }); });
+
+  document.addEventListener('visibilitychange', function(){ if(document.hidden && state === 'play') pause(); });
+
+  var rz = null;
+  window.addEventListener('resize', function(){
+    clearTimeout(rz);
+    rz = setTimeout(function(){ layout(); draw(); }, 120);
+  });
+  window.addEventListener('orientationchange', function(){ setTimeout(function(){ layout(); draw(); }, 200); });
+
+  /* ---------------- boot ---------------- */
+  var r0 = rec(); best = r0.best || 0;
+  layout();
+  hud(); showRecent();
+  requestAnimationFrame(loop);
+
+  /* test hooks (used by the local Playwright check) */
+  window.__jp = {
+    info: function(){
+      return { state: state, score: score, best: best, time: Math.round(timeLeft * 100) / 100,
+        y: Math.round(drone.y), vy: Math.round(drone.vy), r: Math.round(drone.r),
+        gates: gates.length, gapH: Math.round(gapH), speed: Math.round(speed),
+        field: { W: W, H: H }, thrust: thrust };
+    },
+    start: function(){ startGame(); },
+    hold: function(v){ thrust = !!v; return thrust; },
+    setTime: function(t){ timeLeft = t; runTime = 60 - t; return timeLeft; },
+    setY: function(y){ drone.y = y; return drone.y; },
+    setVy: function(v){ drone.vy = v; return drone.vy; },
+    clearGates: function(){ gates = []; return true; },
+    addGate: function(gapY, gapH){ var g = { x: W * 0.72, gapY: gapY, gapH: gapH || H * 0.38, passed: false, born: runTime, hue: 310 }; gates.push(g); return g; },
+    gateList: function(){ return gates.map(function(g){ return { x: Math.round(g.x), gapY: Math.round(g.gapY), gapH: Math.round(g.gapH), passed: g.passed }; }); },
+    finish: function(kind){ finish(kind || 'crash'); }
+  };
+})();
+</script>
+<script>
+(function(){var B='41';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+<script src="rest.js?v=41"></script>
+</body>
+</html>

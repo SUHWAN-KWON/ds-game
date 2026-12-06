@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#08080f">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>DS 과일 합치기</title>
+<style>
+  :root{--bg:#08080f;--panel:rgba(26,24,48,.78);--line:rgba(150,150,230,.22);--ink:#ecebff;--dim:#8f8db8;--neon:#3ef0dd;--gold:#ffd23f;--red:#ff5d73;
+    --kor:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;
+    background:radial-gradient(120% 70% at 50% -12%, #1d1950 0%, rgba(10,10,22,0) 62%),#08080f}
+  #app{max-width:520px;height:100%;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+  .top{display:flex;align-items:center;gap:8px;height:40px;padding-left:98px;flex:0 0 auto}
+  h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.02em;white-space:nowrap;text-shadow:0 0 10px rgba(255,93,115,.45),0 0 22px rgba(255,210,63,.3)}
+  .pauseBtn{margin-left:auto;height:30px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,210,63,.45);background:rgba(255,210,63,.1);color:var(--gold);
+    font-family:var(--kor);font-size:12px;font-weight:800;letter-spacing:.02em;cursor:pointer;flex:0 0 auto;-webkit-appearance:none;appearance:none}
+  .pauseBtn:active{transform:translateY(1px)}
+  .stats{display:flex;gap:6px;flex:0 0 auto}
+  .stats div{flex:1;padding:6px 3px;border-radius:11px;background:var(--panel);border:1px solid var(--line);text-align:center;overflow:hidden;min-width:0}
+  .stats small{display:block;font-size:10px;letter-spacing:.04em;color:var(--dim);margin-bottom:1px}
+  .stats b{font:800 16px var(--mono);color:#fff;display:block;line-height:1.2;white-space:nowrap}
+  .stats b.g{color:var(--gold)}
+  .stats .fruitStat b{font-size:13px;font-family:var(--kor);letter-spacing:.02em}
+  .stage{flex:1;position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);touch-action:none;cursor:crosshair;background:#0a0918}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .nextBox{position:absolute;right:10px;top:9px;z-index:4;display:flex;align-items:center;gap:6px;padding:5px 9px 5px 7px;border-radius:999px;
+    background:rgba(10,9,24,.72);border:1px solid rgba(150,150,230,.3);font-size:11px;font-weight:800;color:#b9b6e8;pointer-events:none}
+  .nextBox .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:#1b1838;border:1px solid rgba(255,255,255,.2)}
+  .waitNote{position:absolute;left:0;right:0;top:14%;text-align:center;pointer-events:none;padding:0 14px;
+    font-size:13px;font-weight:800;color:var(--red);text-shadow:0 0 12px rgba(255,93,115,.8),0 2px 6px rgba(0,0,0,.9);opacity:0;transition:opacity .2s}
+  .waitNote.on{opacity:1}
+  .panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px 18px;
+    background:rgba(6,6,14,.78);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .panel.hide{display:none}
+  .panel .kick{font:800 11px var(--mono);letter-spacing:.22em;color:var(--neon);margin-bottom:7px}
+  .panel h2{margin:0 0 8px;font-size:26px;line-height:1.25;text-shadow:0 0 14px rgba(62,240,221,.4)}
+  .panel p{margin:4px 0;font-size:14px;color:#cfcdf0;line-height:1.6;word-break:keep-all}
+  .panel .big{font:800 48px var(--mono);color:var(--gold);line-height:1.05;margin:2px 0;text-shadow:0 0 18px rgba(255,210,63,.45)}
+  .btn{height:50px;padding:0 30px;margin-top:16px;border-radius:12px;border:none;font-family:var(--kor);font-size:16px;font-weight:700;cursor:pointer;
+    color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 3px 0 #11806f;-webkit-appearance:none;appearance:none}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #11806f}
+  .btn.ghost{margin-top:13px;height:42px;font-size:14px;background:transparent;border:1px solid rgba(160,160,230,.35);color:#c9c6f0;box-shadow:none}
+  .recent{font:600 12px var(--mono);color:var(--dim);margin-top:12px;min-height:15px}
+  .keys{display:flex;gap:5px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+  .keys i{font-family:var(--mono);font-style:normal;font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid var(--line);color:#dcd8ff}
+  .dsBack{position:fixed;z-index:70;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:88px;height:36px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:999px;
+    font-family:'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif;font-size:14px;font-weight:800;letter-spacing:.02em;color:#1a1000;text-decoration:none;background:linear-gradient(180deg,#ffe071,#f5b81c);
+    box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 16px rgba(255,210,63,.55),0 3px 0 #a87a0c}
+  .dsBack:active{transform:translateY(2px);box-shadow:0 0 0 2px rgba(8,8,15,.6),0 0 10px rgba(255,210,63,.5),0 1px 0 #a87a0c}
+</style>
+</head>
+<body>
+<a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
+<script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
+<div id="app">
+  <header class="top"><h1>DS 과일 합치기</h1><button class="pauseBtn" id="pauseBtn" type="button">일시정지</button></header>
+  <div class="stats">
+    <div><small>점수</small><b id="scoreEl">0</b></div>
+    <div><small>최고</small><b class="g" id="bestEl">0</b></div>
+    <div class="fruitStat"><small>최고 단계</small><b id="stageEl">🍒</b></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="nextBox">다음 <span class="dot" id="nextDot">🍒</span></div>
+    <div class="waitNote" id="waitNote">위험! 과일을 정리해 주세요</div>
+
+    <div class="panel" id="startP">
+      <div class="kick">DS GAMES · 과일 합치기</div>
+      <h2>DS 과일 합치기</h2>
+      <p>같은 과일이 닿으면 <b style="color:#ffd23f">한 단계 큰 과일</b>로 합쳐져요.<br>과일이 위험선을 넘지 않게 쌓아 올려 보세요!</p>
+      <p style="color:#8f8db8;font-size:12.5px">손가락으로 위치를 잡고 <b>떼면 떨어져요</b>.<br>많이 합칠수록 점수가 크게 올라가요.</p>
+      <div class="keys"><i>드래그</i><i>탭</i><i>마우스</i></div>
+      <button class="btn" id="startBtn" type="button">시작하기</button>
+      <div class="recent" id="recentS"></div>
+    </div>
+
+    <div class="panel hide" id="pauseP">
+      <div class="kick">잠깐 멈춤</div>
+      <h2>일시정지</h2>
+      <p>숨 한 번 고르고 다시 할까요?</p>
+      <button class="btn" id="resumeBtn" type="button">계속하기</button>
+      <button class="btn ghost" id="restartBtn" type="button">처음부터 다시</button>
+    </div>
+
+    <div class="panel hide" id="overP">
+      <div class="kick">GAME OVER</div>
+      <h2>과일이 넘쳤어요</h2>
+      <p>이번 점수</p>
+      <div class="big" id="finalEl">0</div>
+      <p id="overMsg"></p>
+      <button class="btn" id="againBtn" type="button">다시 하기</button>
+      <div class="recent" id="recentO"></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  'use strict';
+  var cv = document.getElementById('cv'), cx = cv.getContext('2d'), stageEl = document.getElementById('stage');
+  function $(id){ return document.getElementById(id); }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+
+  /* ---------------- fruit table (11 steps, all drawn from scratch) ---------------- */
+  var FRUITS = [
+    { r: 0.049, hue: 348, emoji: '🍒', name: '체리' },
+    { r: 0.062, hue: 330, emoji: '🍓', name: '딸기' },
+    { r: 0.077, hue: 282, emoji: '🍇', name: '포도' },
+    { r: 0.094, hue: 48,  emoji: '🍋', name: '레몬' },
+    { r: 0.113, hue: 26,  emoji: '🍊', name: '오렌지' },
+    { r: 0.134, hue: 356, emoji: '🍎', name: '사과' },
+    { r: 0.157, hue: 18,  emoji: '🍑', name: '복숭아' },
+    { r: 0.182, hue: 78,  emoji: '🍐', name: '배' },
+    { r: 0.209, hue: 43,  emoji: '🍍', name: '파인애플' },
+    { r: 0.238, hue: 132, emoji: '🍈', name: '멜론' },
+    { r: 0.268, hue: 190, emoji: '👑', name: '왕관' }
+  ];
+  var PTS = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55, 66];
+  var MAXLV = FRUITS.length - 1;
+
+  var W = 0, H = 0, dpr = 1, k = 1;
+  var fruits = [], parts = [];
+  var score = 0, best = 0, topLevel = 0;
+  var state = 'idle';                       // idle | play | paused | over
+  var curLevel = 0, nextLevel = 0;
+  var aimX = 0, aimOn = false, dropCool = 0;
+  var playTime = 0, overTimer = 0, dangerY = 0;
+  var GRAV = 1500, REST = 0.06, MAXV = 2400;
+  var last = 0, acc = 0, STEP = 1 / 120;
+
+  function radiusOf(level){ return W * FRUITS[level].r; }
+  function massOf(f){ return f.r * f.r; }
+  function randLevel(){
+    // small fruits are common, a big one now and then
+    var r = Math.random();
+    if(r < 0.42) return 0;
+    if(r < 0.72) return 1;
+    if(r < 0.89) return 2;
+    if(r < 0.97) return 3;
+    return 4;
+  }
+
+  /* ---------------- storage ---------------- */
+  function rec(){
+    try { var r = JSON.parse(localStorage.getItem('dsFruit') || 'null') || {}; if(!(r.hist instanceof Array)) r.hist = []; return r; }
+    catch(e){ return { best: 0, hist: [] }; }
+  }
+  function saveRec(r){ try { localStorage.setItem('dsFruit', JSON.stringify(r)); } catch(e){} }
+
+  /* ---------------- canvas / layout ---------------- */
+  function layout(){
+    var rect = stageEl.getBoundingClientRect();
+    var nw = Math.max(240, Math.round(rect.width || 360));
+    var nh = Math.max(320, Math.round(rect.height || 560));
+    var ow = W, oh = H;
+    W = nw; H = nh;
+    dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    k = W / 366;
+    GRAV = 1500 * k;
+    dangerY = Math.round(H * 0.155);
+    for(var i = 0; i < fruits.length; i++){
+      var f = fruits[i];
+      f.r = radiusOf(f.level);
+      if(ow && oh){ f.x = f.x * W / ow; f.y = f.y * H / oh; }
+      f.x = clamp(f.x, f.r, W - f.r);
+      f.y = Math.min(f.y, H - f.r);
+    }
+    if(!aimX) aimX = W / 2;
+    aimX = clamp(aimX, 12, W - 12);
+  }
+
+  /* ---------------- fruit objects ---------------- */
+  function makeFruit(level, x, y, vx, vy){
+    var f = {
+      level: level, x: x, y: y, vx: vx || 0, vy: vy || 0, r: radiusOf(level),
+      age: 0, merged: false, dead: false, spin: (Math.random() - 0.5) * 0.6, rot: 0, pop: 1
+    };
+    return f;
+  }
+  function dropFruit(x){
+    if(state !== 'play' || dropCool > 0) return null;
+    var lv = curLevel;
+    var r = radiusOf(lv);
+    var f = makeFruit(lv, clamp(x, r + 1, W - r - 1), r + 6, 0, 30);
+    f.pop = 0;
+    fruits.push(f);
+    curLevel = nextLevel; nextLevel = randLevel();
+    dropCool = 0.26;
+    updatePreviews();
+    return f;
+  }
+
+  /* ---------------- physics ---------------- */
+  function resolveWall(f){
+    if(f.x - f.r < 0){ f.x = f.r; if(f.vx < 0) f.vx = -f.vx * 0.35; }
+    if(f.x + f.r > W){ f.x = W - f.r; if(f.vx > 0) f.vx = -f.vx * 0.35; }
+    if(f.y + f.r > H){
+      f.y = H - f.r;
+      if(f.vy > 0){
+        if(f.vy > 240 * k) smallBurst(f.x, H - 2, FRUITS[f.level].hue, 2);
+        f.vy = -f.vy * REST;
+        f.vx *= 0.86;
+      }
+      if(Math.abs(f.vy) < 12) f.vy = 0;
+    }
+    if(f.y - f.r < -H){ f.y = -f.r; }               // safety only
+  }
+  function resolvePair(a, b){
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var rr = a.r + b.r;
+    var d2 = dx * dx + dy * dy;
+    if(d2 >= rr * rr) return 0;
+    var d = Math.sqrt(d2) || 0.001;
+    var nx = dx / d, ny = dy / d;
+    var pen = rr - d;
+    var ma = massOf(a), mb = massOf(b), tot = ma + mb;
+    a.x -= nx * pen * (mb / tot); a.y -= ny * pen * (mb / tot);
+    b.x += nx * pen * (ma / tot); b.y += ny * pen * (ma / tot);
+
+    var rvx = b.vx - a.vx, rvy = b.vy - a.vy;
+    var vn = rvx * nx + rvy * ny;
+    if(vn < 0){
+      var jn = -(1 + REST) * vn / (1 / ma + 1 / mb);
+      a.vx -= jn * nx / ma; a.vy -= jn * ny / ma;
+      b.vx += jn * nx / mb; b.vy += jn * ny / mb;
+      var tx = -ny, ty = nx;
+      var vt = rvx * tx + rvy * ty;
+      var jt = -vt * 0.14 / (1 / ma + 1 / mb);
+      a.vx -= jt * tx / ma; a.vy -= jt * ty / ma;
+      b.vx += jt * tx / mb; b.vy += jt * ty / mb;
+    }
+    return pen;
+  }
+  function doMerge(a, b){
+    var lv = a.level;
+    var nx = (a.x * massOf(a) + b.x * massOf(b)) / (massOf(a) + massOf(b));
+    var ny = (a.y * massOf(a) + b.y * massOf(b)) / (massOf(a) + massOf(b));
+    a.dead = true; b.dead = true;
+    if(lv >= MAXLV){
+      // two crowns: a royal pop
+      score += 300;
+      bigBurst(nx, ny, 190);
+      return null;
+    }
+    var nf = makeFruit(lv + 1, nx, ny, (a.vx + b.vx) * 0.25, Math.min(-40 * k, (a.vy + b.vy) * 0.2));
+    nf.pop = 0;
+    fruits.push(nf);
+    score += PTS[lv + 1];
+    if(lv + 1 > topLevel) topLevel = lv + 1;
+    bigBurst(nx, ny, FRUITS[lv + 1].hue);
+    $('stageEl').textContent = FRUITS[topLevel].emoji;
+    return nf;
+  }
+  function physics(dt){
+    var i, j, f;
+    for(i = 0; i < fruits.length; i++){
+      f = fruits[i];
+      f.age += dt;
+      f.vy += GRAV * dt;
+      f.vx *= 0.999;
+      f.vy *= 0.999;
+      var sp = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
+      if(sp > MAXV){ f.vx = f.vx / sp * MAXV; f.vy = f.vy / sp * MAXV; }
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.rot += f.spin * dt;
+      if(f.pop < 1) f.pop = Math.min(1, f.pop + dt * 7);
+      resolveWall(f);
+    }
+    for(var it = 0; it < 3; it++){
+      for(i = 0; i < fruits.length; i++){
+        for(j = i + 1; j < fruits.length; j++){
+          var a = fruits[i], b = fruits[j];
+          if(a.dead || b.dead) continue;
+          resolvePair(a, b);
+        }
+      }
+    }
+    // merges (once per fruit per step)
+    var merged = [];
+    for(i = 0; i < fruits.length; i++){
+      var a2 = fruits[i];
+      if(a2.dead) continue;
+      for(j = i + 1; j < fruits.length; j++){
+        var b2 = fruits[j];
+        if(b2.dead || b2.level !== a2.level) continue;
+        var dx = b2.x - a2.x, dy = b2.y - a2.y, rr = a2.r + b2.r;
+        if(dx * dx + dy * dy <= (rr + 1.2) * (rr + 1.2)){
+          doMerge(a2, b2);
+          merged.push(a2, b2);
+          break;
+        }
+      }
+    }
+    if(merged.length){
+      var keep = [];
+      for(i = 0; i < fruits.length; i++) if(!fruits[i].dead) keep.push(fruits[i]);
+      fruits = keep;
+    }
+  }
+
+  /* ---------------- particles ---------------- */
+  function smallBurst(x, y, hue, n){
+    for(var i = 0; i < (n || 4); i++){
+      var a = Math.random() * Math.PI * 2, sp = (30 + Math.random() * 90) * k;
+      parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40 * k, life: 1, hue: hue, r: (1 + Math.random() * 2) * k });
+    }
+    if(parts.length > 160) parts.splice(0, parts.length - 160);
+  }
+  function bigBurst(x, y, hue){
+    for(var i = 0; i < 16; i++){
+      var a = Math.random() * Math.PI * 2, sp = (60 + Math.random() * 220) * k;
+      parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60 * k, life: 1, hue: hue, r: (1.4 + Math.random() * 2.6) * k });
+    }
+    if(parts.length > 160) parts.splice(0, parts.length - 160);
+  }
+  function updateParts(dt){
+    for(var i = parts.length - 1; i >= 0; i--){
+      var p = parts[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 320 * k * dt; p.vx *= 0.97;
+      p.life -= dt * 1.9;
+      if(p.life <= 0) parts.splice(i, 1);
+    }
+  }
+
+  /* ---------------- hud ---------------- */
+  function updatePreviews(){
+    var d = $('nextDot');
+    d.textContent = FRUITS[nextLevel].emoji;
+    d.style.borderColor = 'hsl(' + FRUITS[nextLevel].hue + ',100%,70%)';
+    d.style.background = 'hsl(' + FRUITS[nextLevel].hue + ',55%,22%)';
+  }
+  function hud(){
+    $('scoreEl').textContent = score;
+    $('bestEl').textContent = Math.max(best, score);
+    $('stageEl').textContent = FRUITS[topLevel].emoji;
+  }
+  function showRecent(){
+    var r = rec();
+    var s = r.hist && r.hist.length ? '최근 점수: ' + r.hist.join(' · ') : '';
+    $('recentS').textContent = s; $('recentO').textContent = s;
+  }
+  function waitNote(on){
+    var el = $('waitNote');
+    if(on) el.classList.add('on'); else el.classList.remove('on');
+  }
+
+  /* ---------------- flow ---------------- */
+  function startGame(){
+    ['startP', 'pauseP', 'overP'].forEach(function(id){ $(id).classList.add('hide'); });
+    fruits = []; parts = [];
+    score = 0; topLevel = 0; overTimer = 0; playTime = 0; dropCool = 0.12;
+    curLevel = randLevel(); nextLevel = randLevel();
+    aimX = W / 2; aimOn = false;
+    state = 'play';
+    $('pauseBtn').textContent = '일시정지';
+    updatePreviews(); hud(); showRecent(); waitNote(false);
+  }
+  function pause(){
+    if(state !== 'play') return;
+    state = 'paused';
+    $('pauseP').classList.remove('hide');
+    $('pauseBtn').textContent = '계속하기';
+    waitNote(false);
+  }
+  function resume(){
+    if(state !== 'paused') return;
+    state = 'play';
+    $('pauseP').classList.add('hide');
+    $('pauseBtn').textContent = '일시정지';
+    last = performance.now();
+  }
+  function togglePause(){ if(state === 'paused') resume(); else pause(); }
+  function gameOver(){
+    state = 'over';
+    var r = rec(), nb = score > (r.best || 0);
+    if(nb) r.best = score;
+    r.hist = [score].concat(r.hist || []).slice(0, 6);
+    saveRec(r); best = r.best || 0;
+    $('finalEl').textContent = score;
+    $('overMsg').innerHTML = (nb ? '<b style="color:#ffd23f">새 최고 기록!</b> · ' : '최고 ' + best + '점 · ') + '최고 단계 ' + FRUITS[topLevel].emoji;
+    hud(); showRecent(); waitNote(false);
+    setTimeout(function(){ $('overP').classList.remove('hide'); }, 420);
+  }
+  function checkDanger(dt){
+    var hot = false;
+    for(var i = 0; i < fruits.length; i++){
+      var f = fruits[i];
+      if(f.age < 1.0) continue;
+      var sp = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
+      if(sp < 90 * k && f.y - f.r < dangerY) hot = true;
+    }
+    overTimer = hot ? overTimer + dt : Math.max(0, overTimer - dt * 1.6);
+    waitNote(hot && state === 'play');
+    if(overTimer > 2.0 && state === 'play') gameOver();
+  }
+
+  /* ---------------- drawing ---------------- */
+  function fruitFill(f){
+    var hue = FRUITS[f.level].hue;
+    var g = cx.createRadialGradient(f.x - f.r * 0.34, f.y - f.r * 0.38, f.r * 0.08, f.x, f.y, f.r * 1.02);
+    g.addColorStop(0, 'hsl(' + hue + ',100%,86%)');
+    g.addColorStop(0.45, 'hsl(' + hue + ',86%,64%)');
+    g.addColorStop(1, 'hsl(' + hue + ',72%,34%)');
+    return g;
+  }
+  function drawFruit(f){
+    var hue = FRUITS[f.level].hue;
+    var r = f.r * (0.35 + 0.65 * f.pop);
+    cx.save();
+    cx.shadowColor = 'hsla(' + hue + ',100%,62%,.75)';
+    cx.shadowBlur = 16 * k + r * 0.2;
+    cx.fillStyle = fruitFill(f);
+    cx.beginPath(); cx.arc(f.x, f.y, r, 0, 6.2832); cx.fill();
+    cx.restore();
+
+    cx.strokeStyle = 'hsla(' + hue + ',100%,80%,.85)';
+    cx.lineWidth = Math.max(1, 1.6 * k);
+    cx.beginPath(); cx.arc(f.x, f.y, r - 0.8, 0, 6.2832); cx.stroke();
+
+    cx.fillStyle = 'rgba(255,255,255,.28)';
+    cx.beginPath(); cx.ellipse(f.x - r * 0.3, f.y - r * 0.38, r * 0.3, r * 0.2, -0.6, 0, 6.2832); cx.fill();
+
+    cx.save();
+    cx.translate(f.x, f.y + r * 0.02);
+    cx.rotate(f.rot * 0.25);
+    cx.font = Math.round(r * 1.02) + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.globalAlpha = 0.95;
+    cx.fillText(FRUITS[f.level].emoji, 0, 0);
+    cx.restore();
+  }
+  function draw(){
+    if(!W) return;
+    var g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#191244'); g.addColorStop(0.5, '#0d0a22'); g.addColorStop(1, '#07060f');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+
+    cx.strokeStyle = 'rgba(130,120,240,.07)'; cx.lineWidth = 1; cx.beginPath();
+    for(var gx = 0.5; gx < W; gx += 34 * k){ cx.moveTo(gx, 0); cx.lineTo(gx, H); }
+    for(var gy = 0.5; gy < H; gy += 34 * k){ cx.moveTo(0, gy); cx.lineTo(W, gy); }
+    cx.stroke();
+
+    // danger line
+    var warn = overTimer > 0;
+    cx.save();
+    cx.setLineDash([7 * k, 7 * k]);
+    cx.lineWidth = Math.max(1.2, 1.6 * k);
+    cx.strokeStyle = warn ? 'rgba(255,93,115,' + (0.55 + 0.4 * Math.sin(performance.now() / 120)).toFixed(2) + ')' : 'rgba(255,93,115,.32)';
+    cx.beginPath(); cx.moveTo(0, dangerY); cx.lineTo(W, dangerY); cx.stroke();
+    cx.restore();
+    cx.fillStyle = warn ? 'rgba(255,140,160,.9)' : 'rgba(255,93,115,.5)';
+    cx.font = '700 ' + Math.round(9.5 * k + 2) + 'px ui-monospace,Consolas,monospace';
+    cx.textAlign = 'right'; cx.textBaseline = 'bottom';
+    cx.fillText('DANGER', W - 8 * k, dangerY - 3 * k);
+
+    // fruits
+    for(var i = 0; i < fruits.length; i++) drawFruit(fruits[i]);
+
+    // particles
+    for(var p = 0; p < parts.length; p++){
+      var pt = parts[p];
+      cx.fillStyle = 'hsla(' + pt.hue + ',100%,72%,' + Math.max(0, pt.life).toFixed(2) + ')';
+      cx.beginPath(); cx.arc(pt.x, pt.y, pt.r, 0, 6.2832); cx.fill();
+    }
+
+    // aim helper + the fruit waiting to drop
+    if(state === 'play' || state === 'idle'){
+      var r0 = radiusOf(curLevel);
+      var ax = clamp(aimX, r0 + 1, W - r0 - 1);
+      var ay = r0 + 6;
+      cx.save();
+      cx.strokeStyle = 'rgba(62,240,221,.30)';
+      cx.setLineDash([4 * k, 6 * k]); cx.lineWidth = 1.4 * k;
+      cx.beginPath(); cx.moveTo(ax, ay + r0); cx.lineTo(ax, H); cx.stroke();
+      cx.restore();
+      if(state === 'play' && dropCool <= 0.12){
+        var hue = FRUITS[curLevel].hue;
+        cx.save();
+        cx.globalAlpha = 0.22 + 0.18 * Math.sin(performance.now() / 260);
+        cx.strokeStyle = 'hsla(' + hue + ',100%,70%,1)';
+        cx.lineWidth = 1.6 * k;
+        cx.beginPath(); cx.arc(ax, ay, r0 + 1, 0, 6.2832); cx.stroke();
+        cx.restore();
+      }
+      drawFruit({ level: curLevel, x: ax, y: ay, r: r0, pop: 1, rot: 0 });
+    }
+
+    // warning progress
+    if(overTimer > 0.05 && state === 'play'){
+      var w2 = W * Math.min(1, overTimer / 2.0);
+      cx.fillStyle = 'rgba(255,93,115,.75)';
+      cx.fillRect(0, dangerY - 2 * k, w2, Math.max(2, 3 * k));
+    }
+  }
+
+  /* ---------------- loop ---------------- */
+  function loop(ts){
+    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
+    last = ts;
+    if(state === 'play'){
+      playTime += dt;
+      if(dropCool > 0) dropCool = Math.max(0, dropCool - dt);
+      acc += dt;
+      var guard = 0;
+      while(acc >= STEP && guard < 8){ physics(STEP); acc -= STEP; guard++; }
+      if(guard >= 8) acc = 0;
+      updateParts(dt);
+      checkDanger(dt);
+      hud();
+    } else {
+      updateParts(dt);
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* ---------------- input ---------------- */
+  function localX(e){ return e.clientX - cv.getBoundingClientRect().left; }
+  function setAim(x){ aimX = clamp(x, 6, W - 6); }
+
+  cv.addEventListener('pointerdown', function(e){
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    aimOn = true;
+    setAim(localX(e));
+    try { if(cv.setPointerCapture) cv.setPointerCapture(e.pointerId); } catch(err){}
+    if(e.cancelable) e.preventDefault();
+  }, { passive: false });
+  cv.addEventListener('pointermove', function(e){
+    if(!aimOn) return;
+    setAim(localX(e));
+    if(e.cancelable) e.preventDefault();
+  }, { passive: false });
+  function endPointer(e){
+    if(!aimOn) return;
+    aimOn = false;
+    if(state === 'play') dropFruit(aimX);
+    if(e && e.cancelable) e.preventDefault();
+  }
+  cv.addEventListener('pointerup', function(e){ endPointer(e); }, { passive: false });
+  cv.addEventListener('pointercancel', function(e){ aimOn = false; if(e.cancelable) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('touchstart', function(e){ if(e.cancelable) e.preventDefault(); }, { passive: false });
+  cv.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  window.addEventListener('keydown', function(e){
+    var key = e.key;
+    if(key === 'ArrowLeft' || key === 'a' || key === 'A'){ setAim(aimX - (e.shiftKey ? 40 : 14)); e.preventDefault(); }
+    else if(key === 'ArrowRight' || key === 'd' || key === 'D'){ setAim(aimX + (e.shiftKey ? 40 : 14)); e.preventDefault(); }
+    else if(key === ' ' || key === 'Enter' || key === 'ArrowDown'){
+      e.preventDefault();
+      if(state === 'play') dropFruit(aimX);
+      else if(state === 'idle') startGame();
+      else if(state === 'paused') resume();
+      else if(state === 'over') startGame();
+    }
+    else if(key === 'Escape' || key === 'p' || key === 'P'){ e.preventDefault(); togglePause(); }
+  });
+
+  function on(el, fn){
+    if(!el) return;
+    el.addEventListener('pointerdown', function(e){ e.stopPropagation(); }, { passive: true });
+    el.addEventListener('click', function(e){ e.stopPropagation(); fn(); });
+  }
+  on($('startBtn'), startGame);
+  on($('againBtn'), startGame);
+  on($('resumeBtn'), resume);
+  on($('restartBtn'), startGame);
+  on($('pauseBtn'), togglePause);
+  ['startP', 'pauseP', 'overP'].forEach(function(id){ $(id).addEventListener('pointerdown', function(e){ e.stopPropagation(); }); });
+
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden && state === 'play') pause();
+  });
+
+  var rz = null;
+  window.addEventListener('resize', function(){
+    clearTimeout(rz);
+    rz = setTimeout(function(){ layout(); draw(); }, 120);
+  });
+  window.addEventListener('orientationchange', function(){ setTimeout(function(){ layout(); draw(); }, 200); });
+
+  /* ---------------- boot ---------------- */
+  var r0 = rec(); best = r0.best || 0;
+  curLevel = randLevel(); nextLevel = randLevel();
+  layout();
+  aimX = W / 2;
+  updatePreviews(); hud(); showRecent();
+  requestAnimationFrame(loop);
+
+  /* test hooks (used by the local Playwright check) */
+  window.__fr = {
+    info: function(){
+      var list = fruits.map(function(f){
+        return { lv: f.level, x: Math.round(f.x), y: Math.round(f.y), r: Math.round(f.r),
+          vx: Math.round(f.vx), vy: Math.round(f.vy), age: Math.round(f.age * 10) / 10 };
+      });
+      return { state: state, score: score, best: best, overTimer: Math.round(overTimer * 100) / 100,
+        cur: curLevel, next: nextLevel, fruits: list.length, list: list,
+        top: topLevel, dangerY: dangerY, field: { W: W, H: H }, aimX: Math.round(aimX) };
+    },
+    start: function(){ startGame(); },
+    dropAt: function(x){ aimX = x; return !!dropFruit(x); },
+    setAim: function(x){ aimX = x; return aimX; },
+    clear: function(){ fruits = []; parts = []; score = 0; topLevel = 0; overTimer = 0; return true; },
+    spawn: function(lv, x, y, vy){
+      var f = makeFruit(lv, x == null ? W / 2 : x, y == null ? radiusOf(lv) + 10 : y, 0, vy || 0);
+      f.age = 2; f.pop = 1; fruits.push(f); return { lv: lv, x: Math.round(f.x), y: Math.round(f.y) };
+    },
+    setCur: function(lv){ curLevel = lv; updatePreviews(); return curLevel; },
+    pause: pause, resume: resume,
+    step: function(sec){ var n = Math.round(sec / STEP); for(var i = 0; i < n; i++) physics(STEP); return this.info(); },
+    forceDanger: function(){ for(var i = 0; i < 40; i++){ var f = makeFruit(0, 20 + (i % 5) * 30, dangerY - 6, 0, 0); f.age = 3; f.pop = 1; fruits.push(f); } return fruits.length; },
+    setOverTimer: function(v){ overTimer = v; return overTimer; },
+    setScore: function(v){ score = v; hud(); return score; },
+    setDanger: function(y){ dangerY = y; return dangerY; },
+    tick: function(dt){ checkDanger(dt == null ? 0.05 : dt); return this.info(); }
+  };
+})();
+</script>
+<script>
+(function(){var B='41';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+</script>
+<script src="rest.js?v=41"></script>
+</body>
+</html>
