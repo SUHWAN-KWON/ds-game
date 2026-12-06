@@ -74,6 +74,7 @@
       <h2>DS 벽돌깨기</h2>
       <p>손가락으로 화면을 <b>끌면</b> 패들이 따라와요.<br>가만히 <b>톡</b> 누르면 공이 발사!</p>
       <p style="color:#8f8db8;font-size:12.5px">공을 패들 가운데로 맞히면 똑바로,<br>가장자리로 맞히면 옆으로 튕겨 나가요.</p>
+      <p style="color:#cfcdf0;font-size:12.5px">벽돌이 깨지면 <b style="color:#3ef0dd">아이템</b>이 떨어져요 —<br>넓게 · 공×3 · 느림 · ♥+1 · +50</p>
       <div class="keys"><i>←</i><i>→</i><i>A</i><i>D</i><i>Space</i><i>마우스</i></div>
       <button class="btn" id="startBtn" type="button">시작하기</button>
       <div class="recent" id="recentS"></div>
@@ -125,12 +126,57 @@
   var design = [];           // {c, r, hp, max, hue}  — keeps damage when the screen is resized
   var W = 0, H = 0, dpr = 1;
   var geo = { inset: 8, gap: 4, bw: 40, bh: 17, top: 26 };
+  var baseW = 90;                                   // paddle width without items
   var paddle = { x: 0, tx: 0, w: 90, h: 11, y: 0, vx: 0 };
-  var ball = { x: 0, y: 0, vx: 0, vy: 0, r: 6, speed: 260, live: false, trail: [] };
+  var balls = [];                                   // live balls (0 while the next one waits on the paddle)
   var parts = [];
+  var items = [];                                   // falling capsules
   var state = 'idle', score = 0, best = 0, lives = 3, stage = 1;
   var last = 0, noteTimer = null, clearTimer = null, autoPlay = false, pausedFrom = 'ready';
   var keys = { left: false, right: false };
+  var playTime = 0;                                 // seconds actually played — item timers use this so pause freezes them
+  var eff = { wide: 0, slow: 0 };                   // remaining seconds of each timed item
+  var dropRate = 0.22;                              // chance an item drops from a brick that breaks completely
+  var MAX_BALLS = 6, MAX_LIVES = 5;
+  var dropCount = 0;                                // items spawned since the run began (test/telemetry)
+
+  /* ---------------- items ---------------- */
+  var ITEMS = {
+    wide:  { label: '넓게', hue: 174, c1: '#c6fff9', c2: '#2fe3cf', c3: '#0f8b7e', ink: '#04211d', weight: 24 },
+    multi: { label: '공×3', hue: 47,  c1: '#fff5bd', c2: '#ffce32', c3: '#b07f00', ink: '#241a00', weight: 22 },
+    slow:  { label: '느림', hue: 226, c1: '#dfe6ff', c2: '#7f9bff', c3: '#3a4fbf', ink: '#080f33', weight: 20 },
+    life:  { label: '♥+1',  hue: 348, c1: '#ffd6dd', c2: '#ff5d73', c3: '#a8152b', ink: '#2b0009', weight: 12 },
+    score: { label: '+50',  hue: 140, c1: '#d3ffe3', c2: '#4fe889', c3: '#128a46', ink: '#00220f', weight: 22 }
+  };
+  var ITEM_ORDER = ['wide', 'multi', 'slow', 'life', 'score'];
+  function pickItem(){
+    var tot = 0, i;
+    for(i = 0; i < ITEM_ORDER.length; i++) tot += ITEMS[ITEM_ORDER[i]].weight;
+    var r = Math.random() * tot;
+    for(i = 0; i < ITEM_ORDER.length; i++){ r -= ITEMS[ITEM_ORDER[i]].weight; if(r <= 0) return ITEM_ORDER[i]; }
+    return 'score';
+  }
+  function itemSize(){
+    var w = clamp(W * 0.125, 44, 60);
+    return { w: Math.round(w), h: Math.round(w * 0.44) };
+  }
+  function spawnItem(x, y, kind, vy){
+    var s = itemSize();
+    var it = {
+      x: clamp(x == null ? W / 2 : x, s.w / 2 + 3, W - s.w / 2 - 3),
+      y: y == null ? geo.top + 20 : y,
+      w: s.w, h: s.h,
+      vy: vy == null ? clamp(W * 0.26, 80, 150) : vy,
+      kind: ITEMS[kind] ? kind : pickItem(),
+      born: playTime
+    };
+    items.push(it); dropCount++;
+    return it;
+  }
+  function isWide(){ return eff.wide > 0; }
+  function isSlow(){ return eff.slow > 0; }
+  function speedMul(){ return isSlow() ? 0.7 : 1; }
+  function paddleWidth(){ return baseW * (isWide() ? 1.6 : 1); }
 
   /* ---------------- storage ---------------- */
   function rec(){
@@ -140,6 +186,7 @@
   function saveRec(r){ try { localStorage.setItem('dsBreakout', JSON.stringify(r)); } catch(e){} }
 
   /* ---------------- layout ---------------- */
+  function ballR(){ return Math.max(5, W * 0.017); }
   function layout(){
     var r = stageEl.getBoundingClientRect();
     W = Math.max(240, Math.round(r.width || 360));
@@ -152,16 +199,17 @@
     geo.bw = (W - geo.inset * 2 - geo.gap * (COLS - 1)) / COLS;
     geo.bh = Math.max(13, Math.min(23, geo.bw * 0.42));
     geo.top = Math.round(geo.bh + 10);
-    paddle.w = clamp(Math.round(W * 0.27), 64, 132);
+    baseW = clamp(Math.round(W * 0.27), 64, 132);
+    paddle.w = paddleWidth();
     paddle.h = Math.max(10, Math.round(W * 0.028));
     paddle.y = H - Math.max(34, Math.round(H * 0.055));
-    ball.r = Math.max(5, W * 0.017);
     if(!paddle.x){ paddle.x = W / 2; paddle.tx = W / 2; }
     else {
       paddle.x = clamp(paddle.x, paddle.w / 2, W - paddle.w / 2);
       paddle.tx = clamp(paddle.tx, paddle.w / 2, W - paddle.w / 2);
     }
-    if(!ball.live) resetBall();
+    for(var i = 0; i < balls.length; i++) balls[i].r = ballR();
+    if(!balls.length) resetBall();
   }
   function brickRect(d){
     return { x: geo.inset + d.c * (geo.bw + geo.gap), y: geo.top + d.r * (geo.bh + geo.gap), w: geo.bw, h: geo.bh };
@@ -192,10 +240,14 @@
     var s = (245 + (stage - 1) * 17) * clamp(Math.sqrt((W * H) / (366 * 620)), 0.9, 1.35);
     return clamp(s, 200, 470);
   }
+  function mkBall(x, y, vx, vy, sp){
+    return { x: x, y: y, vx: vx, vy: vy, speed: sp || stageSpeed(), r: ballR(), trail: [] };
+  }
   function resetBall(){
-    ball.live = false; ball.trail = [];
-    ball.x = paddle.x; ball.y = paddle.y - ball.r - 1;
-    ball.vx = 0; ball.vy = 0;
+    balls = [];
+    var b = mkBall(paddle.x, paddle.y - ballR() - 1, 0, 0);
+    b.trail = [];
+    balls.push(b);
   }
   function hud(){
     $('scoreEl').textContent = score;
@@ -205,12 +257,12 @@
     $('lifeEl').textContent = t || '—';
     $('stageEl').textContent = stage;
   }
-  function note(msg){
+  function note(msg, ms){
     var el = $('noteEl');
     clearTimeout(noteTimer);
     if(!msg){ el.classList.remove('on'); el.textContent = ''; return; }
     el.textContent = msg; el.classList.add('on');
-    noteTimer = setTimeout(function(){ el.classList.remove('on'); }, 1600);
+    noteTimer = setTimeout(function(){ el.classList.remove('on'); }, ms || 1600);
   }
   function showRecent(){
     var r = rec();
@@ -220,39 +272,47 @@
   function hidePanels(){
     ['startP', 'pauseP', 'clearP', 'overP'].forEach(function(id){ $(id).classList.add('hide'); });
   }
+  function clearItems(){ items = []; }
+  function clearEffects(){ eff.wide = 0; eff.slow = 0; }
   function startGame(){
     hidePanels();
     clearTimeout(clearTimer);
     score = 0; lives = 3; stage = 1;
     buildDesign(stage);
     paddle.x = W / 2; paddle.tx = W / 2; paddle.vx = 0;
-    ball.speed = stageSpeed(); resetBall();
+    clearItems(); clearEffects(); playTime = 0; dropCount = 0;
+    paddle.w = paddleWidth();
+    resetBall();
     state = 'ready';
     $('pauseBtn').textContent = '일시정지';
     hud(); showRecent();
     note('스테이지 1 · 톡 누르면 발사!');
   }
   function launch(){
-    if(state === 'ready'){
-      ball.live = true;
-      ball.speed = stageSpeed();
+    if(state === 'ready' && balls.length){
+      var b = balls[0];
+      b.speed = stageSpeed();
+      var sp = b.speed * speedMul();
       var a = (Math.random() * 0.5 - 0.25);
-      ball.vx = Math.sin(a) * ball.speed;
-      ball.vy = -Math.cos(a) * ball.speed;
+      b.vx = Math.sin(a) * sp;
+      b.vy = -Math.cos(a) * sp;
       state = 'play';
       note('');
     }
   }
   function loseLife(){
-    lives--; ball.live = false; ball.trail = [];
+    lives--; balls = [];
+    clearItems(); clearEffects();
+    paddle.w = paddleWidth();
     hud();
     if(lives <= 0){ gameOver(); return; }
-    ball.speed = stageSpeed(); resetBall();
+    resetBall();
     state = 'ready';
     note('목숨 -1 · 톡 누르면 다시 발사!');
   }
   function gameOver(){
-    state = 'over'; ball.live = false;
+    state = 'over'; balls = [];
+    clearItems(); clearEffects();
     var r = rec(), nb = score > (r.best || 0);
     if(nb) r.best = score;
     r.hist = [score].concat(r.hist || []).slice(0, 6);
@@ -263,7 +323,9 @@
     setTimeout(function(){ $('overP').classList.remove('hide'); }, 520);
   }
   function clearStage(){
-    state = 'clear'; ball.live = false;
+    state = 'clear'; balls = [];
+    clearItems(); clearEffects();
+    paddle.w = paddleWidth();
     var bonus = 50 + stage * 10;
     score += bonus; hud();
     $('clearTitle').textContent = '스테이지 ' + stage + ' 클리어!';
@@ -278,7 +340,9 @@
     stage++;
     buildDesign(stage);
     paddle.x = W / 2; paddle.tx = W / 2;
-    ball.speed = stageSpeed(); resetBall();
+    clearItems(); clearEffects();
+    paddle.w = paddleWidth();
+    resetBall();
     $('clearP').classList.add('hide');
     state = 'ready'; hud();
     note('스테이지 ' + stage + ' 시작!');
@@ -300,82 +364,102 @@
   }
 
   /* ---------------- physics ---------------- */
-  function keepMoving(){
-    var minV = ball.speed * 0.26;                  // never let the ball crawl sideways forever
-    if(Math.abs(ball.vy) < minV){
-      ball.vy = (ball.vy < 0 ? -1 : 1) * minV;
-      var m = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) || 1;
-      ball.vx = ball.vx / m * ball.speed; ball.vy = ball.vy / m * ball.speed;
+  function keepMoving(b, sp){
+    var minV = sp * 0.26;                  // never let a ball crawl sideways forever
+    if(Math.abs(b.vy) < minV){
+      b.vy = (b.vy < 0 ? -1 : 1) * minV;
+      var m = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || 1;
+      b.vx = b.vx / m * sp; b.vy = b.vy / m * sp;
     }
   }
-  function normalize(sp){
-    var m = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) || sp;
-    ball.vx = ball.vx / m * sp; ball.vy = ball.vy / m * sp;
-    keepMoving();
+  function normalize(b, sp){
+    var m = Math.sqrt(b.vx * b.vx + b.vy * b.vy) || sp;
+    b.vx = b.vx / m * sp; b.vy = b.vy / m * sp;
+    keepMoving(b, sp);
   }
-  function bouncePaddle(){
-    ball.y = paddle.y - ball.r - 0.5;
-    ball.speed = stageSpeed();
-    var rel = clamp((ball.x - paddle.x) / (paddle.w / 2), -1, 1);
+  function applySpeed(){
+    for(var i = 0; i < balls.length; i++){
+      var b = balls[i];
+      normalize(b, b.speed * speedMul());
+    }
+  }
+  function bouncePaddle(b){
+    b.y = paddle.y - b.r - 0.5;
+    b.speed = stageSpeed();
+    var sp = b.speed * speedMul();
+    var rel = clamp((b.x - paddle.x) / (paddle.w / 2), -1, 1);
     var ang = rel * 1.05 + (Math.random() - 0.5) * 0.09;    // up to 60° from straight up, plus a little life
-    ball.vx = Math.sin(ang) * ball.speed + clamp(paddle.vx * 0.12, -90, 90);
-    ball.vy = -Math.abs(Math.cos(ang) * ball.speed);
-    normalize(ball.speed);
+    b.vx = Math.sin(ang) * sp + clamp(paddle.vx * 0.12, -90, 90);
+    b.vy = -Math.abs(Math.cos(ang) * sp);
+    normalize(b, sp);
   }
-  function hitBricks(){
+  function teeth(b){
     for(var i = 0; i < design.length; i++){
       var d = design[i];
       if(d.hp <= 0) continue;
       var r = brickRect(d);
-      var nx = Math.max(r.x, Math.min(ball.x, r.x + r.w));
-      var ny = Math.max(r.y, Math.min(ball.y, r.y + r.h));
-      var dx = ball.x - nx, dy = ball.y - ny;
-      if(dx * dx + dy * dy > ball.r * ball.r) continue;
+      var nx = Math.max(r.x, Math.min(b.x, r.x + r.w));
+      var ny = Math.max(r.y, Math.min(b.y, r.y + r.h));
+      var dx = b.x - nx, dy = b.y - ny;
+      if(dx * dx + dy * dy > b.r * b.r) continue;
       var ccx = r.x + r.w / 2, ccy = r.y + r.h / 2;
-      var ox = (r.w / 2 + ball.r) - Math.abs(ball.x - ccx);
-      var oy = (r.h / 2 + ball.r) - Math.abs(ball.y - ccy);
+      var ox = (r.w / 2 + b.r) - Math.abs(b.x - ccx);
+      var oy = (r.h / 2 + b.r) - Math.abs(b.y - ccy);
       if(ox < oy){
-        if(ball.x < ccx){ ball.x -= ox; ball.vx = -Math.abs(ball.vx); }
-        else { ball.x += ox; ball.vx = Math.abs(ball.vx); }
+        if(b.x < ccx){ b.x -= ox; b.vx = -Math.abs(b.vx); }
+        else { b.x += ox; b.vx = Math.abs(b.vx); }
       } else {
-        if(ball.y < ccy){ ball.y -= oy; ball.vy = -Math.abs(ball.vy); }
-        else { ball.y += oy; ball.vy = Math.abs(ball.vy); }
+        if(b.y < ccy){ b.y -= oy; b.vy = -Math.abs(b.vy); }
+        else { b.y += oy; b.vy = Math.abs(b.vy); }
       }
-      keepMoving();
+      keepMoving(b, Math.sqrt(b.vx * b.vx + b.vy * b.vy) || b.speed);
       d.hp--;
-      if(d.hp <= 0){ score += 10; burst(nx, ny, d.hue); }
-      else { score += 5; }
+      if(d.hp <= 0){
+        score += 10; burst(nx, ny, d.hue);
+        if(bricksLeft() > 0 && dropRate > 0 && Math.random() < dropRate){
+          spawnItem(ccx + (Math.random() - 0.5) * geo.bw * 0.9, ccy, null, clamp(W * 0.26, 85, 155) * (0.9 + Math.random() * 0.25));
+        }
+      } else { score += 5; }
       hud();
-      if(bricksLeft() === 0){ clearStage(); }
-      return;
+      if(bricksLeft() === 0){ clearStage(); return true; }
+      return true;
     }
+    return false;
   }
-  function stepBall(dt){
-    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
-    if(ball.x - ball.r < 0){ ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
-    if(ball.x + ball.r > W){ ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
-    if(ball.y - ball.r < 0){ ball.y = ball.r; ball.vy = Math.abs(ball.vy); }
-    if(ball.vy > 0 && ball.y + ball.r >= paddle.y && ball.y - ball.r <= paddle.y + paddle.h + 6 &&
-       ball.x >= paddle.x - paddle.w / 2 - ball.r * 0.6 && ball.x <= paddle.x + paddle.w / 2 + ball.r * 0.6){
-      bouncePaddle();
+  function stepBall(b, dt){
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if(b.x - b.r < 0){ b.x = b.r; b.vx = Math.abs(b.vx); }
+    if(b.x + b.r > W){ b.x = W - b.r; b.vx = -Math.abs(b.vx); }
+    if(b.y - b.r < 0){ b.y = b.r; b.vy = Math.abs(b.vy); }
+    if(b.vy > 0 && b.y + b.r >= paddle.y && b.y - b.r <= paddle.y + paddle.h + 6 &&
+       b.x >= paddle.x - paddle.w / 2 - b.r * 0.6 && b.x <= paddle.x + paddle.w / 2 + b.r * 0.6){
+      bouncePaddle(b);
     }
-    hitBricks();
-    if(state === 'clear') return true;
-    if(ball.y - ball.r > H){ loseLife(); return true; }
+    teeth(b);
+    if(state === 'clear') return 'clear';
+    if(b.y - b.r > H) return 'lost';
     return false;
   }
   function movePaddle(dt){
+    var tw = paddleWidth();
+    if(Math.abs(tw - paddle.w) > 0.4){                     // a wide item started or ran out
+      paddle.w = tw;
+      paddle.tx = clamp(paddle.tx, tw / 2, W - tw / 2);
+      paddle.x = clamp(paddle.x, tw / 2, W - tw / 2);
+    }
     if(keys.left) paddle.tx -= W * 1.5 * dt;
     if(keys.right) paddle.tx += W * 1.5 * dt;
     if(autoPlay && state === 'play'){                       // test helper: hit with the paddle edge so the ball keeps moving across the field
-      paddle.tx = ball.x + (ball.vx >= 0 ? -paddle.w * 0.3 : paddle.w * 0.3) + ball.vx * 0.04;
+      var bb = balls[0];
+      if(bb) paddle.tx = bb.x + (bb.vx >= 0 ? -paddle.w * 0.3 : paddle.w * 0.3) + bb.vx * 0.04;
     }
     paddle.tx = clamp(paddle.tx, paddle.w / 2, W - paddle.w / 2);
     var k = Math.min(1, dt * 20);
     var nx = paddle.x + (paddle.tx - paddle.x) * k;
     paddle.vx = (nx - paddle.x) / Math.max(dt, 0.001);
     paddle.x = clamp(nx, paddle.w / 2, W - paddle.w / 2);
-    if(!ball.live && state === 'ready'){ ball.x = paddle.x; ball.y = paddle.y - ball.r - 1; }
+    if(!balls.length && state === 'ready') resetBall();
+    if(state === 'ready' && balls.length === 1){ balls[0].x = paddle.x; balls[0].y = paddle.y - balls[0].r - 1; }
   }
   function burst(x, y, hue){
     for(var i = 0; i < 8; i++){
@@ -390,6 +474,65 @@
       p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt; p.life -= dt * 2.2;
       if(p.life <= 0) parts.splice(i, 1);
     }
+  }
+
+  /* ---------------- items: movement, pickup, effects ---------------- */
+  function splitBalls(){
+    var src = balls.slice(), added = 0;
+    for(var i = 0; i < src.length; i++){
+      var b = src[i];
+      var ang = Math.atan2(b.vy, b.vx);
+      if(!isFinite(ang)) ang = -Math.PI / 2;
+      var sp = b.speed * speedMul();
+      for(var k = -1; k <= 1; k += 2){
+        if(balls.length >= MAX_BALLS) return added;
+        var a = ang + k * 0.42;
+        var nb = mkBall(b.x, b.y, Math.cos(a) * sp, Math.sin(a) * sp, b.speed);
+        balls.push(nb); added++;
+      }
+    }
+    return added;
+  }
+  function collect(it){
+    var def = ITEMS[it.kind];
+    burst(it.x, it.y, def.hue);
+    if(it.kind === 'wide'){
+      eff.wide = eff.wide + 12;
+      note('넓게! 패들 확장 12초', 1200);
+    } else if(it.kind === 'multi'){
+      var added = splitBalls();
+      if(added > 0) note('공 ×3! 공이 ' + balls.length + '개', 1200);
+      else note('공이 이미 최대예요', 1100);
+    } else if(it.kind === 'slow'){
+      eff.slow = eff.slow + 10;
+      applySpeed();
+      note('느림! 공이 천천히 10초', 1200);
+    } else if(it.kind === 'life'){
+      if(lives < MAX_LIVES){ lives++; hud(); note('목숨 +1', 1200); }
+      else note('목숨이 가득!', 1100);
+    } else {
+      score += 50; hud(); note('보너스 +50', 1200);
+    }
+  }
+  function updateItems(dt){
+    for(var i = items.length - 1; i >= 0; i--){
+      var it = items[i];
+      it.y += it.vy * dt;
+      it.vy = Math.min(it.vy + 45 * dt, clamp(W * 0.40, 120, 230));
+      if(it.y + it.h / 2 >= paddle.y && it.y - it.h / 2 <= paddle.y + paddle.h + 4 &&
+         Math.abs(it.x - paddle.x) <= paddle.w / 2 + it.w * 0.42){
+        collect(it);
+        items.splice(i, 1);
+        continue;
+      }
+      if(it.y - it.h / 2 > H + it.h){ items.splice(i, 1); }
+    }
+  }
+  function tickEffects(dt){
+    var wasSlow = eff.slow > 0;
+    if(eff.wide > 0) eff.wide = Math.max(0, eff.wide - dt);
+    if(eff.slow > 0) eff.slow = Math.max(0, eff.slow - dt);
+    if(wasSlow && eff.slow === 0) applySpeed();
   }
 
   /* ---------------- drawing ---------------- */
@@ -418,6 +561,26 @@
       cx.beginPath(); cx.arc(x + w / 2 + 4.5, y + h / 2, 1.6, 0, 6.283); cx.fill();
     }
   }
+  function drawItem(it){
+    var def = ITEMS[it.kind];
+    var x = it.x - it.w / 2, y = it.y - it.h / 2, r = it.h / 2;
+    cx.save();
+    cx.shadowColor = def.c2; cx.shadowBlur = 15;
+    var g = cx.createLinearGradient(0, y, 0, y + it.h);
+    g.addColorStop(0, def.c1); g.addColorStop(.52, def.c2); g.addColorStop(1, def.c3);
+    cx.fillStyle = g;
+    roundRect(x, y, it.w, it.h, r); cx.fill();
+    cx.restore();
+    cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 1;
+    roundRect(x + .5, y + .5, it.w - 1, it.h - 1, r); cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,.55)';
+    roundRect(x + it.w * 0.22, y + 2, it.w * 0.56, Math.max(1.5, it.h * 0.13), 2); cx.fill();
+    cx.fillStyle = def.ink;
+    cx.font = '800 ' + Math.max(10, Math.round(it.h * 0.58)) + "px 'Pretendard',system-ui,-apple-system,'Malgun Gothic',sans-serif";
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText(def.label, it.x, it.y + it.h * 0.06);
+    cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
+  }
   function draw(){
     if(!W) return;
     var g = cx.createLinearGradient(0, 0, 0, H);
@@ -444,41 +607,58 @@
       cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.283); cx.fill();
     }
 
+    // items (falling capsules)
+    for(var n = 0; n < items.length; n++) drawItem(items[n]);
+
     // paddle
     var px = paddle.x - paddle.w / 2, py = paddle.y;
     cx.save();
-    cx.shadowColor = 'rgba(62,240,221,.85)'; cx.shadowBlur = 16;
+    cx.shadowColor = 'rgba(62,240,221,.85)'; cx.shadowBlur = isWide() ? 22 : 16;
     var pg = cx.createLinearGradient(0, py, 0, py + paddle.h);
-    pg.addColorStop(0, '#8dfff2'); pg.addColorStop(1, '#1fb9a6');
+    pg.addColorStop(0, isWide() ? '#c9fff8' : '#8dfff2'); pg.addColorStop(1, isWide() ? '#2ee0c6' : '#1fb9a6');
     cx.fillStyle = pg;
     roundRect(px, py, paddle.w, paddle.h, paddle.h / 2); cx.fill();
     cx.restore();
     cx.fillStyle = 'rgba(255,255,255,.8)';
     roundRect(px + paddle.w * 0.18, py + 1.5, paddle.w * 0.64, Math.max(1.5, paddle.h * 0.18), 2); cx.fill();
 
-    // ball trail
-    for(var t = 0; t < ball.trail.length; t++){
-      var tp = ball.trail[t], a = (t + 1) / ball.trail.length * 0.3;
-      cx.fillStyle = 'rgba(120,250,255,' + a.toFixed(3) + ')';
-      cx.beginPath(); cx.arc(tp.x, tp.y, ball.r * (0.35 + 0.6 * (t + 1) / ball.trail.length), 0, 6.283); cx.fill();
+    // balls + trails
+    for(var bi = 0; bi < balls.length; bi++){
+      var b = balls[bi];
+      for(var t = 0; t < b.trail.length; t++){
+        var tp = b.trail[t], a = (t + 1) / b.trail.length * 0.3;
+        cx.fillStyle = 'rgba(120,250,255,' + a.toFixed(3) + ')';
+        cx.beginPath(); cx.arc(tp.x, tp.y, b.r * (0.35 + 0.6 * (t + 1) / b.trail.length), 0, 6.283); cx.fill();
+      }
+      cx.save();
+      cx.shadowColor = '#5dfbe8'; cx.shadowBlur = 15;
+      cx.fillStyle = '#eaffff';
+      cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 6.283); cx.fill();
+      cx.restore();
+      cx.fillStyle = 'rgba(62,240,221,.95)';
+      cx.beginPath(); cx.arc(b.x, b.y, b.r * 0.44, 0, 6.283); cx.fill();
     }
-    // ball
-    cx.save();
-    cx.shadowColor = '#5dfbe8'; cx.shadowBlur = 15;
-    cx.fillStyle = '#eaffff';
-    cx.beginPath(); cx.arc(ball.x, ball.y, ball.r, 0, 6.283); cx.fill();
-    cx.restore();
-    cx.fillStyle = 'rgba(62,240,221,.95)';
-    cx.beginPath(); cx.arc(ball.x, ball.y, ball.r * 0.44, 0, 6.283); cx.fill();
+
+    // running item timers (bottom-left, out of the way)
+    var tags = [];
+    if(isWide()) tags.push(ITEMS.wide.label + ' ' + Math.ceil(eff.wide) + 's');
+    if(isSlow()) tags.push(ITEMS.slow.label + ' ' + Math.ceil(eff.slow) + 's');
+    if(tags.length){
+      cx.font = '700 10px ui-monospace,Consolas,monospace';
+      cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
+      cx.fillStyle = 'rgba(180,190,255,.55)';
+      cx.fillText(tags.join(' · '), 8, H - 5);
+    }
 
     // “tap to launch” hint
-    if(state === 'ready' && !ball.live){
+    if(state === 'ready' && balls.length === 1){
+      var bb = balls[0];
       var ph = (performance.now() % 1200) / 1200;
       cx.strokeStyle = 'rgba(93,251,232,' + (0.18 + 0.4 * (1 - ph)).toFixed(2) + ')';
       cx.lineWidth = 2; cx.setLineDash([4, 6]);
       cx.beginPath();
-      cx.moveTo(ball.x, ball.y - ball.r - 5);
-      cx.lineTo(ball.x, ball.y - ball.r - 34 - 22 * ph);
+      cx.moveTo(bb.x, bb.y - bb.r - 5);
+      cx.lineTo(bb.x, bb.y - bb.r - 34 - 22 * ph);
       cx.stroke();
       cx.setLineDash([]);
     }
@@ -488,12 +668,27 @@
   function loop(ts){
     var dt = last ? Math.min(0.033, (ts - last) / 1000) : 0.016;
     last = ts;
-    if(state === 'play' && ball.live){
-      var dist = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy) * dt;
-      var steps = Math.max(1, Math.min(10, Math.ceil(dist / Math.max(4, ball.r * 0.9))));
-      for(var i = 0; i < steps; i++){ if(stepBall(dt / steps)) break; }
-      ball.trail.push({ x: ball.x, y: ball.y });
-      if(ball.trail.length > 7) ball.trail.shift();
+    if(state === 'play'){
+      playTime += dt;
+      tickEffects(dt);
+      for(var bi = balls.length - 1; bi >= 0; bi--){
+        var b = balls[bi];
+        if(!b) continue;
+        var dist = Math.sqrt(b.vx * b.vx + b.vy * b.vy) * dt;
+        var steps = Math.max(1, Math.min(10, Math.ceil(dist / Math.max(4, b.r * 0.9))));
+        var lost = false;
+        for(var s = 0; s < steps; s++){
+          var res = stepBall(b, dt / steps);
+          if(res === 'lost'){ lost = true; break; }
+          if(res === 'clear') break;
+        }
+        if(lost){ balls.splice(bi, 1); continue; }
+        if(state !== 'play') break;
+        b.trail.push({ x: b.x, y: b.y });
+        if(b.trail.length > 7) b.trail.shift();
+      }
+      if(state === 'play' && !balls.length) loseLife();
+      if(state === 'play') updateItems(dt);
     }
     movePaddle(dt);
     updateParts(dt);
@@ -576,9 +771,12 @@
     clearTimeout(resized);
     resized = setTimeout(function(){
       layout();
-      if(state === 'play'){                     // rotation / keyboard on desktop: keep the ball inside the field
-        ball.x = clamp(ball.x, ball.r, W - ball.r);
-        ball.y = clamp(ball.y, ball.r, paddle.y - ball.r - 2);
+      if(state === 'play'){                     // rotation / keyboard on desktop: keep every ball inside the field
+        for(var i = 0; i < balls.length; i++){
+          var b = balls[i];
+          b.x = clamp(b.x, b.r, W - b.r);
+          b.y = clamp(b.y, b.r, paddle.y - b.r - 2);
+        }
       }
       draw();
     }, 120);
@@ -597,15 +795,19 @@
   /* test hooks (used by the local Playwright check) */
   window.__br = {
     info: function(){
+      var b = balls[0] || { x: 0, y: 0, vx: 0, vy: 0 };
       return { state: state, score: score, best: best, lives: lives, stage: stage,
         bricks: bricksLeft(), total: design.length,
         paddle: { x: Math.round(paddle.x), w: Math.round(paddle.w), y: Math.round(paddle.y) },
-        ball: { x: Math.round(ball.x), y: Math.round(ball.y), vx: Math.round(ball.vx), vy: Math.round(ball.vy), live: ball.live },
+        ball: { x: Math.round(b.x), y: Math.round(b.y), vx: Math.round(b.vx), vy: Math.round(b.vy), live: balls.length > 0 },
+        balls: balls.length, items: items.length, dropped: dropCount,
+        effects: { wide: Math.round(eff.wide * 10) / 10, slow: Math.round(eff.slow * 10) / 10 },
+        playTime: Math.round(playTime * 10) / 10,
         field: { W: W, H: H } };
     },
     start: function(){ startGame(); },
     launch: function(){ launch(); },
-    setPaddle: function(x){ paddle.x = clamp(x, paddle.w / 2, W - paddle.w / 2); paddle.tx = paddle.x; if(!ball.live && state === 'ready'){ ball.x = paddle.x; ball.y = paddle.y - ball.r - 1; } },
+    setPaddle: function(x){ paddle.x = clamp(x, paddle.w / 2, W - paddle.w / 2); paddle.tx = paddle.x; if(state === 'ready' && balls.length === 1){ balls[0].x = paddle.x; balls[0].y = paddle.y - balls[0].r - 1; } },
     auto: function(on){ autoPlay = !!on; },
     wipe: function(keep){                       // leave <keep> bricks (default 1) to test a stage clear
       var n = keep == null ? 1 : keep, left = 0;
@@ -623,18 +825,46 @@
       }
       return null;
     },
-    drop: function(){ if(state === 'play'){ ball.y = H + ball.r * 2; ball.vy = Math.abs(ball.vy) + 10; } },
-    place: function(x, y, vx, vy){                  // put the ball somewhere (deterministic checks)
-      ball.x = x; ball.y = y; ball.vx = vx; ball.vy = vy;
-      ball.speed = Math.sqrt(vx * vx + vy * vy) || stageSpeed();
-      ball.live = true; state = 'play';
-    }
+    brickAt: function(idx){
+      var n = 0;
+      for(var i = 0; i < design.length; i++){
+        if(design[i].hp <= 0) continue;
+        if(n === (idx || 0)){ var r = brickRect(design[i]); return { x: r.x, y: r.y, w: r.w, h: r.h, hue: design[i].hue }; }
+        n++;
+      }
+      return null;
+    },
+    drop: function(){ if(state === 'play' && balls.length){ balls[0].y = H + balls[0].r * 2; balls[0].vy = Math.abs(balls[0].vy) + 10; } },
+    dropBall: function(idx){                    // send one of several balls below the field
+      var i = idx == null ? 0 : idx;
+      if(!balls[i]) return false;
+      balls[i].y = H + balls[i].r + 40;
+      return true;
+    },
+    place: function(x, y, vx, vy){                  // put one ball somewhere (deterministic checks)
+      var b = mkBall(x, y, vx, vy);
+      b.speed = Math.sqrt(vx * vx + vy * vy) || stageSpeed();
+      balls = [b]; state = 'play';
+    },
+    spawnItem: function(kind, x, y){ var it = spawnItem(x, y, kind); return { kind: it.kind, x: Math.round(it.x), y: Math.round(it.y), w: it.w, h: it.h }; },
+    itemList: function(){ return items.map(function(it){ return { kind: it.kind, x: Math.round(it.x), y: Math.round(it.y), w: it.w, h: it.h }; }); },
+    ballList: function(){ return balls.map(function(b){ return { x: Math.round(b.x), y: Math.round(b.y), vx: Math.round(b.vx), vy: Math.round(b.vy) }; }); },
+    holdBall: function(){                     // keep the first ball hovering over the paddle (test helper)
+      if(!balls.length) return false;
+      var b = balls[0];
+      b.x = clamp(paddle.x, b.r, W - b.r); b.y = paddle.y - b.r - 70; b.vx = 0; b.vy = -140;
+      state = 'play'; return true;
+    },
+    clearItems: function(){ var n = items.length; items = []; return n; },
+    setDropRate: function(p){ dropRate = Math.max(0, Math.min(1, p)); return dropRate; },
+    setEff: function(kind, sec){ if(kind === 'wide') eff.wide = sec; else if(kind === 'slow') eff.slow = sec; else return null; applySpeed(); return eff; },
+    paddleBase: function(){ return Math.round(baseW); }
   };
 })();
 </script>
 <script>
-(function(){var B='39';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='40';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
-<script src="rest.js?v=39"></script>
+<script src="rest.js?v=40"></script>
 </body>
 </html>
