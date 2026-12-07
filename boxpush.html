@@ -418,7 +418,7 @@
     for(var i=0;i<kids.length;i++) if(kids[i] !== stage) other += kids[i].offsetHeight;
     var avail = app.clientHeight - padT - padB - other - gap*(kids.length-1);
     var wAvail = app.clientWidth - padL - padR;
-    var cell = Math.min(Math.floor((wAvail-8)/B.w), 66);
+    var cell = Math.min(Math.floor((wAvail-8)/B.w), 56);
     var need = Math.max(110, cell*B.h + 12);
     var hh = Math.max(110, Math.min(avail, need));
     stage.style.flex = '0 0 auto';
@@ -558,7 +558,7 @@
     bg.addColorStop(0,'rgba(45,38,96,.55)'); bg.addColorStop(1,'rgba(8,8,16,0)');
     ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
     if(!B) return;
-    cs = Math.floor(Math.min((W-8)/B.w, (H-8)/B.h, 66));
+    cs = Math.floor(Math.min((W-8)/B.w, (H-8)/B.h, 56));
     cs = Math.max(6, cs);
     ox = Math.round((W - cs*B.w)/2);
     oy = Math.round((H - cs*B.h)/2);
