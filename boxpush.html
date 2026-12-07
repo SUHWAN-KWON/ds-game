@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
 <title>DS 창고지기</title>
-<link rel="stylesheet" href="ds-core.css?v=46">
+<link rel="stylesheet" href="ds-core.css?v=47">
 <style>
   .ds-stats .ds-st{padding:5px 4px}
   .ds-stage{margin-top:auto}
@@ -95,7 +95,7 @@
 <div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
 <input type="file" id="impfile" accept=".txt,.xsb,.sok,text/plain" style="display:none">
 <script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
-<script src="ds-core.js?v=46"></script>
+<script src="ds-core.js?v=47"></script>
 <script>
 (function(){
   'use strict';
@@ -988,17 +988,18 @@
   cv.addEventListener('pointerdown', function(e){
     if(!B) return;
     e.preventDefault();
-    drag = { x:e.clientX, y:e.clientY, t:Date.now(), moved:false };
+    /* 스와이프 한 번(손을 뗄 때까지) = 딱 1칸 이동 */
+    drag = { x:e.clientX, y:e.clientY, t:Date.now(), moved:false, fired:false };
     try { cv.setPointerCapture(e.pointerId); } catch(err){}
     stopQueue();
   });
   cv.addEventListener('pointermove', function(e){
-    if(!drag) return;
+    if(!drag || drag.fired) return;
     var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if(Math.abs(dx) < SW && Math.abs(dy) < SW) return;
-    if(Math.abs(dx) >= Math.abs(dy)){ go(dx > 0 ? 1 : -1, 0); drag.x = e.clientX; }
-    else { go(0, dy > 0 ? 1 : -1); drag.y = e.clientY; }
-    drag.moved = true;
+    drag.fired = true; drag.moved = true;
+    if(Math.abs(dx) >= Math.abs(dy)) go(dx > 0 ? 1 : -1, 0);
+    else go(0, dy > 0 ? 1 : -1);
   });
   function endDrag(e, isTap){
     if(!drag) return;

@@ -325,7 +325,7 @@
     setLinks(currentBuild);
   }
 
-  var currentBuild = '46';
+  var currentBuild = '47';
   function setLinks(v){
     currentBuild = v || currentBuild;
     Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
@@ -374,7 +374,7 @@
 
   /* ---- version guard: shared link stays …/ds-game/ , links carry ?v=build ---- */
   (function(){
-    var B = '46';
+    var B = '47';
     setLinks(B);
     try{
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
