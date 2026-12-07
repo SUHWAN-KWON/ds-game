@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
 <title>DS 창고지기</title>
-<link rel="stylesheet" href="ds-core.css?v=47">
+<link rel="stylesheet" href="ds-core.css?v=48">
 <style>
   .ds-stats .ds-st{padding:5px 4px}
   .ds-stage{margin-top:auto}
@@ -64,6 +64,14 @@
   .impbtns{display:flex;gap:6px;margin-top:8px}
   .impbtns .ds-btn{flex:1;height:42px;margin:0;font-size:14px;padding:0 6px}
   .keytip{font:600 11px var(--mono);color:#5f5d88;margin-top:8px}
+  /* ---- 화면 전체 스와이프 ----
+     모달이 닫혀 있을 때는 게임 화면 어디서든 스와이프를 받도록 배경 스크롤·
+     당겨서 새로고침·확대를 막는다. 모달이 열리면 카드 안쪽 스크롤은 그대로 허용. */
+  html,body{overscroll-behavior:none}
+  .ds-app{touch-action:none}
+  body:not(.ds-modal-open){touch-action:none}
+  body.ds-modal-open{touch-action:auto}
+  body.ds-modal-open .ds-card{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -90,12 +98,12 @@
       <button id="pickBtn" class="gold" type="button">▦ 스테이지</button>
     </div>
   </div>
-  <div class="hint2" id="hint">스와이프 · 방향키 · 칸을 탭하면 걸어가요</div>
+  <div class="hint2" id="hint">아무 데나 스와이프 · 방향키 · 칸을 탭하면 걸어가요</div>
 </div>
 <div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
 <input type="file" id="impfile" accept=".txt,.xsb,.sok,text/plain" style="display:none">
 <script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
-<script src="ds-core.js?v=47"></script>
+<script src="ds-core.js?v=48"></script>
 <script>
 (function(){
   'use strict';
@@ -735,8 +743,8 @@
   /* ================= 모달 ================= */
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
     return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
-  function openModal(html){ ovc.innerHTML = html; ov.classList.add('show'); }
-  function closeModal(){ ov.classList.remove('show'); ovc.innerHTML = ''; }
+  function openModal(html){ ovc.innerHTML = html; ov.classList.add('show'); document.body.classList.add('ds-modal-open'); }
+  function closeModal(){ ov.classList.remove('show'); ovc.innerHTML = ''; document.body.classList.remove('ds-modal-open'); }
   function isOpen(){ return ov.classList.contains('show'); }
 
   function starStr(n){ var s=''; for(var i=0;i<3;i++) s += (i<n?'★':'☆'); return s; }
@@ -973,41 +981,53 @@
   }
 
   /* ================= 입력 ================= */
+  /* 스와이프는 보드 캔버스 안뿐 아니라 화면 전체(보드 밖 여백·HUD·컨트롤 주변 빈 곳)에서
+     시작해도 똑같이 1칸 이동한다. 버튼·링크·입력창과 열린 모달 위에서 시작한 터치는
+     가로채지 않고 원래 클릭/스크롤 동작을 그대로 둔다. */
   var SW = 24;
   var drag = null;
-  function clearTap(ev){
+  var NO_SWIPE = 'button,a,input,textarea,select,label,option,summary,[contenteditable],[data-noswipe]';
+  function isUiTarget(el){
+    return !!(el && el.closest && el.closest(NO_SWIPE));
+  }
+  function clearTap(x, y){
     if(!B) return;
     var r = cv.getBoundingClientRect();
-    var cx = (ev.clientX - r.left - ox) / cs, cy = (ev.clientY - r.top - oy) / cs;
+    var cx = (x - r.left - ox) / cs, cy = (y - r.top - oy) / cs;
     var tx = Math.floor(cx), ty = Math.floor(cy);
     if(tx < 0 || ty < 0 || tx >= B.w || ty >= B.h) return;
     if(tx === B.p.x && ty === B.p.y) return;
     if(Math.abs(tx - B.p.x) + Math.abs(ty - B.p.y) === 1){ go(tx - B.p.x, ty - B.p.y); return; }
     goTo(tx, ty);
   }
-  cv.addEventListener('pointerdown', function(e){
-    if(!B) return;
+  document.addEventListener('pointerdown', function(e){
+    if(!B || isOpen()) return;
+    if(e.isPrimary === false) return;
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    if(isUiTarget(e.target)) return;          /* 버튼·링크·입력창은 원래 동작 유지 */
     e.preventDefault();
     /* 스와이프 한 번(손을 뗄 때까지) = 딱 1칸 이동 */
-    drag = { x:e.clientX, y:e.clientY, t:Date.now(), moved:false, fired:false };
-    try { cv.setPointerCapture(e.pointerId); } catch(err){}
+    drag = { x:e.clientX, y:e.clientY, t:Date.now(), moved:false, fired:false,
+             onBoard:(e.target === cv) };
     stopQueue();
-  });
-  cv.addEventListener('pointermove', function(e){
+  }, { passive:false });
+  document.addEventListener('pointermove', function(e){
     if(!drag || drag.fired) return;
     var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if(Math.abs(dx) < SW && Math.abs(dy) < SW) return;
     drag.fired = true; drag.moved = true;
     if(Math.abs(dx) >= Math.abs(dy)) go(dx > 0 ? 1 : -1, 0);
     else go(0, dy > 0 ? 1 : -1);
-  });
+  }, { passive:true });
   function endDrag(e, isTap){
     if(!drag) return;
-    if(isTap && !drag.moved && Date.now() - drag.t < 420) clearTap(e);
+    /* 짧은 탭은 보드(#cv) 안에서 시작했을 때만 칸 이동/길찾기로 처리 */
+    if(isTap && drag.onBoard && !drag.moved && Date.now() - drag.t < 420) clearTap(e.clientX, e.clientY);
     drag = null;
   }
-  cv.addEventListener('pointerup', function(e){ endDrag(e, true); });
-  cv.addEventListener('pointercancel', function(e){ endDrag(e, false); });
+  document.addEventListener('pointerup', function(e){ endDrag(e, true); });
+  document.addEventListener('pointercancel', function(e){ endDrag(e, false); });
+  window.addEventListener('blur', function(){ drag = null; });
 
   document.getElementById('dpad').addEventListener('pointerdown', function(e){
     var b = e.target.closest ? e.target.closest('button[data-dir]') : null;
