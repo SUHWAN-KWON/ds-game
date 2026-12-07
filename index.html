@@ -224,6 +224,7 @@
     {f:'lightsout.html',  g:'puzzle', i:'💡', t:'DS 불 끄기',     d:'한 칸을 누르면 십자로 불이 반전<br>모든 불을 끄면 성공 (15단계)', nw:1},
     {f:'watersort.html',  g:'puzzle', i:'🧪', t:'DS 워터 소트',   d:'시험관 색 물감을 옮겨<br>같은 색끼리 모아요'},
     {f:'stroop.html',     g:'puzzle', i:'🎨', t:'DS 색깔 착시',   d:'글자 뜻이 아니라 글자 색을<br>빠르게 고르는 두뇌 테스트'},
+    {f:'boxpush.html',    g:'puzzle', i:'📦', t:'DS 창고지기',    d:'상자를 밀어 목표 칸에 넣어요<br>오리지널 18단계 · 내 맵 불러오기', nw:1},
 
     /* ♟️ 보드 · 전략 */
     {f:'numcode.html',    g:'board', i:'🃏', t:'DS 넘버 코드',    d:'AI와 숨겨진 숫자 타일을<br>추리해서 맞히는 게임 (2~4인)'},
@@ -324,7 +325,7 @@
     setLinks(currentBuild);
   }
 
-  var currentBuild = '45';
+  var currentBuild = '46';
   function setLinks(v){
     currentBuild = v || currentBuild;
     Array.prototype.forEach.call(document.querySelectorAll('.card'), function(a){
@@ -373,7 +374,7 @@
 
   /* ---- version guard: shared link stays …/ds-game/ , links carry ?v=build ---- */
   (function(){
-    var B = '45';
+    var B = '46';
     setLinks(B);
     try{
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
