@@ -64,6 +64,11 @@
   .verdict.pop b{animation:pop .45s ease-out}
   @keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
   .tapHint{font-size:13px;color:#7d7ba8}
+  .goalCtl{flex:0 0 auto;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+  .goalCtl .lab{font-size:12px;color:var(--dim);letter-spacing:.06em;white-space:nowrap}
+  .goalCtl input[type=range]{flex:1 1 auto;min-width:0;height:24px;margin:0;accent-color:#22c9b6}
+  .goalCtl input[type=range]:disabled{opacity:.5}
+  .goalCtl b{font-family:var(--mono);font-size:16px;color:#9ff7ee;min-width:60px;text-align:right}
   .big{
     flex:0 0 auto;width:100%;height:76px;border-radius:18px;border:0;cursor:pointer;touch-action:none;
     font-family:var(--kor);font-size:24px;font-weight:800;letter-spacing:.08em;color:#04120f;
@@ -105,9 +110,15 @@
     <div class="stat"><span>완벽 (±0.05)</span><b id="perfEl">0</b></div>
   </div>
 
+  <div class="goalCtl">
+    <span class="lab">목표</span>
+    <input type="range" id="goalRange" min="1" max="20" step="1" value="10" aria-label="목표 시간(초)">
+    <b id="goalVal">10.0초</b>
+  </div>
+
   <div class="stage" id="stage">
     <div class="flash" id="flash"></div>
-    <div class="goal">목표 10.00초</div>
+    <div class="goal" id="goalLbl">목표 10.00초</div>
     <div class="clock" id="clock">0.00</div>
     <div class="verdict" id="verdict"><span>시계를 보면서 정확히 10.00초에 멈춰 보세요!</span></div>
     <div class="tapHint" id="tapHint">아래 큰 버튼으로 시작·멈춤 · PC는 스페이스바도 돼요</div>
@@ -122,8 +133,15 @@
   'use strict';
   var GOAL = 10.0, HIDE_AFTER = 3.0;
   var KEY = 'dsStopwatch.v1';
-  var data = { best: null, tries: 0, perfect: 0 };
+  var data = { best: null, tries: 0, perfect: 0, goal: 10, bests: {} };
   try{ var s = JSON.parse(localStorage.getItem(KEY)); if(s && typeof s === 'object') data = Object.assign(data, s); }catch(e){}
+  if(!data.bests || typeof data.bests !== 'object') data.bests = {};
+  if(data.best !== null && data.best !== undefined && data.bests['10'] === undefined) data.bests['10'] = data.best;
+  GOAL = clampGoal(data.goal);
+
+  function clampGoal(v){ v = Math.round(Number(v)); if(!isFinite(v)) v = 10; return Math.min(20, Math.max(1, v)); }
+  function gKey(){ return String(Math.round(GOAL)); }
+  function curBest(){ var b = data.bests[gKey()]; return (typeof b === 'number' && isFinite(b)) ? b : null; }
 
   var clock = document.getElementById('clock');
   var verdict = document.getElementById('verdict');
@@ -139,7 +157,8 @@
   function fmt(sec){ return sec.toFixed(2); }
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(data)); }catch(e){} }
   function syncStats(){
-    document.getElementById('bestEl').textContent = data.best === null ? '-' : '±' + data.best.toFixed(3);
+    var cb = curBest();
+    document.getElementById('bestEl').textContent = cb === null ? '-' : '±' + cb.toFixed(3);
     document.getElementById('triesEl').textContent = data.tries;
     document.getElementById('perfEl').textContent = data.perfect;
   }
@@ -147,8 +166,8 @@
     if(running) return;
     verdict.className = 'verdict';
     verdict.innerHTML = hideChk.checked
-      ? '<span>3초가 지나면 시계가 사라져요. 감으로 10초에 멈춰 보세요!</span>'
-      : '<span>시계를 보면서 정확히 10.00초에 멈춰 보세요!</span>';
+      ? '<span>3초가 지나면 시계가 사라져요. 감으로 ' + GOAL.toFixed(0) + '초에 멈춰 보세요!</span>'
+      : '<span>시계를 보면서 정확히 ' + GOAL.toFixed(2) + '초에 멈춰 보세요!</span>';
   }
 
   var ac = null;
@@ -177,8 +196,9 @@
   function start(){
     running = true; t0 = performance.now();
     clock.className = 'clock'; clock.textContent = '0.00';
-    verdict.className = 'verdict'; verdict.innerHTML = '<span>10.00초에 딱 멈춰!</span>';
+    verdict.className = 'verdict'; verdict.innerHTML = '<span>' + GOAL.toFixed(2) + '초에 딱 멈춰!</span>';
     bigBtn.textContent = '멈춰!'; bigBtn.classList.add('stop');
+    goalRange.disabled = true;
     beep(520, 90);
     raf = requestAnimationFrame(tick);
   }
@@ -190,9 +210,10 @@
     clock.classList.remove('hidden');
     clock.textContent = fmt(el);
     bigBtn.textContent = '다시 도전'; bigBtn.classList.remove('stop');
+    goalRange.disabled = false;
 
     var title, color;
-    if(ad < 0.005){ title = '🎯 딱 10초! 신의 손'; color = '#ffd23f'; }
+    if(ad < 0.005){ title = '🎯 딱 ' + GOAL.toFixed(0) + '초! 신의 손'; color = '#ffd23f'; }
     else if(ad <= 0.05){ title = '🏆 완벽해요!'; color = '#ffd23f'; }
     else if(ad <= 0.15){ title = '👏 아주 잘했어요'; color = '#5df08a'; }
     else if(ad <= 0.40){ title = '🙂 아깝다!'; color = '#3ef0dd'; }
@@ -203,8 +224,10 @@
 
     data.tries++;
     if(ad <= 0.05) data.perfect++;
-    var record = data.best === null || ad < data.best;
-    if(record) data.best = ad;
+    var prevBest = curBest();
+    var record = prevBest === null || ad < prevBest;
+    if(record) data.bests[gKey()] = ad;
+    data.best = data.bests['10'] === undefined ? null : data.bests['10'];
     save(); syncStats();
 
     clock.className = 'clock ' + (ad <= 0.05 ? 'hit' : 'miss');
@@ -249,14 +272,32 @@
     if(e.key === ' ' || e.key === 'Spacebar'){ if(!e.repeat) press(e); else e.preventDefault(); }
   });
 
-  syncStats(); syncHint();
+  var goalRange = document.getElementById('goalRange'), goalVal = document.getElementById('goalVal'),
+      goalLbl = document.getElementById('goalLbl');
+  function syncGoalUI(){
+    goalRange.value = String(Math.round(GOAL));
+    goalVal.textContent = GOAL.toFixed(1) + '초';
+    goalLbl.textContent = '목표 ' + GOAL.toFixed(2) + '초';
+    syncStats(); syncHint();
+  }
+  goalRange.addEventListener('input', function(){
+    if(running) return;
+    GOAL = clampGoal(goalRange.value);
+    data.goal = Math.round(GOAL);
+    save();
+    clock.className = 'clock'; clock.textContent = '0.00';
+    recent = []; historyEl.innerHTML = '';
+    syncGoalUI();
+  });
+
+  syncGoalUI();
   window.__stopwatch = { press: press, get running(){ return running; } };
 })();
 </script>
 <script>
 /* keep the shared link fixed: if a newer build is online, reload this page once with ?v=<build> so caches can't serve an old copy */
-(function(){var B='48';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
+(function(){var B='50';try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var v=String(j.v),m=/[?&]v=([^&]+)/.exec(location.search);if(v!==B&&(!m||m[1]!==v))location.replace(location.pathname+'?v='+encodeURIComponent(v));}).catch(function(){});}catch(e){}})();
 </script>
-<script src="rest.js?v=48"></script>
+<script src="rest.js?v=50"></script>
 </body>
 </html>
