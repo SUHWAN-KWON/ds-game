@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#08080f">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
-<title>DS 주사위 야추</title>
+<title>DS 주사위 요트</title>
 <link rel="stylesheet" href="ds-core.css?v=48">
 <style>
   .dice{display:flex;gap:8px;justify-content:center;flex:0 0 auto}
@@ -30,7 +30,7 @@
 <body>
 <a class="dsBack" id="backLink" href="index.html" aria-label="게임 목록으로">← 목록</a>
 <div class="ds-app">
-  <header class="ds-top"><h1>DS 주사위 야추</h1></header>
+  <header class="ds-top"><h1>DS 주사위 요트</h1></header>
   <div class="ds-stats">
     <div class="ds-st"><small id="l1">1번</small><b id="s1" class="neon">0</b></div>
     <div class="ds-st"><small id="l2">2번/AI</small><b id="s2" class="red">0</b></div>
@@ -58,7 +58,7 @@
     { k: 'fives', n: '파이브', d: '5의 합' }, { k: 'sixes', n: '식스', d: '6의 합' },
     { k: 'choice', n: '초이스', d: '아무 눈 합' }, { k: 'full', n: '풀하우스', d: '3+2 (25)' },
     { k: 'four', n: '포카드', d: '같은 눈 4개 합' }, { k: 'small', n: '스몰 스트레이트', d: '4연속 (30)' },
-    { k: 'large', n: '라지 스트레이트', d: '5연속 (40)' }, { k: 'yacht', n: '야추', d: '같은 눈 5개 (50)' }
+    { k: 'large', n: '라지 스트레이트', d: '5연속 (40)' }, { k: 'yacht', n: '요트', d: '같은 눈 5개 (50)' }
   ];
   var dice = [0, 0, 0, 0, 0], keep = [false, false, false, false, false];
   var rolls = 3, turn = 0, twoP = false, scores = [{}, {}], busy = false, over = false, locked = false;
