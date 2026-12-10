@@ -24,16 +24,22 @@
   .info b{color:#fff;font-family:var(--mono);font-size:15px}
   .info .bad b{color:var(--red)}
 
-  .grid{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;width:100%;border:2px solid #b9b6ff;border-radius:10px;overflow:hidden;background:#141228}
+  .grid{display:grid;grid-template-columns:repeat(9,1fr);aspect-ratio:1;width:100%;border:2px solid #b9b6ff;border-radius:10px;overflow:hidden;background:#141228;position:relative}
+  .hl{position:absolute;inset:0;pointer-events:none;z-index:3}
+  .hl i{position:absolute;box-sizing:border-box;border:3px solid transparent;border-radius:6px}
+  .hl .hlRow{border-color:#5dfbe8;box-shadow:0 0 8px rgba(93,251,232,.45)}
+  .hl .hlCol{border-color:#b06bff;box-shadow:0 0 8px rgba(176,107,255,.45)}
+  .hl .hlBox{border-color:#ff8fb1;box-shadow:0 0 8px rgba(255,143,177,.45)}
   .c{position:relative;display:grid;place-items:center;font:700 clamp(18px,6vw,28px) var(--mono);color:#7fe9ff;cursor:pointer;
     border-right:1px solid rgba(150,150,230,.22);border-bottom:1px solid rgba(150,150,230,.22)}
   .c:nth-child(9n){border-right:none}
   .c.bR{border-right:2px solid #b9b6ff}
   .c.bB{border-bottom:2px solid #b9b6ff}
   .c.given{color:#f2f1ff}
-  .c.peer{background:rgba(120,110,255,.12)}
+  .c.peerLine{background:rgba(120,110,255,.12)}
+  .c.peerBox{background:rgba(120,110,255,.12)}
   .c.same{background:rgba(62,240,221,.2)}
-  .c.sel{background:rgba(255,210,63,.32)}
+  .c.sel{background:rgba(255,210,63,.32);box-shadow:inset 0 0 0 3px #ffd23f}
   .c.wrong{color:var(--red)}
   .c.hintd{color:var(--gold)}
   .c .notes{position:absolute;inset:1px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);font:600 clamp(8px,2.4vw,11px) var(--mono);color:#a9a6d8}
@@ -63,8 +69,8 @@
   .card h2{margin:6px 0 4px;font-size:28px;letter-spacing:.04em;text-shadow:0 0 14px rgba(62,240,221,.4)}
   .card .kick{font-size:11px;letter-spacing:.2em;color:var(--neon)}
   .card p{font-size:13px;color:#bdbbdf;line-height:1.55;margin:8px 0 0}
-  .seg{display:flex;gap:6px;margin-top:14px}
-  .seg button{flex:1;height:50px;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:700;color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
+  .seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+  .seg button{flex:1 1 calc(50% - 3px);height:46px;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:700;color:#cfcdf0;background:rgba(255,255,255,.06);border:1px solid rgba(160,160,230,.25)}
   .seg button.on{color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);border-color:transparent}
   .seg small{display:block;font-size:10px;font-weight:400;opacity:.8}
   .optRow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:left;font-size:14px}
@@ -72,6 +78,13 @@
   .sw{flex:0 0 auto;width:52px;height:30px;border-radius:999px;border:none;cursor:pointer;position:relative;background:#3a3860;transition:background .2s}
   .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
   .sw.on{background:#22c9b6}.sw.on::after{left:25px}
+  .easyRow{display:none;margin-top:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:left;font-size:14px}
+  .easyRow.show{display:block}
+  .easyHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .easyHead b{color:var(--neon);font-family:var(--mono);font-size:15px}
+  .easyHead small{font-size:12px;color:var(--dim)}
+  #clueRange{width:100%;margin:8px 0 2px;accent-color:#22c9b6;height:22px}
+  .easyHint{display:block;font-size:11px;color:var(--dim)}
   .best{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.6}
   .rules{text-align:left;font-size:13px;line-height:1.6;color:#d6d4f2}
   .rules ul{margin:6px 0 0;padding-left:18px}
@@ -104,11 +117,17 @@
     <h2>DS 스도쿠</h2>
     <p>가로줄, 세로줄, 굵은 3×3 칸에 1~9가 한 번씩 들어가도록 채워요.</p>
     <div class="seg" id="diffSeg">
-      <button type="button" data-d="0">쉬움<small>빈칸 적음</small></button>
-      <button type="button" data-d="1" class="on">보통</button>
-      <button type="button" data-d="2">어려움<small>빈칸 많음</small></button>
+      <button type="button" data-d="0">입문<small>빈칸 아주 적음</small></button>
+      <button type="button" data-d="1" class="on">쉬움<small>빈칸 적음</small></button>
+      <button type="button" data-d="2">보통</button>
+      <button type="button" data-d="3">어려움<small>빈칸 많음</small></button>
     </div>
     <div class="optRow"><div>틀린 숫자 빨갛게 표시<small>끄면 끝까지 스스로 확인해요</small></div><button class="sw on" id="wrongSw" type="button" aria-label="틀린 숫자 표시"></button></div>
+    <div class="easyRow" id="easyRow">
+      <div class="easyHead"><span>빈칸 <b id="blankVal">12</b>개</span><small id="clueVal">남기는 숫자 69개</small></div>
+      <input type="range" id="clueRange" min="5" max="30" step="1" value="12" aria-label="빈칸 개수">
+      <small class="easyHint">오른쪽으로 갈수록 빈칸이 많아 어려워져요</small>
+    </div>
     <div class="best" id="bestEl"></div>
     <button class="btn go" id="startBtn" type="button">새 퍼즐 시작</button>
     <button class="btn" id="contBtn" type="button" style="display:none">하던 퍼즐 이어 하기</button>
@@ -145,11 +164,26 @@
 <script>
 (function(){
   'use strict';
-  var DIFF = ['쉬움', '보통', '어려움'], CLUES = [40, 32, 25];
+  var DIFF = ['입문', '쉬움', '보통', '어려움'], CLUES = [69, 40, 32, 25];
   var G = null;      // { puz:[81], sol:[81], val:[81], notes:[81 bitmask], diff, mist, hints, time, done, hinted:{} }
-  var sel = -1, memo = false, showWrong = true, undo = [], diff = 1, tick = null;
+  var sel = -1, memo = false, showWrong = true, undo = [], diff = 1, tick = null, easyBlanks = 12;
   function $(id){ return document.getElementById(id); }
-  try { var o = JSON.parse(localStorage.getItem('dsSudokuOpt') || '{}'); if(o.diff != null) diff = o.diff; if(o.wrong === false) showWrong = false; } catch(e){}
+  // 난이도 단계가 3개에서 4개로 늘어 저장된 단계 번호를 한 칸씩 옮긴다(한 번만 실행).
+  (function migrate(){
+    var KEY = 'dsSudokuStep4';
+    try{
+      if(localStorage.getItem(KEY)) return;
+      var best = JSON.parse(localStorage.getItem('dsSudokuBest') || '{}'), nb = {}, k, hit = false;
+      for(k in best){ if(/^d[0-9]$/.test(k) && +k.slice(1) < 3){ nb['d' + (+k.slice(1) + 1)] = best[k]; hit = true; } else nb[k] = best[k]; }
+      if(hit) localStorage.setItem('dsSudokuBest', JSON.stringify(nb));
+      var g = JSON.parse(localStorage.getItem('dsSudoku') || 'null');
+      if(g && g.diff != null && g.diff < 3){ g.diff = +g.diff + 1; localStorage.setItem('dsSudoku', JSON.stringify(g)); }
+      var p = JSON.parse(localStorage.getItem('dsSudokuOpt') || '{}');
+      if(p.diff != null && p.diff < 3){ p.diff = +p.diff + 1; localStorage.setItem('dsSudokuOpt', JSON.stringify(p)); }
+      localStorage.setItem(KEY, '1');
+    }catch(e){}
+  })();
+  try { var o = JSON.parse(localStorage.getItem('dsSudokuOpt') || '{}'); if(o.diff != null) diff = o.diff; if(o.wrong === false) showWrong = false; if(o.easy != null) easyBlanks = Math.min(30, Math.max(5, +o.easy)); } catch(e){}
 
   /* ---------- generator ---------- */
   var ROW = [], COL = [], BOX = [];
@@ -183,8 +217,9 @@
   }
   function generate(d){
     var sol = new Array(81).fill(0); solve(sol, 1, true);
+    var target = d === 0 ? 81 - easyBlanks : CLUES[d];
     var puz = sol.slice(), order = shuffle(Array.from({ length: 81 }, function(_, i){ return i; })), clues = 81;
-    for(var i = 0; i < order.length && clues > CLUES[d]; i++){
+    for(var i = 0; i < order.length && clues > target; i++){
       var p = order[i], keep = puz[p]; puz[p] = 0;
       if(solve(puz.slice(), 2, false) !== 1) puz[p] = keep; else clues--;
     }
@@ -193,7 +228,11 @@
 
   /* ---------- state ---------- */
   function save(){ try { localStorage.setItem('dsSudoku', JSON.stringify(G)); } catch(e){} }
-  function saveOpt(){ try { localStorage.setItem('dsSudokuOpt', JSON.stringify({ diff: diff, wrong: showWrong })); } catch(e){} }
+  function saveOpt(){ try { localStorage.setItem('dsSudokuOpt', JSON.stringify({ diff: diff, wrong: showWrong, easy: easyBlanks })); } catch(e){} }
+  function syncEasy(){
+    $('easyRow').classList.toggle('show', diff === 0);
+    $('clueRange').value = easyBlanks; $('blankVal').textContent = easyBlanks; $('clueVal').textContent = '남기는 숫자 ' + (81 - easyBlanks) + '개';
+  }
   function load(){ try { var g = JSON.parse(localStorage.getItem('dsSudoku') || 'null'); return g && g.sol && !g.done ? g : null; } catch(e){ return null; } }
   function newGame(){
     var gen = generate(diff);
@@ -217,6 +256,7 @@
       d.dataset.i = i; d.addEventListener('click', function(){ sel = +this.dataset.i; render(); });
       gr.appendChild(d); cells.push(d);
     }
+    var ov = document.createElement('div'); ov.className = 'hl'; ov.id = 'hl'; gr.appendChild(ov);
     var pad = $('pad');
     for(var n = 1; n <= 9; n++){
       var b = document.createElement('button'); b.type = 'button'; b.dataset.n = n; b.innerHTML = n + '<small></small>';
@@ -224,6 +264,15 @@
       pad.appendChild(b);
     }
   })();
+  function updateHl(){
+    var hl = $('hl'); if(!hl) return;
+    if(sel < 0){ hl.innerHTML = ''; return; }
+    var r = ROW[sel], c = COL[sel], br = ((r / 3) | 0) * 3, bc = ((c / 3) | 0) * 3;
+    hl.innerHTML =
+      '<i class="hlRow" style="top:' + (r * 100 / 9) + '%;height:' + (100 / 9) + '%;left:0;width:100%"></i>' +
+      '<i class="hlCol" style="left:' + (c * 100 / 9) + '%;width:' + (100 / 9) + '%;top:0;height:100%"></i>' +
+      '<i class="hlBox" style="top:' + (br * 100 / 9) + '%;height:' + (300 / 9) + '%;left:' + (bc * 100 / 9) + '%;width:' + (300 / 9) + '%"></i>';
+  }
   function render(){
     if(!G) return;
     $('diffEl').textContent = DIFF[G.diff]; $('mistEl').innerHTML = '실수 <b>' + G.mist + '</b>'; $('mistEl').className = G.mist ? 'bad' : '';
@@ -237,7 +286,8 @@
       if(sel >= 0){
         if(i === sel) cls += ' sel';
         else if(sv && v === sv) cls += ' same';
-        else if(ROW[i] === ROW[sel] || COL[i] === COL[sel] || BOX[i] === BOX[sel]) cls += ' peer';
+        else if(ROW[i] === ROW[sel] || COL[i] === COL[sel]) cls += ' peerLine';
+        else if(BOX[i] === BOX[sel]) cls += ' peerBox';
       }
       if(c.className.indexOf('flash') >= 0) cls += ' flash';
       c.className = cls;
@@ -250,6 +300,7 @@
     for(var k = 0; k < 81; k++) if(G.val[k] && G.val[k] === G.sol[k]) left[G.val[k]]--;
     Array.prototype.forEach.call($('pad').children, function(b){ var n = +b.dataset.n; b.querySelector('small').textContent = left[n] || ''; b.classList.toggle('full', left[n] === 0); });
     $('pad').classList.toggle('memo', memo); $('memoBtn').classList.toggle('on', memo);
+    updateHl();
   }
 
   /* ---------- input ---------- */
@@ -307,6 +358,7 @@
   function syncStart(){
     Array.prototype.forEach.call(document.querySelectorAll('#diffSeg button'), function(b){ b.classList.toggle('on', +b.dataset.d === diff); });
     $('wrongSw').classList.toggle('on', showWrong);
+    syncEasy();
     var best = {}; try { best = JSON.parse(localStorage.getItem('dsSudokuBest') || '{}'); } catch(e){}
     $('bestEl').textContent = '최고 기록 · ' + DIFF.map(function(n, i){ return n + ' ' + (best['d' + i] ? mmss(best['d' + i]) : '-'); }).join(' · ');
     var g = load(); $('contBtn').style.display = g ? '' : 'none';
@@ -314,6 +366,7 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('#diffSeg button'), function(b){ b.addEventListener('click', function(){ diff = +b.dataset.d; saveOpt(); syncStart(); }); });
   $('wrongSw').addEventListener('click', function(){ showWrong = !showWrong; saveOpt(); syncStart(); render(); });
+  $('clueRange').addEventListener('input', function(){ easyBlanks = +this.value; $('blankVal').textContent = easyBlanks; $('clueVal').textContent = '남기는 숫자 ' + (81 - easyBlanks) + '개'; saveOpt(); });
   $('startBtn').addEventListener('click', function(){ $('startBtn').textContent = '만드는 중…'; setTimeout(function(){ newGame(); $('startBtn').textContent = '새 퍼즐 시작'; }, 30); });
   $('contBtn').addEventListener('click', function(){ G = load(); if(!G.hinted) G.hinted = {}; sel = -1; undo = []; start(); });
   $('newBtn').addEventListener('click', function(){ syncStart(); $('startOv').classList.add('show'); });
