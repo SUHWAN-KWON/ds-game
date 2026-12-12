@@ -7,14 +7,37 @@
   var vm = scr && /[?&]v=([^&]+)/.exec(scr.src || '');
   var BUILD = vm ? decodeURIComponent(vm[1]) : null;
 
-  /* ---------- version guard ---------- */
+  /* ---------- version guard ----------
+     A page counts as up to date when EITHER the script tag (?v=) or the page URL
+     (?v=) already carries the version in version.json. Checking only the script tag
+     made a cached page bounce forever (old ?v in the tag, new v in version.json),
+     so the page URL is honoured too and the reload happens at most once per build. */
+  function pageBuild() {
+    var m = /[?&]v=([^&]+)/.exec(location.search || '');
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+  function withBuild(v) {
+    var q = (location.search || '').replace(/^\?/, '').split('&').filter(function (s) {
+      return s && !/^v=/.test(s);
+    });
+    q.unshift('v=' + encodeURIComponent(v));
+    return location.pathname + '?' + q.join('&') + (location.hash || '');
+  }
   if (BUILD) {
+    var tried = null;
+    try { tried = sessionStorage.getItem('dsBuildTried'); } catch (e) {}
     try {
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           var v = String(j.v);
-          if (v !== BUILD) location.replace(location.pathname + '?v=' + encodeURIComponent(v));
+          if (v === BUILD || pageBuild() === v) {         /* already on this build */
+            try { sessionStorage.removeItem('dsBuildTried'); } catch (e) {}
+            return;
+          }
+          if (tried === v) return;                        /* reloaded once already — never loop */
+          try { sessionStorage.setItem('dsBuildTried', v); } catch (e) {}
+          location.replace(withBuild(v));
         }).catch(function () {});
     } catch (e) {}
   }
@@ -148,13 +171,27 @@
 
   function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 15); } catch (e) {} }
 
-  /* keep the page from scrolling / zooming under a finger */
-  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+  /* ---------- pinch zoom guard ----------
+     iOS ignores user-scalable=no, so a two-finger zoom has to be cancelled here:
+     the Safari gesture events plus multi-touch move defaults. Single-finger taps,
+     drags and page scrolling are left alone. */
+  function installZoomGuard() {
+    if (window.__dsZoomGuard) return;
+    window.__dsZoomGuard = true;
+    function block(e) { if (e.cancelable !== false) e.preventDefault(); }
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+      document.addEventListener(t, block, { passive: false });
+    });
+    document.addEventListener('touchmove', function (e) {
+      if (e.touches && e.touches.length > 1) block(e);
+    }, { passive: false });
+  }
+  installZoomGuard();
 
   window.DS = {
     $: $, $$: $$, el: el, clamp: clamp, rand: rand, ri: ri, pick: pick, shuffle: shuffle, fmt: fmt,
     store: store, best: best, sfx: sfx, tone: tone, noise: noise, toast: toast, view: view,
-    vibrate: vibrate, build: BUILD, ac: ctx,
+    vibrate: vibrate, build: BUILD, ac: ctx, zoomGuard: installZoomGuard,
     home: function () { location.href = 'index.html' + location.search; }
   };
 })();

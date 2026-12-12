@@ -125,3 +125,19 @@
     endRest: function(){ S = load(); S.restUntil = Date.now() - 1; save(S); }
   };
 })();
+
+/* ---------- pinch zoom guard (same guard as ds-core.js, installed once per page) ----------
+   Older game pages load only rest.js, so the two-finger zoom is cancelled here as well.
+   iOS ignores user-scalable=no; gesture events + multi-touch move defaults cover it.
+   Single-finger taps, drags and normal scrolling are untouched. */
+(function () {
+  if (window.__dsZoomGuard) return;
+  window.__dsZoomGuard = true;
+  function block(e) { if (e.cancelable !== false) e.preventDefault(); }
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) {
+    document.addEventListener(t, block, { passive: false });
+  });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1) block(e);
+  }, { passive: false });
+})();

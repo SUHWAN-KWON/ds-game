@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#08080f">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -18,7 +18,7 @@
     --mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;min-height:100%;background:var(--bg)}
+  html,body{margin:0;min-height:100%;background:var(--bg);touch-action:manipulation}
   body{
     font-family:var(--kor);color:var(--ink);
     background:
@@ -372,9 +372,18 @@
     if(saved && genreOf(saved)) showGenre(saved);
   })();
 
+  /* ---- pinch zoom guard: two-finger zoom is cancelled on iOS as well ---- */
+  (function(){
+    if(window.__dsZoomGuard) return;
+    window.__dsZoomGuard = true;
+    function block(e){ if(e.cancelable !== false) e.preventDefault(); }
+    ['gesturestart','gesturechange','gestureend'].forEach(function(t){ document.addEventListener(t, block, {passive:false}); });
+    document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.length > 1) block(e); }, {passive:false});
+  })();
+
   /* ---- version guard: shared link stays …/ds-game/ , links carry ?v=build ---- */
   (function(){
-    var B = '48';
+    var B = '51';
     setLinks(B);
     try{
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' })

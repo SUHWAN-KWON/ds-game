@@ -8,7 +8,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <link rel="icon" href="data:,">
 <title>DS 창고지기</title>
-<link rel="stylesheet" href="ds-core.css?v=48">
+<link rel="stylesheet" href="ds-core.css?v=51">
 <style>
   .ds-stats .ds-st{padding:5px 4px}
   .ds-stage{margin-top:auto}
@@ -67,7 +67,7 @@
   /* ---- 화면 전체 스와이프 ----
      모달이 닫혀 있을 때는 게임 화면 어디서든 스와이프를 받도록 배경 스크롤·
      당겨서 새로고침·확대를 막는다. 모달이 열리면 카드 안쪽 스크롤은 그대로 허용. */
-  html,body{overscroll-behavior:none}
+  html,body{overscroll-behavior:none;touch-action:manipulation}
   .ds-app{touch-action:none}
   body:not(.ds-modal-open){touch-action:none}
   body.ds-modal-open{touch-action:auto}
@@ -103,7 +103,7 @@
 <div class="ds-ov" id="ov"><div class="ds-card" id="ovc"></div></div>
 <input type="file" id="impfile" accept=".txt,.xsb,.sok,text/plain" style="display:none">
 <script>document.getElementById('backLink').href = 'index.html' + location.search;</script>
-<script src="ds-core.js?v=48"></script>
+<script src="ds-core.js?v=51"></script>
 <script>
 (function(){
   'use strict';

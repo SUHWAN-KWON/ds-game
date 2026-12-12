@@ -7,7 +7,7 @@
   --mono:ui-monospace,'SF Mono','Cascadia Mono',Consolas,monospace;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-select:none;
   background:radial-gradient(120% 70% at 50% -12%,#1d1950 0%,rgba(10,10,22,0) 62%),#08080f}
 .ds-app{max-width:560px;height:100%;margin:0 auto;display:flex;flex-direction:column;gap:9px;
@@ -32,9 +32,11 @@ body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-selec
 .ds-stage{position:relative;flex:1 1 auto;min-height:0;border-radius:18px;overflow:hidden;background:#0a0a16;
   border:1px solid var(--line);box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
 .ds-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* 화면 확대/두 손가락 제스처는 게임 조작을 방해하지 않도록 막는다 */
+canvas{touch-action:none}
 
 .ds-bar{display:flex;gap:8px;flex:0 0 auto;align-items:center;justify-content:center}
-.ds-btn{height:46px;padding:0 18px;border:0;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:800;letter-spacing:.02em;
+.ds-btn{height:46px;padding:0 18px;border:0;border-radius:12px;cursor:pointer;font-family:var(--kor);font-size:15px;font-weight:800;letter-spacing:.02em;touch-action:manipulation;
   color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 3px 0 #11806f;transition:filter .12s}
 .ds-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #11806f}
 .ds-btn:disabled{opacity:.4;filter:grayscale(.6);cursor:default}
@@ -50,7 +52,7 @@ body{font-family:var(--kor);color:var(--ink);user-select:none;-webkit-user-selec
 .ds-hint{flex:0 0 auto;text-align:center;font-size:12px;color:var(--dim);line-height:1.45}
 .ds-chips{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
 .ds-chip{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);
-  color:#cfcdf0;font:700 13px var(--kor);cursor:pointer}
+  color:#cfcdf0;font:700 13px var(--kor);cursor:pointer;touch-action:manipulation}
 .ds-chip.on{border-color:var(--neon);color:#04120f;background:linear-gradient(180deg,#5dfbe8,#22c9b6);box-shadow:0 0 12px rgba(62,240,221,.4)}
 .ds-range{width:100%;accent-color:#3ef0dd}
 .ds-row{display:flex;gap:8px;align-items:center;flex:0 0 auto}
